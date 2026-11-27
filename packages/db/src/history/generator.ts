@@ -1272,6 +1272,10 @@ class HistoryGenerator {
       [this.dayReceipts.length],
     );
     const numbers = rows.map((r) => Number(r.n)).sort((a, b) => a - b);
+    // Paragon ma czas zdarzenia, które go wystawia (np. potwierdzenia płatności kartą chwilę po końcu przejazdu),
+    // więc kolejność dodania nie musi być kolejnością wystawienia; numery idą według `issued_at`.
+    const issuedAt = (row: Row) => new Date(row.issued_at as Date | string).getTime();
+    this.dayReceipts.sort((a, b) => issuedAt(a) - issuedAt(b));
     this.dayReceipts.forEach((row, i) => {
       row.number = `PAR/${warsawYear.format(row.issued_at as Date)}/${String(numbers[i]).padStart(6, '0')}`;
     });

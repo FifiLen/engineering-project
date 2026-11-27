@@ -2046,3 +2046,37 @@ Krok 2 [planu iteracji 9](iteracje/iteracja-09-jakosc-obrona.md) (pytanie 8). Pi
 - **Kryteria:** dla Q1–Q9, mieszanki REST w Q6, raportów (próg D4) i równoległych eksportów list.
 - **Wyniki:** JSON w `docs/obrona/pomiary/`, zestawienie `pnpm load:report`, kolumny „Wynik”, „Metoda”, „Data” w arc42 §10.
 - **Akceptacja:** autor przyjął ADR 0077 bez uwag (27 listopada 2026). Następny krok: pakiet `tools/load`, `LOG_LEVEL` i pomiary. Keepalive 15 s (pytanie 3) wchodzi z poprawkami (krok 6), żeby Q7 zmierzyć przed zmianą i po niej.
+
+## Iteracja 9: pakiet pomiarowy `tools/load` (27 listopada 2026)
+
+Krok 3 planu, według [ADR 0077](adr/0077-metoda-testow-wydajnosci.md).
+
+**Co powstało**
+- **Pakiet `tools/load` (`@hulajnogi/load`)**, nowy katalog `tools/*` w obszarze roboczym:
+  - `pnpm load:prepare` (baza `hulajnogi_load`: 501 hulajnóg, 366 dni po 400 przejazdów, 50 klientów z saldem i operator z sesjami w bazie, hulajnoga pomiarowa #501);
+  - `pnpm load:run <scenariusz>`;
+  - `pnpm load:report`.
+
+  Polecenia odmawiają poza bazą `*_load` i w produkcji. Tokeny HS256 w formacie `JwtCodec`, odnawiane co 10 min.
+- **Scenariusze:** q1–q9, `reports`, `exports`; każdy przebieg zapisuje JSON (commit, środowisko, próbki, oceny, zajętość CPU i pamięci API, symulatora i generatora).
+- **Zależność:** autocannon 9.0.0 z własnym plikiem typów (bo `@types/autocannon` opisuje wersję 7). Czas każdego żądania w Q6 mierzony też według punktu (`setupRequest` → `onResponse`).
+- **API:** zmienna `LOG_LEVEL` (`error`, `warn`, `info`, `debug`; domyślnie `info`) dla Fastify i NestJS, w `.env.example`.
+- **Konfiguracje:** `api-load` (API z buildu na 3011, `LOG_LEVEL=warn`, osobny `MQTT_CLIENT_ID`) i `simulator-load` (500 hulajnóg, osobne pliki stanu i sterowania) w `.claude/launch.json`.
+
+**Błąd generatora znaleziony przy 366 dniach**
+- Kontrola „numery paragonów rosną z datą wystawienia” odrzuciła 6 paragonów na około 146 tys. Paragon dostaje czas zdarzenia, które go wystawia (np. potwierdzenia płatności kartą chwilę po końcu przejazdu), a numer dostawał według kolejności dodania.
+- Poprawka: numery doby idą według `issued_at`. Po odtworzeniu bazy wszystkie 17 kontroli spójności przechodzą; test generatora (3 doby) przechodzi.
+
+**Próba scenariuszy (skrócone przebiegi, wyniki usunięte)**
+- **Działają:** wszystkie 11 scenariuszy na bazie pomiarowej z API i symulatorem 500 hulajnóg.
+- **Poprawione w skrypcie:** Q2: potwierdzenie BLIK w atrapie wymaga tokenu klienta.
+- **Pierwsze sygnały do pełnych pomiarów (bez wniosków, 1 przebieg):**
+  - Q6: p95 około 780 ms przy celu 300 ms, najwolniejsze `/admin/dashboard/summary` i `/admin/rentals` (około 1,2 s); pamięć API rosła z 251 do 515 MB;
+  - raporty: podgląd `users` za 366 dni około 7,4 s przy progu D4 równym 3 s, reszta 0,3–3 s;
+  - Q3, Q4, Q5 (1 min), Q8 i Q9 w celu;
+  - Q7 przy keepalive 5 s: zerwanie sieci wykryte po 5,3 s.
+
+**Do pomiarów właściwych**
+- Uruchomić na Node 24 (`.nvmrc`, CI). Próba szła na Node 22.20 z powłoki, a wynik zapisuje wersję.
+- Kolejność: Q5 (3 × 30 min) z tłem symulatora, potem Q3, Q4, Q6, Q7 przy keepalive 60 s (stan obecny), Q1, Q2, Q8, Q9, raporty, eksporty; po 3 przebiegi.
+- W bazie deweloperskiej zostały bazy testowe `hulajnogi_*_api_*` z wcześniejszych przebiegów testów API (do sprzątnięcia, nie wpływają na pomiary).

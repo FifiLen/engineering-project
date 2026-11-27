@@ -12,6 +12,11 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   DATABASE_URL: z.url().default('postgres://hulajnogi:hulajnogi@localhost:5432/hulajnogi'),
   API_PORT: z.coerce.number().int().positive().default(3001),
+  /**
+   * Poziom logów Fastify (pino) i NestJS. Pomiary wydajności (ADR 0077) uruchamiają API z `warn`, bo log każdego
+   * żądania na standardowe wyjście zniekształca czasy; przy `warn` nie ma też kodu SMS w logu.
+   */
+  LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
   /** Adresy panelu i strony dopuszczone przez CORS (po przecinku); w trybie deweloperskim każdy localhost. */
   CORS_ORIGINS: z.string().default(''),
   MQTT_URL: z.string().default('mqtt://localhost:1883'),

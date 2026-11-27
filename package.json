@@ -20,7 +20,10 @@
     "db:pull": "pnpm --filter @hulajnogi/db run pull",
     "db:staff:create": "pnpm --filter @hulajnogi/db run staff:create",
     "db:history": "pnpm --filter @hulajnogi/db run history",
-    "api:openapi": "pnpm --filter @hulajnogi/api run openapi"
+    "api:openapi": "pnpm --filter @hulajnogi/api run openapi",
+    "load:prepare": "pnpm --filter @hulajnogi/load run setup",
+    "load:run": "pnpm --filter @hulajnogi/load run scenario",
+    "load:report": "pnpm --filter @hulajnogi/load run summary"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

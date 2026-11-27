@@ -1,0 +1,25 @@
+{
+  "name": "@hulajnogi/load",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "tsx src/prepare.ts",
+    "scenario": "tsx src/run.ts",
+    "summary": "tsx src/report.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@hulajnogi/shared": "workspace:*",
+    "autocannon": "9.0.0",
+    "mqtt": "^5.16.1",
+    "pg": "^8.16.0",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "tsx": "^4.20.0"
+  }
+}

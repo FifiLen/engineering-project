@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - tools/*
 
 # Nie instalujemy wersji opublikowanych w ostatnich 3 dniach (ochrona przed złośliwymi wydaniami).
 minimumReleaseAge: 4320

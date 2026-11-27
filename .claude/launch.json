@@ -165,6 +165,36 @@
         "8081"
       ],
       "port": 8081
+    },
+    {
+      "name": "api-load",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "API_PORT=3011",
+        "DATABASE_URL=postgres://hulajnogi:hulajnogi@localhost:5433/hulajnogi_load",
+        "LOG_LEVEL=warn",
+        "MQTT_CLIENT_ID=hulajnogi-api-load",
+        "PANEL_URL=http://localhost:3002",
+        "node",
+        "apps/api/dist/main.js"
+      ],
+      "port": 3011
+    },
+    {
+      "name": "simulator-load",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "SIM_FLEET_SIZE=500",
+        "SIM_API_URL=http://localhost:3011",
+        "SIM_STATE_FILE=apps/simulator/.state/fleet-load.json",
+        "SIM_CONTROL_FILE=apps/simulator/.state/control-load.json",
+        "pnpm",
+        "--filter",
+        "@hulajnogi/simulator",
+        "exec",
+        "tsx",
+        "src/main.ts"
+      ]
     }
   ]
 }
