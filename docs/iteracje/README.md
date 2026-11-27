@@ -15,7 +15,7 @@ Plan z 16 listopada 2026 uwzględnia [wymagania uczelni](../wymagania-uczelni.md
 | 6 | Operacje i serwis | Zgłoszenia, zadania serwisowe i części, powrót hulajnogi do floty, utrata łączności, powiadomienia push z szablonów | 12, 13 |
 | 7 | Treści i wydruki | Dokumenty z wersjami, bloki treści, FAQ, aktualności i biblioteka mediów w panelu; strona promocyjna z treści z bazy; szablony DOCX z wersjami, wydruki DOCX i PDF | 17, 19 |
 | 8 | Raporty i domknięcie panelu ([plan](iteracja-08-raporty-domkniecie-panelu.md)) | Sześć raportów z eksportem PDF i XLSX, historia uruchomień, pulpit z wykresami, eksport list do XLSX i CSV; pozostałe tabele z macierzy w [modelu danych](../model-danych/README.md) dostępne w panelu; generator danych historycznych do demonstracji | 12, 14, 18 |
-| 9 | Jakość i obrona | Testy obciążeniowe, przegląd bezpieczeństwa, zestawienie z zasadami ICK, spis widoków, dokumentacja końcowa, scenariusz demo | 14, 15, 16 |
+| 9 | Jakość i obrona ([plan](iteracja-09-jakosc-obrona.md)) | Testy obciążeniowe, przegląd bezpieczeństwa, zestawienie z zasadami ICK, spis widoków, dokumentacja końcowa, scenariusz demo | 14, 15, 16 |
 
 Wymagania 1, 2, 4–7 dotyczą całego systemu i są opisane w [wymaganiach uczelni](../wymagania-uczelni.md); iteracja 9 zbiera do nich materiał do pracy.
 
