@@ -80,3 +80,4 @@ Szablon: [0000-szablon.md](0000-szablon.md)
 | 0074 | [Historia stanów hulajnogi](0074-historia-stanow-hulajnogi.md) | zaakceptowana |
 | 0075 | [Dane historyczne do demonstracji](0075-dane-historyczne-do-demonstracji.md) | zaakceptowana |
 | 0076 | [Domknięcie macierzy operacji](0076-domkniecie-macierzy-operacji.md) | zaakceptowana |
+| 0077 | [Metoda testów wydajności](0077-metoda-testow-wydajnosci.md) | zaakceptowana |

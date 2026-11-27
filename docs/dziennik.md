@@ -2026,3 +2026,23 @@ Krok 2 [planu iteracji 9](iteracje/iteracja-09-jakosc-obrona.md) (pytanie 8). Pi
 - Uchwyt arkusza sugeruje przeciągnięcie w dół, ale arkusz zamyka tylko dotknięcie tła.
 - Pole numeru telefonu nie formatuje cyfr w trakcie wpisywania (na ekranie kodu numer jest już sformatowany).
 - Zasięg „–” w szczegółach hulajnogi dla modelu z danych startowych.
+
+## Iteracja 9: ADR 0077 (27 listopada 2026)
+
+**Sprawdzenia**
+- **autocannon:** najnowsze wydanie 9.0.0 z 6 listopada 2026, starsze niż 3 dni (`minimumReleaseAge`). mqtt 5.16.1 i socket.io-client 4.8.4 są już w repozytorium.
+- **Komputer autora:** Apple M1 Pro (8 rdzeni), 32 GB, macOS 27.0.1, Node 24, Docker 28.5.1.
+- **Kod:**
+  - telemetria trafia do bufora i do `fleet.updates` w oknie `TELEMETRY_FLUSH_MS` (1000 ms), a odczyt niesie czas urządzenia `ts`, więc opóźnienie da się mierzyć z zewnątrz;
+  - API ignoruje telemetrię hulajnóg spoza bazy, więc flota 500 wymaga `SEED_FLEET_SIZE=500`;
+  - tokeny HS256 z `sid` podpisuje `JwtCodec`, a testy tworzą token operatora bez logowania;
+  - API loguje każde żądanie na poziomie `info` i nie ma zmiennej poziomu logów;
+  - przy zajętej hulajnodze `POST /reservations` kończy się kodem `SCOOTER_UNAVAILABLE`.
+
+**ADR 0077 (proponowany): metoda testów wydajności**
+- **Narzędzia:** własny pakiet `tools/load` (`@hulajnogi/load`) z autocannon, mqtt.js i socket.io-client, flota z symulatora; odrzucone k6 i Artillery.
+- **Baza pomiarowa:** `hulajnogi_load`: 500 hulajnóg, 366 dni z generatora po 400 przejazdów na dobę, 50 klientów i operator z sesjami w bazie, tokeny podpisane kluczem z `.env`. Polecenia odmawiają poza bazą `*_load` i w produkcji.
+- **Uruchomienie:** API z buildu przy `NODE_ENV=development` z nową zmienną `LOG_LEVEL=warn`; 30 s rozgrzewki, 3 przebiegi, mediana.
+- **Kryteria:** dla Q1–Q9, mieszanki REST w Q6, raportów (próg D4) i równoległych eksportów list.
+- **Wyniki:** JSON w `docs/obrona/pomiary/`, zestawienie `pnpm load:report`, kolumny „Wynik”, „Metoda”, „Data” w arc42 §10.
+- **Akceptacja:** autor przyjął ADR 0077 bez uwag (27 listopada 2026). Następny krok: pakiet `tools/load`, `LOG_LEVEL` i pomiary. Keepalive 15 s (pytanie 3) wchodzi z poprawkami (krok 6), żeby Q7 zmierzyć przed zmianą i po niej.
