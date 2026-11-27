@@ -1,0 +1,181 @@
+{
+  "scenario": "q3",
+  "run": 3,
+  "startedAt": "2026-11-27T11:50:27.335Z",
+  "finishedAt": "2026-11-27T11:50:46.059Z",
+  "params": {
+    "rides": 30
+  },
+  "environment": {
+    "commit": "72a01ff",
+    "dirty": true,
+    "node": "v24.22.2",
+    "os": "macOS 27.0.1",
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "memoryGb": 32,
+    "docker": "28.5.1",
+    "images": [
+      "postgis/postgis:16-3.4",
+      "eclipse-mosquitto:2",
+      "chrislusf/seaweedfs:4.52",
+      "curlimages/curl:8.11.1",
+      "ghcr.io/project-osrm/osrm-backend:v26.11.0-debian",
+      "hulajnogi-gotenberg:9.5.1-inter4.1"
+    ]
+  },
+  "metrics": {
+    "unlockMs": {
+      "count": 30,
+      "min": 28.3,
+      "p50": 52.9,
+      "p90": 69,
+      "p95": 73,
+      "p99": 74.6,
+      "max": 74.6,
+      "mean": 53.9
+    },
+    "failures": []
+  },
+  "checks": [
+    {
+      "name": "p95 odblokowania [ms]",
+      "value": 73,
+      "target": "< 2000",
+      "passed": true
+    },
+    {
+      "name": "przejazdy bez ACTIVE",
+      "value": 0,
+      "target": "= 0",
+      "passed": true
+    }
+  ],
+  "processes": {
+    "series": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "samples": [
+          {
+            "t": 7,
+            "cpuPct": 4.9,
+            "rssMb": 300.8
+          },
+          {
+            "t": 5017,
+            "cpuPct": 7,
+            "rssMb": 300.8
+          },
+          {
+            "t": 10017,
+            "cpuPct": 12.7,
+            "rssMb": 300.8
+          },
+          {
+            "t": 15020,
+            "cpuPct": 15,
+            "rssMb": 300.9
+          },
+          {
+            "t": 18586,
+            "cpuPct": 18.1,
+            "rssMb": 300.9
+          }
+        ]
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "samples": [
+          {
+            "t": 7,
+            "cpuPct": 1.6,
+            "rssMb": 210.1
+          },
+          {
+            "t": 5017,
+            "cpuPct": 1.8,
+            "rssMb": 210.1
+          },
+          {
+            "t": 10017,
+            "cpuPct": 1.5,
+            "rssMb": 210.1
+          },
+          {
+            "t": 15020,
+            "cpuPct": 2.1,
+            "rssMb": 210.2
+          },
+          {
+            "t": 18586,
+            "cpuPct": 1.8,
+            "rssMb": 210.2
+          }
+        ]
+      },
+      {
+        "name": "load",
+        "pid": 22141,
+        "samples": [
+          {
+            "t": 7,
+            "cpuPct": 3.3,
+            "rssMb": 165.8
+          },
+          {
+            "t": 5017,
+            "cpuPct": 0.6,
+            "rssMb": 159.2
+          },
+          {
+            "t": 10017,
+            "cpuPct": 2,
+            "rssMb": 159.2
+          },
+          {
+            "t": 15020,
+            "cpuPct": 2.2,
+            "rssMb": 155.7
+          },
+          {
+            "t": 18586,
+            "cpuPct": 0.5,
+            "rssMb": 155.7
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "cpuAvgPct": 11.5,
+        "cpuMaxPct": 18.1,
+        "rssStartMb": 300.8,
+        "rssEndMb": 300.9,
+        "rssMaxMb": 300.9
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "cpuAvgPct": 1.8,
+        "cpuMaxPct": 2.1,
+        "rssStartMb": 210.1,
+        "rssEndMb": 210.2,
+        "rssMaxMb": 210.2
+      },
+      {
+        "name": "load",
+        "pid": 22141,
+        "cpuAvgPct": 1.7,
+        "cpuMaxPct": 3.3,
+        "rssStartMb": 165.8,
+        "rssEndMb": 155.7,
+        "rssMaxMb": 165.8
+      }
+    ]
+  },
+  "passed": true
+}

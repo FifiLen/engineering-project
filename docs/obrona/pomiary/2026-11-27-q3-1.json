@@ -1,0 +1,196 @@
+{
+  "scenario": "q3",
+  "run": 1,
+  "startedAt": "2026-11-27T11:49:47.917Z",
+  "finishedAt": "2026-11-27T11:50:08.517Z",
+  "params": {
+    "rides": 30
+  },
+  "environment": {
+    "commit": "72a01ff",
+    "dirty": true,
+    "node": "v24.22.2",
+    "os": "macOS 27.0.1",
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "memoryGb": 32,
+    "docker": "28.5.1",
+    "images": [
+      "postgis/postgis:16-3.4",
+      "eclipse-mosquitto:2",
+      "chrislusf/seaweedfs:4.52",
+      "curlimages/curl:8.11.1",
+      "ghcr.io/project-osrm/osrm-backend:v26.11.0-debian",
+      "hulajnogi-gotenberg:9.5.1-inter4.1"
+    ]
+  },
+  "metrics": {
+    "unlockMs": {
+      "count": 30,
+      "min": 35.4,
+      "p50": 59,
+      "p90": 91.5,
+      "p95": 155.4,
+      "p99": 312.1,
+      "max": 312.1,
+      "mean": 71.9
+    },
+    "failures": []
+  },
+  "checks": [
+    {
+      "name": "p95 odblokowania [ms]",
+      "value": 155.4,
+      "target": "< 2000",
+      "passed": true
+    },
+    {
+      "name": "przejazdy bez ACTIVE",
+      "value": 0,
+      "target": "= 0",
+      "passed": true
+    }
+  ],
+  "processes": {
+    "series": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "samples": [
+          {
+            "t": 5,
+            "cpuPct": 6.4,
+            "rssMb": 298.7
+          },
+          {
+            "t": 5026,
+            "cpuPct": 11.2,
+            "rssMb": 300.3
+          },
+          {
+            "t": 10019,
+            "cpuPct": 11.2,
+            "rssMb": 300.5
+          },
+          {
+            "t": 15027,
+            "cpuPct": 9.8,
+            "rssMb": 300.6
+          },
+          {
+            "t": 20022,
+            "cpuPct": 22.1,
+            "rssMb": 300.6
+          },
+          {
+            "t": 20479,
+            "cpuPct": 7.3,
+            "rssMb": 300.6
+          }
+        ]
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "samples": [
+          {
+            "t": 5,
+            "cpuPct": 0.4,
+            "rssMb": 208.9
+          },
+          {
+            "t": 5026,
+            "cpuPct": 1.1,
+            "rssMb": 209.3
+          },
+          {
+            "t": 10019,
+            "cpuPct": 2.2,
+            "rssMb": 209.8
+          },
+          {
+            "t": 15027,
+            "cpuPct": 2.1,
+            "rssMb": 210.1
+          },
+          {
+            "t": 20022,
+            "cpuPct": 1.8,
+            "rssMb": 210.1
+          },
+          {
+            "t": 20479,
+            "cpuPct": 1.6,
+            "rssMb": 210.1
+          }
+        ]
+      },
+      {
+        "name": "load",
+        "pid": 22141,
+        "samples": [
+          {
+            "t": 5,
+            "cpuPct": 72.1,
+            "rssMb": 123.5
+          },
+          {
+            "t": 5026,
+            "cpuPct": 0.5,
+            "rssMb": 157.4
+          },
+          {
+            "t": 10019,
+            "cpuPct": 1.2,
+            "rssMb": 157.9
+          },
+          {
+            "t": 15027,
+            "cpuPct": 1.3,
+            "rssMb": 160.2
+          },
+          {
+            "t": 20022,
+            "cpuPct": 2.6,
+            "rssMb": 162.7
+          },
+          {
+            "t": 20479,
+            "cpuPct": 1,
+            "rssMb": 165.2
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "cpuAvgPct": 11.3,
+        "cpuMaxPct": 22.1,
+        "rssStartMb": 298.7,
+        "rssEndMb": 300.6,
+        "rssMaxMb": 300.6
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "cpuAvgPct": 1.5,
+        "cpuMaxPct": 2.2,
+        "rssStartMb": 208.9,
+        "rssEndMb": 210.1,
+        "rssMaxMb": 210.1
+      },
+      {
+        "name": "load",
+        "pid": 22141,
+        "cpuAvgPct": 13.1,
+        "cpuMaxPct": 72.1,
+        "rssStartMb": 123.5,
+        "rssEndMb": 165.2,
+        "rssMaxMb": 165.2
+      }
+    ]
+  },
+  "passed": true
+}

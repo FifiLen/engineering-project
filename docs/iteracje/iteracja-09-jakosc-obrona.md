@@ -1,6 +1,6 @@
 # Iteracja 9: jakość i obrona
 
-**Status:** plan (27 listopada 2026); decyzje autora przyjęte 27 listopada 2026 ([odpowiedzi](#odpowiedzi-autora-27-listopada-2026)); development build zrobiony 27 listopada 2026 ([dziennik](../dziennik.md#iteracja-9-development-build-aplikacji-27-listopada-2026)); następny krok: ADR 0077 i pomiary
+**Status:** plan (27 listopada 2026); decyzje autora przyjęte 27 listopada 2026 ([odpowiedzi](#odpowiedzi-autora-27-listopada-2026)); development build zrobiony 27 listopada 2026 ([dziennik](../dziennik.md#iteracja-9-development-build-aplikacji-27-listopada-2026)); ADR 0077 przyjęty i pomiary zrobione 27 listopada 2026 ([§10](../arc42/10-wymagania-jakosciowe.md)); następny krok: przeglądy bezpieczeństwa i ICK
 
 ## Cel
 Ta iteracja nie dokłada nowych procesów biznesowych. Celem jest system, który da się pokazać, zmierzyć i obronić. Konkretnie:

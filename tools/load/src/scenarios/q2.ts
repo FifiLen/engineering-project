@@ -30,6 +30,18 @@ async function waitForStatus(token: string, paymentId: string): Promise<PaymentV
   return 'PENDING';
 }
 
+async function waitForEvent(pool: pg.Pool, paymentId: string): Promise<unknown> {
+  for (let i = 0; i < 60; i++) {
+    const event = await pool.query<{ payload: unknown }>(
+      `SELECT payload FROM payment_webhook_events WHERE payment_id = $1 AND type = 'payment_intent.succeeded'`,
+      [paymentId],
+    );
+    if (event.rows[0]) return event.rows[0].payload;
+    await sleep(250);
+  }
+  return null;
+}
+
 export const q2: Scenario = {
   name: 'q2',
   title: 'Q2 powtórzony webhook operatora płatności',
@@ -57,16 +69,15 @@ export const q2: Scenario = {
         });
         if ((await waitForStatus(token, intent.body.paymentId)) !== 'SUCCEEDED') notSucceeded++;
         paymentIds.push(intent.body.paymentId);
-        const event = await pool.query<{ payload: unknown }>(
-          `SELECT payload FROM payment_webhook_events WHERE payment_id = $1 AND type = 'payment_intent.succeeded'`,
-          [intent.body.paymentId],
-        );
-        const body = JSON.stringify(event.rows[0]?.payload);
+        // Status bywa SUCCEEDED przed zapisem webhooka atrapy (sprawdzanie statusu u operatora), więc czekamy na zdarzenie.
+        const payload = await waitForEvent(pool, intent.body.paymentId);
+        if (payload === null) throw new Error(`Brak webhooka payment_intent.succeeded dla ${intent.body.paymentId}`);
+        const body = JSON.stringify(payload);
         for (let r = 0; r < REPLAYS; r++) {
           const res = await api('/payments/webhooks/stripe', {
             method: 'POST',
             headers: { 'stripe-signature': sign(body), 'content-type': 'application/json' },
-            json: event.rows[0]?.payload,
+            json: payload,
           });
           if (res.status >= 300) replayErrors++;
         }

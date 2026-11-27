@@ -1,0 +1,213 @@
+{
+  "scenario": "q1",
+  "run": 1,
+  "startedAt": "2026-11-27T12:12:13.095Z",
+  "finishedAt": "2026-11-27T12:12:22.691Z",
+  "params": {
+    "rounds": 50,
+    "contenders": 20
+  },
+  "environment": {
+    "commit": "72a01ff",
+    "dirty": true,
+    "node": "v24.22.2",
+    "os": "macOS 27.0.1",
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "memoryGb": 32,
+    "docker": "28.5.1",
+    "images": [
+      "postgis/postgis:16-3.4",
+      "eclipse-mosquitto:2",
+      "chrislusf/seaweedfs:4.52",
+      "curlimages/curl:8.11.1",
+      "ghcr.io/project-osrm/osrm-backend:v26.11.0-debian",
+      "hulajnogi-gotenberg:9.5.1-inter4.1"
+    ]
+  },
+  "metrics": {
+    "roundsWithExactlyOne": 50,
+    "winnersPerRound": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "rejections": {
+      "409 SCOOTER_UNAVAILABLE": 950
+    },
+    "latencyMs": {
+      "count": 1000,
+      "min": 25.4,
+      "p50": 93.4,
+      "p90": 143.6,
+      "p95": 165.4,
+      "p99": 307.4,
+      "max": 373,
+      "mean": 95.2
+    }
+  },
+  "checks": [
+    {
+      "name": "rundy z dokładnie jedną rezerwacją",
+      "value": 50,
+      "target": "= 50",
+      "passed": true
+    },
+    {
+      "name": "odrzucenia inne niż SCOOTER_UNAVAILABLE",
+      "value": "brak",
+      "target": "brak",
+      "passed": true
+    },
+    {
+      "name": "odpowiedzi 5xx",
+      "value": 0,
+      "target": "= 0",
+      "passed": true
+    }
+  ],
+  "processes": {
+    "series": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 4.7,
+            "rssMb": 334.5
+          },
+          {
+            "t": 5016,
+            "cpuPct": 26.8,
+            "rssMb": 334.8
+          },
+          {
+            "t": 9465,
+            "cpuPct": 26.5,
+            "rssMb": 334.8
+          }
+        ]
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 0.4,
+            "rssMb": 210.8
+          },
+          {
+            "t": 5016,
+            "cpuPct": 0.7,
+            "rssMb": 210.8
+          },
+          {
+            "t": 9465,
+            "cpuPct": 4.4,
+            "rssMb": 210.8
+          }
+        ]
+      },
+      {
+        "name": "load",
+        "pid": 29237,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 53.6,
+            "rssMb": 124.4
+          },
+          {
+            "t": 5016,
+            "cpuPct": 14.1,
+            "rssMb": 175.2
+          },
+          {
+            "t": 9465,
+            "cpuPct": 8.3,
+            "rssMb": 192.2
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "cpuAvgPct": 19.3,
+        "cpuMaxPct": 26.8,
+        "rssStartMb": 334.5,
+        "rssEndMb": 334.8,
+        "rssMaxMb": 334.8
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "cpuAvgPct": 1.8,
+        "cpuMaxPct": 4.4,
+        "rssStartMb": 210.8,
+        "rssEndMb": 210.8,
+        "rssMaxMb": 210.8
+      },
+      {
+        "name": "load",
+        "pid": 29237,
+        "cpuAvgPct": 25.3,
+        "cpuMaxPct": 53.6,
+        "rssStartMb": 124.4,
+        "rssEndMb": 192.2,
+        "rssMaxMb": 192.2
+      }
+    ]
+  },
+  "passed": true
+}

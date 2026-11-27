@@ -1,0 +1,134 @@
+{
+  "scenario": "q9",
+  "run": 2,
+  "startedAt": "2026-11-27T12:41:48.823Z",
+  "finishedAt": "2026-11-27T12:41:48.985Z",
+  "params": {
+    "attempts": 6,
+    "phone": "+48100990***"
+  },
+  "environment": {
+    "commit": "72a01ff",
+    "dirty": true,
+    "node": "v24.22.2",
+    "os": "macOS 27.0.1",
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "memoryGb": 32,
+    "docker": "28.5.1",
+    "images": [
+      "postgis/postgis:16-3.4",
+      "eclipse-mosquitto:2",
+      "chrislusf/seaweedfs:4.52",
+      "curlimages/curl:8.11.1",
+      "ghcr.io/project-osrm/osrm-backend:v26.11.0-debian",
+      "hulajnogi-gotenberg:9.5.1-inter4.1"
+    ]
+  },
+  "metrics": {
+    "responses": [
+      "401 OTP_INVALID",
+      "401 OTP_INVALID",
+      "401 OTP_INVALID",
+      "401 OTP_INVALID",
+      "401 OTP_ATTEMPTS_EXCEEDED",
+      "401 OTP_ATTEMPTS_EXCEEDED"
+    ]
+  },
+  "checks": [
+    {
+      "name": "piąta błędna próba",
+      "value": "401 OTP_ATTEMPTS_EXCEEDED",
+      "target": "OTP_ATTEMPTS_EXCEEDED",
+      "passed": true
+    },
+    {
+      "name": "szósta próba",
+      "value": "401 OTP_ATTEMPTS_EXCEEDED",
+      "target": "bez sukcesu (4xx)",
+      "passed": true
+    }
+  ],
+  "processes": {
+    "series": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 3.5,
+            "rssMb": 350.7
+          },
+          {
+            "t": 35,
+            "cpuPct": 2.4,
+            "rssMb": 350.7
+          }
+        ]
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 0.5,
+            "rssMb": 218.3
+          },
+          {
+            "t": 35,
+            "cpuPct": 0.8,
+            "rssMb": 218.3
+          }
+        ]
+      },
+      {
+        "name": "load",
+        "pid": 38261,
+        "samples": [
+          {
+            "t": 6,
+            "cpuPct": 55.3,
+            "rssMb": 152.4
+          },
+          {
+            "t": 35,
+            "cpuPct": 36.4,
+            "rssMb": 152.8
+          }
+        ]
+      }
+    ],
+    "summary": [
+      {
+        "name": "api",
+        "pid": 91246,
+        "cpuAvgPct": 3,
+        "cpuMaxPct": 3.5,
+        "rssStartMb": 350.7,
+        "rssEndMb": 350.7,
+        "rssMaxMb": 350.7
+      },
+      {
+        "name": "simulator",
+        "pid": 91262,
+        "cpuAvgPct": 0.7,
+        "cpuMaxPct": 0.8,
+        "rssStartMb": 218.3,
+        "rssEndMb": 218.3,
+        "rssMaxMb": 218.3
+      },
+      {
+        "name": "load",
+        "pid": 38261,
+        "cpuAvgPct": 45.8,
+        "cpuMaxPct": 55.3,
+        "rssStartMb": 152.4,
+        "rssEndMb": 152.8,
+        "rssMaxMb": 152.8
+      }
+    ]
+  },
+  "passed": true
+}

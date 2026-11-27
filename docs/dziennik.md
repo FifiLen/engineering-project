@@ -2080,3 +2080,44 @@ Krok 3 planu, według [ADR 0077](adr/0077-metoda-testow-wydajnosci.md).
 - Uruchomić na Node 24 (`.nvmrc`, CI). Próba szła na Node 22.20 z powłoki, a wynik zapisuje wersję.
 - Kolejność: Q5 (3 × 30 min) z tłem symulatora, potem Q3, Q4, Q6, Q7 przy keepalive 60 s (stan obecny), Q1, Q2, Q8, Q9, raporty, eksporty; po 3 przebiegi.
 - W bazie deweloperskiej zostały bazy testowe `hulajnogi_*_api_*` z wcześniejszych przebiegów testów API (do sprzątnięcia, nie wpływają na pomiary).
+
+## Iteracja 9: pomiary według ADR 0077 (27 listopada 2026)
+
+Krok 4 planu. Seria od 11:01 do 14:00 na Node 24.22.2, API z buildu (`api-load`) i symulator z 500 hulajnogami (`simulator-load`), baza `hulajnogi_load`, po 3 przebiegi każdego scenariusza. Wyniki w `docs/obrona/pomiary/` (33 pliki JSON i zestawienie), mediany w [arc42 §10](arc42/10-wymagania-jakosciowe.md).
+
+**W celu**
+- **Spójność:**
+  - Q1: 50 z 50 rund z jedną rezerwacją;
+  - Q2: 50 z 50 płatności z jednym wpisem księgi.
+- **Czasy reakcji:**
+  - Q3: odblokowanie p95 77 ms;
+  - Q4: pozycja w panelu p95 1,1 s (w tym okno zbierania telemetrii 1 s);
+  - Q8: `UNLOCK_FAILED` najdłużej po 11,2 s i bez opłat;
+  - Q9: blokada przy piątej próbie.
+- **Q5:** 30 min z 500 hulajnogami bez wzrostu opóźnienia (p95 ostatniego okna 1,1 s, zmiana −1%), 0,02% brakujących odczytów, pamięć API bez wzrostu.
+- **Eksporty:**
+  - eksport raportów najwyżej 7,7 s (limit migawki 45 s);
+  - 3 równoległe eksporty list po 43 tys. wierszy w 56 s, czwarty `429 LIST_EXPORT_BUSY`;
+  - lista panelu w trakcie p95 78 ms.
+
+**Poniżej celu (do kroku poprawek, D1)**
+- **Q6:** p95 443 ms przy celu 300 ms (245 żądań/s, bez błędów).
+  - Najwolniejsze: `GET /admin/dashboard/summary` 681 ms, `GET /admin/rentals` 588 ms, `GET /me/wallet` 532 ms, `GET /scooters/nearby` 422 ms, `GET /zones` 404 ms.
+  - Próba z 1 przebiegiem na Node 22 dała 780 ms, więc wersja Node i rozgrzewka mają znaczenie; porównanie po poprawkach na tych samych warunkach.
+- **Q7:** zamknięte gniazdo wykryte po 0,1 s, ale zerwanie sieci (`SIGSTOP`) dopiero po 88 s, bo broker czeka 1,5 × keepalive (60 s). Zgodnie z ADR 0077 to pomiar przed zmianą keepalive na 15 s (pytanie 3).
+- **Raporty (D4):** podgląd `users` za 366 dni 7,5 s i `fleet_usage` 3,1 s przy progu 3 s; reszta 0,3–2,7 s. Według D4 ADR 0081 obejmie tylko te dwa raporty.
+
+**Poprawka narzędzia w trakcie**
+- Q2 w serii zgłosił 2–4 błędy powtórzonych webhooków na przebieg (`400`: pusta treść). Status płatności bywa `SUCCEEDED` przed zapisem webhooka atrapy, bo API sprawdza go też u operatora, więc skrypt nie znajdował jeszcze zdarzenia.
+- Skrypt czeka teraz na zapisane zdarzenie, a Q2 powtórzony po poprawce przechodzi w 3 z 3 przebiegów. Księga w serii też była poprawna (jeden wpis na płatność), więc to błąd testu, nie systemu.
+
+**Zmiany obok pomiarów**
+- `tools/load/src/procs.ts`: proces symulatora uruchomionego przez `tsx` szukany po wzorcu `preflight.cjs … src/main.ts`.
+- Konfiguracje `api-load` i `simulator-load` dostały `PATH` z Node 24, bo powłoka domyślnie ma Node 22.
+
+**Dalej**
+- Przeglądy bezpieczeństwa i ICK (krok 5).
+- Poprawki (krok 6) z ponownym pomiarem Q6, Q7 i raportów:
+  - keepalive 15 s;
+  - punkty Q6;
+  - ADR 0081 dla `users` i `fleet_usage`.

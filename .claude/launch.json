@@ -170,6 +170,7 @@
       "name": "api-load",
       "runtimeExecutable": "env",
       "runtimeArgs": [
+        "PATH=/Users/filiplendel/.nvm/versions/node/v24.22.2/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
         "API_PORT=3011",
         "DATABASE_URL=postgres://hulajnogi:hulajnogi@localhost:5433/hulajnogi_load",
         "LOG_LEVEL=warn",
@@ -184,6 +185,7 @@
       "name": "simulator-load",
       "runtimeExecutable": "env",
       "runtimeArgs": [
+        "PATH=/Users/filiplendel/.nvm/versions/node/v24.22.2/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
         "SIM_FLEET_SIZE=500",
         "SIM_API_URL=http://localhost:3011",
         "SIM_STATE_FILE=apps/simulator/.state/fleet-load.json",

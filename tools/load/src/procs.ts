@@ -41,7 +41,13 @@ async function output(file: string, args: string[]): Promise<string> {
 async function findPids(): Promise<{ name: string; pid: number | null }[]> {
   const port = new URL(apiUrl()).port || '80';
   const api = (await output('lsof', ['-ti', `tcp:${port}`, '-sTCP:LISTEN'])).trim().split('\n')[0];
-  const simulator = (await output('pgrep', ['-f', 'simulator/(src|dist)/main'])).trim().split('\n')[0];
+  // Symulator z builda (`simulator/dist/main`) albo przez tsx (`… preflight.cjs … src/main.ts`, `simulator-load`).
+  const simulator = (
+    (await output('pgrep', ['-f', 'simulator/(src|dist)/main'])) ||
+    (await output('pgrep', ['-f', 'preflight\\.cjs.*src/main\\.ts']))
+  )
+    .trim()
+    .split('\n')[0];
   return [
     { name: 'api', pid: api ? Number(api) : null },
     { name: 'simulator', pid: simulator ? Number(simulator) : null },
