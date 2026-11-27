@@ -30,7 +30,12 @@
           "imageWidth": 120
         }
       ],
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       "@maplibre/maplibre-react-native",
       [
         "@stripe/stripe-react-native",
@@ -41,10 +46,29 @@
         }
       ],
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Lokalizacja pokazuje hulajnogi w pobliżu i sprawdza, czy parkujesz w dozwolonej strefie. Używamy jej tylko wtedy, gdy aplikacja jest otwarta.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aparat służy do skanowania kodu QR i zdjęć hulajnogi.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Zdjęcie z galerii dołączysz do zgłoszenia albo jako zdjęcie parkowania.",
-          "cameraPermission": "Aparat służy do skanowania kodu QR i zdjęć hulajnogi."
+          "cameraPermission": "Aparat służy do skanowania kodu QR i zdjęć hulajnogi.",
+          "microphonePermission": false
         }
       ],
       [
@@ -58,6 +82,15 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "ios": {
+      "bundleIdentifier": "com.fifi3303.hulajnogi",
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "pl",
+        "CFBundleLocalizations": [
+          "pl"
+        ]
+      }
     },
     "extra": {
       "eas": {

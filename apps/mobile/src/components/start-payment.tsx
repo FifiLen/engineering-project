@@ -15,15 +15,16 @@ import type { PaymentChoice } from '../lib/rental';
 import { brandName, cardTitle, paymentBlock, usableCards, useWallet, type PaymentBlock } from '../lib/wallet';
 import { radius } from '../theme/tokens';
 import { CardMini, Group, Lines, OptionRow, Radio } from './payment';
-import { AlertHeader, BottomSheet, glass, SheetText } from './sheet';
+import { AlertHeader, BottomSheet, glass, SheetText, useScreenFocused } from './sheet';
 import { Button, useTheme } from './ui';
 
 /** Karta „glass” nad przyciemnionym tłem (makieta platnosci-brak-srodkow). */
 function FloatingModal({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const focused = useScreenFocused();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('common.scrim')}

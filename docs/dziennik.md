@@ -1916,3 +1916,113 @@ Dwa przeglądy kodu (raporty, pulpit, baza i generator; listy, eksport i aplikac
 
 **Wypchnięcie**
 - Iteracja 8 w commitach `80e66a5`–`83d223f` na gałęzi `iteracja-8`, scalona do `main` przewinięciem i wypchnięta 20 listopada 2026; CI zielone 20 listopada 2026 (przebieg 44716569333, zadanie „Lint, typy, testy, build”).
+
+## Plan iteracji 9: jakość i obrona (27 listopada 2026)
+
+Plan: [iteracja 9](iteracje/iteracja-09-jakosc-obrona.md). Etap planowania, bez kodu i bez makiet.
+
+**Co powstało**
+- Plan iteracji 9. Cel:
+  - pomiary scenariuszy jakości Q1–Q9 z arc42 §10 i raportów na bazie z 366 dni;
+  - przegląd bezpieczeństwa (STRIDE na pięciu granicach zaufania, OWASP Top 10);
+  - zestawienie z zasadami ICK;
+  - spis widoków;
+  - development build aplikacji;
+  - baza demonstracyjna z jednego polecenia, scenariusz demo całego systemu i materiał do pracy w `docs/obrona/`.
+
+  W planie są też granice, kolejność 9 kroków i szkic scenariusza demo na 15 min.
+- 6 ADR-ów do napisania (0077–0082); dwa zależą od odpowiedzi autora, a ADR 0081 (widoki zmaterializowane) powstanie tylko po przekroczeniu progu z pomiarów.
+- 14 pytań do autora i 8 decyzji z rekomendacją (D1–D8).
+- Makiety dopiero po przeglądach (katalog `35-poprawki-jakosci`), bo dziś nie wiadomo, które ekrany trzeba poprawić.
+
+**Wnioski z przeglądu repozytorium**
+- **Widoki:** 83 trasy strony i panelu (6 strony, 2 logowania, 75 panelu) i 38 tras aplikacji, wobec 194 makiet. Brakuje spisu zaimplementowanych widoków ze stanami, więc wymaganie 14 ma stan „w toku”.
+- **Scenariusze jakości:** Q1, Q2, Q8 i Q9 mają testy, a Q3–Q7 nie były nigdy mierzone.
+- **Utrata łączności (Q7):** symulator ma domyślny keepalive mqtt.js (60 s). `control offline` zamyka gniazdo, więc Last Will przychodzi od razu, ale przy zerwaniu sieci broker czeka około 90 s wobec celu 30 s (pytanie 3).
+- **Bezpieczeństwo:**
+  - brak limitu żądań na adres (są tylko limity domeny: kody SMS na numer, blokada logowania operatora, Geo);
+  - brak nagłówków bezpieczeństwa i CSP w API i w Next.js, więc panel można osadzić w ramce;
+  - broker z `allow_anonymous true`, więc każdy klient sieci może podszyć się pod hulajnogę albo sterować symulatorem;
+  - token dostępu operatora działa do 15 min po unieważnieniu sesji;
+  - `pnpm audit`: 4 podatności średnie (`esbuild`, `uuid`, `glob`, `minimatch`), bez wysokich i krytycznych;
+  - tagi ruchome `postgis/postgis:16-3.4` i `eclipse-mosquitto:2`.
+- **Konfiguracja:** w produkcji start zatrzymują atrapa płatności, atrapa silnika dokumentów i magazyn plików w pamięci, ale nie atrapa powiadomień push. Pomiary idą więc z buildu przy `NODE_ENV=development` (D2).
+- **Odłożone zmiany z iteracji 5–8:** około 30 pozycji. Pytanie 10 proponuje 6 do zakresu (widocznych w demo), a resztę jako dług świadomy w §11.
+
+**Do zrobienia przed pracą**
+- Odpowiedzi autora na pytania 1–14 i decyzje D1–D8.
+- Materiały z wykładu ICK albo zgoda na zestaw zastępczy (Nielsen, Shneiderman, WCAG 2.2 AA).
+- Sprawdzenia przy ADR-ach (wersje starsze niż 3 dni): autocannon, `@fastify/rate-limit`, axe-core, wersje obrazów PostGIS i Mosquitto, bieżąca edycja OWASP Top 10.
+
+**Odpowiedzi autora (27 listopada 2026)**
+- Autor przyjął wszystkie rekomendacje: pytania 1–14 i decyzje D1–D8 bez zmian (tabela w [planie](iteracje/iteracja-09-jakosc-obrona.md#odpowiedzi-autora-27-listopada-2026)). Najważniejsze skutki:
+  - broker MQTT z kontami i ACL (ADR 0078);
+  - limity żądań i CSP (ADR 0079);
+  - sesja operatora sprawdzana przy każdym żądaniu (ADR 0080);
+  - keepalive hulajnogi 15 s;
+  - `pnpm demo:prepare` (ADR 0082);
+  - 6 odłożonych zmian w zakresie.
+- Materiałów z wykładu ICK na razie brak, więc zestawienie powstaje z zestawu zastępczego (Nielsen, Shneiderman, WCAG 2.2 AA).
+- Formy obrony autor nie zna, więc scenariusz ma 15 min, z wersją na 5 min i planem awaryjnym.
+- Nazwę marki autor poda przed spisem widoków i zrzutami (krok 7).
+- Następny krok: development build aplikacji na symulatorze iOS (krok 2).
+
+## Iteracja 9: development build aplikacji (27 listopada 2026)
+
+Krok 2 [planu iteracji 9](iteracje/iteracja-09-jakosc-obrona.md) (pytanie 8). Pierwsze uruchomienie aplikacji natywnej od iteracji 3.
+
+**Środowisko**
+- **Narzędzia:**
+  - Xcode 27.2;
+  - symulator iPhone 16 Pro z iOS 18.6, język polski;
+  - CocoaPods 1.17.0 z Homebrew (wydanie z 6 lipca 2026; Homebrew zaktualizowany do 7.0.16, bo 5.1 nie rozpoznawał macOS 27).
+- **Kompilacja:** `expo prebuild` i `expo run:ios --no-bundler` (0 błędów, 1 ostrzeżenie Xcode), a Metro z nowej konfiguracji `mobile-metro` w `.claude/launch.json`. Katalog `ios/` generuje prebuild i jest w `.gitignore`.
+- **Usługi:** API z MQTT (`api`), symulator floty (40 hulajnóg), baza deweloperska, atrapy płatności i powiadomień.
+- **Położenie symulatora:** Rynek w Rybniku (środek strefy z bazy).
+
+**Działało bez zmian**
+- **Konto:**
+  - ekran startowy z renderem z biblioteki mediów;
+  - rejestracja kodem SMS z zasadami;
+  - sesja zachowana po ponownym uruchomieniu (`expo-secure-store`);
+  - linki `hulajnogi://` (portfel, hulajnoga, historia).
+- **Mapa:** MapLibre z kafelkami OpenFreeMap w trybie jasnym i ciemnym, strefy (parkowanie, wolna jazda, zakaz), hulajnogi z symulatora, położenie.
+- **Płatności i przejazd:**
+  - doładowanie BLIK na atrapie z webhookiem;
+  - odblokowanie suwakiem w około 2 s (komenda MQTT z potwierdzeniem);
+  - strefa wolnej jazdy z limitem 10 km/h;
+  - zakończenie w strefie parkowania;
+  - podsumowanie z miniaturą zdjęcia;
+  - paragon, pobranie PDF i podgląd Quick Look.
+- **Ekrany awarii:** „Nie udało się odblokować” po 10 s bez potwierdzenia (`control silent`), bez opłaty.
+- **Treści:** komunikat `mobile.notice` na mapie (szkic w bazie deweloperskiej tymczasowo opublikowany i przywrócony).
+
+**Znalezione i poprawione (tylko w aplikacji natywnej)**
+- **Zgody systemowe:**
+  - teksty lokalizacji, mikrofonu, Face ID i czujnika ruchu były domyślne, po angielsku („Allow … to access your location”);
+  - aplikacja deklarowała uprawnienia, których nie używa (lokalizacja „zawsze”, mikrofon, Face ID, ruch, dokładna lokalizacja tymczasowa, `RECORD_AUDIO` na Androidzie).
+
+  Teraz wtyczki w `app.json` mają polski tekst lokalizacji i aparatu i wyłączają resztę, a Info.plist ma tylko zgody na aparat, zdjęcia i lokalizację w trakcie używania.
+- **Język systemowych elementów:** przycisk podglądu PDF był po angielsku („Done”), bo aplikacja nie deklarowała języka. Doszło `ios.infoPlist` z `CFBundleDevelopmentRegion` i `CFBundleLocalizations` = `pl`, więc teraz jest „OK”.
+- **Pasek stanu:**
+  - na ekranach aparatu był ciemny na ciemnym tle;
+  - poza tym szedł za trybem systemu, a nie za motywem wybranym w aplikacji.
+
+  Przyczyna: przy `UIViewControllerBasedStatusBarAppearance` komponent `StatusBar` nie działa na iOS. Teraz styl ustawia `statusBarStyle` stosu ekranów, a ekrany aparatu mają styl jasny.
+- **Zgoda na powiadomienia:** przycisk kręcił się bez końca, bo ekran czekał na token push. Build bez podpisu zespołu Apple nie ma `aps-environment`, więc rejestracja w APNs się nie kończy. Teraz ekran nie czeka na token, a pobranie tokenu ma limit 15 s.
+- **Pola kodu (BLIK, SMS):** dotknięcie komórek nie ustawiało kursora, bo ukryte pole z przezroczystością 0,01 nie odbiera dotknięć na iOS. Bez automatycznego fokusu cyfry trafiały do innego pola. Teraz komórki ustawiają fokus jawnie.
+- **Wysyłka zdjęcia:** wysyłka zdjęcia parkowania zawsze kończyła się komunikatem o braku sieci. Globalny `fetch` w Expo SDK 58 to `expo/fetch`, który odrzuca obiekt `{ uri, name, type }` z React Native („Unsupported FormDataPart implementation”), zanim żądanie wyjdzie. Teraz plik idzie jako `File` z `expo-file-system`.
+- **Arkusze `Modal`:** arkusz (np. „PDF gotowy”) zostawał nad nowym ekranem po linku do aplikacji albo dotknięciu powiadomienia. Teraz arkusz jest widoczny tylko na ekranie z fokusem i wraca po powrocie.
+- **Atrybucja mapy:** przycisk atrybucji nachodził na kartę hulajnogi. Teraz jest pod przyciskami u góry (odstępstwo od makiet, które go nie pokazują).
+- Sprawdzone `tsc` i `expo lint` aplikacji.
+
+**Niesprawdzone**
+- **Wymaga telefonu albo podpisu:** skan prawdziwego kodu QR, powiadomienia push, dodanie karty przez Stripe SDK.
+- **Do przeklikania później:** arkusz udostępniania i „Pobierz moje dane”, zakończenie bez łączności (`control offline`) w aplikacji natywnej.
+- **Android:** bez SDK na komputerze autora.
+- **Wersja web po zmianach `CodeInput`, arkuszy i wysyłki pliku:** kod dla web się nie zmienił poza opakowaniem komórek w `Pressable`; do sprawdzenia przy przeglądzie ICK.
+
+**Uwagi drugorzędne (do przeglądu ICK)**
+- Uchwyt arkusza sugeruje przeciągnięcie w dół, ale arkusz zamyka tylko dotknięcie tła.
+- Pole numeru telefonu nie formatuje cyfr w trakcie wpisywania (na ekranie kodu numer jest już sformatowany).
+- Zasięg „–” w szczegółach hulajnogi dla modelu z danych startowych.

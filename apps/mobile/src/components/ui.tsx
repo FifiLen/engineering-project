@@ -2,7 +2,7 @@
  * Wspólne elementy ekranów konta według makiet 02-mobile-przeplyw, 03-mobile-konto i 19-mobile-dostep:
  * przycisk wstecz, pasek kroków, tytuł, pole tekstowe 60 px, pole kodu z 6 komórek, pole wyboru, przyciski.
  */
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -226,8 +226,15 @@ export function CodeInput({
 }) {
   const theme = useTheme();
   const [focused, setFocused] = useState(autoFocus);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
   return (
-    <View style={[styles.codeRow, style]}>
+    // Prawie przezroczyste pole nie odbiera dotknięć na iOS (UIKit pomija widoki z alfą poniżej 0,01),
+    // więc dotknięcie komórek ustawia fokus jawnie.
+    <Pressable
+      style={[styles.codeRow, style]}
+      onPress={() => input.current?.focus()}
+      accessible={false}
+    >
       {Array.from({ length: 6 }, (_, i) => {
         const active = focused && i === value.length;
         return (
@@ -251,6 +258,7 @@ export function CodeInput({
         );
       })}
       <TextInput
+        ref={input}
         accessibilityLabel={label ?? t('code.label')}
         autoFocus={autoFocus}
         value={value}
@@ -264,7 +272,7 @@ export function CodeInput({
         caretHidden
         style={styles.codeHidden}
       />
-    </View>
+    </Pressable>
   );
 }
 

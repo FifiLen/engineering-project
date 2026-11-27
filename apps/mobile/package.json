@@ -55,8 +55,8 @@
     "dev": "node scripts/maplibre-worker.mjs && expo start",
     "start": "node scripts/maplibre-worker.mjs && expo start",
     "web": "node scripts/maplibre-worker.mjs && expo start --web",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

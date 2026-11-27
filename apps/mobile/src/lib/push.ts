@@ -45,9 +45,27 @@ function projectId(): string | null {
   return extra?.eas?.projectId ?? Constants.easConfig?.projectId ?? null;
 }
 
+const TOKEN_TIMEOUT_MS = 15_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timer);
+        reject(error instanceof Error ? error : new Error(String(error)));
+      },
+    );
+  });
+}
+
 /**
  * Token Expo do `POST /me/push-tokens`. `null` bez zgody, na symulatorze Androida, bez `projectId`
- * (projekt EAS zakłada autor, ADR 0058) albo gdy serwer Expo nie odpowiada: aplikacja działa wtedy dalej
+ * (projekt EAS zakłada autor, ADR 0058) albo gdy APNs i serwer Expo nie odpowiedzą w 15 s: aplikacja działa wtedy dalej
  * bez powiadomień, a klient nie widzi błędu.
  */
 export async function obtainPushToken(): Promise<{ token: string; platform: PushPlatform } | null> {
@@ -63,7 +81,9 @@ export async function obtainPushToken(): Promise<{ token: string; platform: Push
       });
     }
     if ((await pushPermission()) !== 'granted') return null;
-    const { data } = await Notifications.getExpoPushTokenAsync({ projectId: id });
+    // Bez uprawnienia `aps-environment` (np. build bez podpisu zespołu Apple) iOS nie odpowiada na rejestrację
+    // i obietnica nigdy się nie kończy, więc limit czasu.
+    const { data } = await withTimeout(Notifications.getExpoPushTokenAsync({ projectId: id }), TOKEN_TIMEOUT_MS);
     return { token: data, platform: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' };
   } catch {
     return null;

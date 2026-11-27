@@ -43,9 +43,16 @@ function Shell() {
   const theme = useTheme();
   return (
     <>
+      {/* Android i web; na iOS pasek stanu ustawia stos ekranów (`statusBarStyle`), bo Info.plist ma UIViewControllerBasedStatusBarAppearance. */}
       <StatusBar style={theme.scheme === 'dark' ? 'light' : 'dark'} />
       <RideTakeover />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.bg } }} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: theme.bg },
+          statusBarStyle: theme.scheme === 'dark' ? 'light' : 'dark',
+        }}
+      />
       <NotificationBanner />
     </>
   );

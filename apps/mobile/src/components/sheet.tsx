@@ -3,7 +3,8 @@
  * karta „glass” nad mapą, nagłówek komunikatu z odznaką, okrągłe przyciski, pigułki, komunikat u góry,
  * arkusz potwierdzenia z przyciemnieniem, lista kroków i trzy liczniki w wierszu.
  */
-import type { ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
@@ -138,12 +139,29 @@ export function Toast({ title, subtitle, icon = 'check' }: { title: string; subt
   );
 }
 
+/**
+ * `Modal` w aplikacji natywnej to osobne okno nad całym stosem, więc arkusz ekranu, z którego przejście
+ * nastąpiło bez zamknięcia (link do aplikacji, dotknięcie powiadomienia), zasłaniałby nowy ekran.
+ * Arkusz jest widoczny tylko na ekranie z fokusem i wraca po powrocie na ten ekran.
+ */
+export function useScreenFocused(): boolean {
+  const [focused, setFocused] = useState(true);
+  useFocusEffect(
+    useCallback(() => {
+      setFocused(true);
+      return () => setFocused(false);
+    }, []),
+  );
+  return focused;
+}
+
 /** Arkusz od dołu z uchwytem i przyciemnieniem (makieta rezerwacja-anuluj). */
 export function BottomSheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const focused = useScreenFocused();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.scrim')} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} onPress={onClose} />
       <View style={[styles.bottomSheet, { backgroundColor: theme.bg, paddingBottom: 32 + insets.bottom }]}>
         <View style={[styles.grabber, { backgroundColor: theme.checkbox }]} />

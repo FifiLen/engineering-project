@@ -39,6 +39,8 @@ export function MapView(props: MapViewProps) {
         style={{ flex: 1 }}
         mapStyle={MAP_STYLE[theme.scheme]}
         attribution
+        // Domyślnie przycisk atrybucji jest w prawym dolnym rogu, pod kartą hulajnogi; tu pod przyciskami u góry.
+        attributionPosition={{ top: (padding?.top ?? 0) + 4, right: 8 }}
         logo={false}
         compass={false}
         onPress={() => props.onPress?.()}

@@ -4,6 +4,7 @@
  * z iPhone'a), wysyłka `POST /files` jako `multipart/form-data`. Zdjęcie czeka w pamięci ekranu, bez kolejki.
  */
 import type { FileView, UploadFilePurpose } from '@hulajnogi/shared';
+import { File as LocalFile } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Platform } from 'react-native';
@@ -65,8 +66,9 @@ export function uploadPhoto(photo: LocalPhoto, purpose: UploadFilePurpose): Prom
         const blob = await (await fetch(photo.uri)).blob();
         form.append('file', blob, 'photo.jpg');
       } else {
-        // React Native wysyła plik z dysku po `uri` (obiekt zamiast `Blob`).
-        form.append('file', { uri: photo.uri, name: 'photo.jpg', type: 'image/jpeg' } as unknown as Blob);
+        // Globalny `fetch` w Expo SDK 58 to `expo/fetch`: część formularza musi mieć `bytes()` (np. `File`
+        // z expo-file-system); obiekt `{ uri, name, type }` z React Native kończy się błędem przed wysyłką.
+        form.append('file', new LocalFile(photo.uri) as unknown as Blob, 'photo.jpg');
       }
       return form;
     },

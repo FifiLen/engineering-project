@@ -2,7 +2,7 @@ import type { FileView, RentalView } from '@hulajnogi/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -288,6 +288,8 @@ export default function ParkingPhotoScreen() {
   // Aparat (makieta przejazd-zdjecie z „Pomiń” pod spustem).
   return (
     <View style={{ flex: 1, backgroundColor: theme.camera }}>
+      {/* Tło aparatu jest zawsze ciemne, więc pasek stanu jasny także w trybie jasnym. */}
+      <Stack.Screen options={{ statusBarStyle: 'light' }} />
       {permission?.granted && <CameraView ref={camera} style={StyleSheet.absoluteFill} facing="back" />}
       <View style={[styles.topBar, { top: insets.top + 20 }]}>
         <RoundButton label={required ? t('common.close') : t('parkingPhoto.skip')} kind="camera" onPress={close}>

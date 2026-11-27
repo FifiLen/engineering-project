@@ -1,7 +1,7 @@
 import { parseScooterCode } from '@hulajnogi/shared';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +49,8 @@ export default function ScanScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.camera }}>
+      {/* Tło aparatu jest zawsze ciemne, więc pasek stanu jasny także w trybie jasnym. */}
+      <Stack.Screen options={{ statusBarStyle: 'light' }} />
       {permission?.granted && (
         <CameraView
           style={StyleSheet.absoluteFill}

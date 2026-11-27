@@ -153,7 +153,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       enable: async () => {
         const next = await requestPushPermission();
         setPermission(next);
-        if (next === 'granted') await registerPushToken();
+        // Bez czekania: token zależy od APNs i serwera Expo, a ekran zgody ma się zamknąć od razu.
+        if (next === 'granted') void registerPushToken();
         return next;
       },
       finishAsk: () => {

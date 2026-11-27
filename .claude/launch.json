@@ -148,6 +148,23 @@
       ],
       "port": 3009,
       "url": "http://127.0.0.1:3009"
+    },
+    {
+      "name": "mobile-metro",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "EXPO_PUBLIC_API_URL=http://localhost:3001",
+        "LANG=en_US.UTF-8",
+        "pnpm",
+        "--filter",
+        "@hulajnogi/mobile",
+        "exec",
+        "expo",
+        "start",
+        "--port",
+        "8081"
+      ],
+      "port": 8081
     }
   ]
 }
