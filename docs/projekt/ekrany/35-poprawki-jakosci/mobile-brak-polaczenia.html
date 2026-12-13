@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Mapa: brak połączenia</title>
+<!-- Aplikacja mobilna, poprawki jakości (iteracja 9, ICK U15; Nielsen 1). Mapa po utracie internetu, gdy hulajnogi były już wczytane (dziś mapa wygląda wtedy normalnie; pełny ekran 08-mobile-stany/stan-offline zostaje tylko przed pierwszym wczytaniem). Pasek pod polem wyszukiwania, w miejscu komunikatu z treści (ma przed nim pierwszeństwo): grafitowe tło (w trybie ciemnym odwrócone), ikona braku sieci, „Brak połączenia · dane z 12:04” (godzina ostatniej udanej odpowiedzi /scooters/nearby) i „Ponów” (44 pt). Aplikacja ponawia sama co [15] s i po powrocie do aplikacji; po udanym wczytaniu pasek znika i VoiceOver słyszy „Połączenie przywrócone” (announceForAccessibility, U14). Znaczniki hulajnóg przygaszone (szare, 50% krycia) jako nieaktualne; strefy i położenie klienta zostają (strefy z pamięci, GPS bez sieci). Karta najbliższej hulajnogi z podpisem „stan z 12:04”, liczbą w kolorze muted i nieaktywnymi „Zarezerwuj”/„Skanuj i jedź” z wyjaśnieniem pod ceną (U19). Pigułki „Strefy” i nowa „W pobliżu” mają 44 pt (dziś 40, U13). Przy jednoczesnym braku sieci i komunikacie z treści komunikat wraca po odzyskaniu połączenia. Dane przykładowe: hulajnoga #0027 120 m stąd, strefa P na Rynku w Rybniku. Etykiety pochodzą z pliku tłumaczeń aplikacji (apps/mobile/src/i18n/pl.json, ADR 0032); kwoty, czasy i dane kontaktowe nieustalone w nawiasach. Plansza 390×844 px, wartości z docs/projekt/tokens.json i docs/projekt/design-system.md. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:#F6F6F3;color:#16181D;font-family:Inter,system-ui,sans-serif}
+.phone.map{background:#EFEFEC}
+.page{padding:20px 24px 32px;display:flex;flex-direction:column}
+.glass{background:rgba(246,246,243,0.84);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,0.7);box-shadow:0 12px 40px rgba(22,24,29,0.14)}
+.header{display:flex;align-items:center;gap:14px}
+.round{width:44px;height:44px;border-radius:22px;border:none;background:#E3E3DE;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+.pill{height:40px;padding:0 16px;border-radius:20px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#16181D;font-family:Inter,sans-serif}
+.pill.tap{height:44px;border-radius:22px}
+.top{position:absolute;left:16px;right:16px;top:20px;display:flex;flex-direction:column;gap:12px}
+.search{height:52px;border-radius:26px;display:flex;align-items:center;padding:0 6px 0 18px;gap:10px}
+.avatar{width:44px;height:44px;border-radius:22px;border:none;background:#16181D;color:#F6F6F3;font-family:Inter,sans-serif;font-size:14px;font-weight:500;flex-shrink:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.bottom-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:12px 24px 32px;display:flex;flex-direction:column}
+.grabber{width:36px;height:5px;border-radius:3px;background:#D5D5CF;align-self:center}
+.scrim{position:absolute;inset:0;background:rgba(22,24,29,0.32)}
+.btn{height:56px;border-radius:28px;border:none;padding:0 20px;font-family:Inter,sans-serif;font-size:17px;font-weight:600;width:100%;white-space:nowrap;color:#16181D}
+.btn.primary{background:#2B3FF5;color:#FFFFFF}
+.btn.secondary{background:#E3E3DE;color:#16181D}
+.btn.dark{background:#16181D;color:#FFFFFF}
+.btn.text{height:48px;background:transparent;color:#16181D;font-size:16px}
+.btn.off{opacity:0.35}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btns.split{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+.btns.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.badge{border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.b40{width:40px;height:40px}
+.b48{width:48px;height:48px}
+.neutral{background:#E3E3DE} .danger{background:#FBE3E3} .warn{background:#FFF1DB} .accent{background:#EEF0FE}
+h1.heading{margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em}
+h2.section{margin:0;font-size:17px;font-weight:600}
+.lead{margin:10px 0 0;font-size:16px;line-height:1.5;color:#6B6E75}
+.label13{font-size:13px;font-weight:500;color:#6B6E75}
+.muted{color:#6B6E75}
+.num{font-weight:500}
+.group{background:#FFFFFF;border-radius:20px;border:1px solid #E3E3DE;overflow:hidden}
+.grow{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px;font-size:16px}
+.grow + .grow{border-top:1px solid #E3E3DE}
+.grow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px 0}
+.grow .t{font-size:16px;font-weight:500}
+.grow .s{font-size:13px;color:#6B6E75}
+.lines{display:flex;flex-direction:column;font-size:15px}
+.lines > div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #E3E3DE}
+.lines > div:last-child{border-bottom:1px solid #E3E3DE}
+.lines .k{color:#6B6E75}
+.lines .a{font-weight:500}
+.ride-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:32px 24px 28px;display:flex;flex-direction:column}
+.cap{font-size:13px;font-weight:500;color:#6B6E75;text-align:center}
+.timer{font-size:72px;font-weight:500;letter-spacing:-0.035em;line-height:1;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.stats > div{display:flex;flex-direction:column;gap:2px}
+.stats > div:nth-child(2){border-left:1px solid #E3E3DE;border-right:1px solid #E3E3DE}
+.stats .v{font-size:20px;font-weight:500;letter-spacing:-0.015em}
+.stats .l{font-size:13px;color:#6B6E75}
+.helprow{display:flex;align-items:center;gap:12px;min-height:64px;width:100%;padding:10px 14px 10px 12px;border-radius:20px;border:1px solid #E3E3DE;background:#FFFFFF;text-align:left;font-family:Inter,sans-serif;color:#16181D}
+.helprow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.helprow .t{font-size:16px;font-weight:500}
+.helprow .s{font-size:13px;line-height:1.35;color:#6B6E75}
+.pillsel{min-height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pillsel.off{background:#FFFFFF;border:1px solid #E3E3DE}
+.pillsel.on{background:#16181D;color:#F6F6F3}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.field{border-radius:16px;border:1px solid #E3E3DE;background:#FFFFFF;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.field .label{font-size:12px;color:#6B6E75}
+.field .value{font-size:16px;line-height:1.45;color:#16181D}
+.note{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:#6B6E75}
+.offbar{height:52px;border-radius:26px;background:#16181D;color:#F6F6F3;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;box-shadow:0 12px 40px rgba(22,24,29,0.18)}
+.offbar .txt{flex-grow:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.offbar .t1{font-size:14px;font-weight:600}
+.offbar .t2{font-size:13px;color:#A3A6AD}
+.offbar .retry{height:44px;padding:0 16px;border-radius:22px;border:none;background:rgba(246,246,243,0.16);color:#F6F6F3;font-family:Inter,sans-serif;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px;flex-shrink:0}
+svg{flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="phone map"><svg viewBox="0 0 390 844" width="390" height="844" style="position:absolute;left:0;top:0;display:block" role="img" aria-label="Mapa okolicy z przygaszonymi, nieaktualnymi hulajnogami"><rect x="0" y="0" width="390" height="844" fill="#EFEFEC"></rect><rect x="232" y="250" width="140" height="170" rx="16" fill="#E5E8E1"></rect><path d="M-10 560 C 110 520 230 640 400 590" stroke="#DFE3E8" stroke-width="30" fill="none"></path><path d="M0 120 L390 92 M262 0 L300 844 M42 0 L62 844 M0 420 L390 384 M0 760 L390 730" stroke="#FAFAF8" stroke-width="5" fill="none"></path><path d="M0 330 L390 286 M124 0 L166 844 M0 680 L390 640" stroke="#FFFFFF" stroke-width="10" fill="none"></path><rect x="300" y="444" width="62" height="44" rx="10" fill="#2B3FF5" fill-opacity="0.16" stroke="#2B3FF5" stroke-width="1.5"></rect><text x="331" y="472" text-anchor="middle" font-family="Inter, sans-serif" font-size="16" font-weight="600" fill="#2B3FF5">P</text><circle cx="96" cy="330" r="6" fill="#9A9CA1" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="2.5"></circle><circle cx="214" cy="360" r="6" fill="#9A9CA1" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="2.5"></circle><circle cx="300" cy="300" r="6" fill="#9A9CA1" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="2.5"></circle><circle cx="88" cy="440" r="6" fill="#9A9CA1" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="2.5"></circle><circle cx="320" cy="380" r="6" fill="#9A9CA1" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="2.5"></circle><circle cx="250" cy="520" r="22" fill="#2B3FF5" fill-opacity="0.14"></circle><circle cx="250" cy="520" r="10" fill="#2B3FF5" stroke="#FFFFFF" stroke-width="3"></circle></svg><div class="top"><div class="search glass"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B6E75" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><button type="button" style="flex-grow:1;height:44px;border:none;background:transparent;text-align:left;padding:0;font-family:Inter,sans-serif;font-size:16px;color:#6B6E75">Dokąd jedziesz?</button><button type="button" class="avatar" aria-label="Profil">A</button></div><div class="offbar" role="status"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F6F6F3" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8.8a15 15 0 014.2-2.6M10.7 5.1A15 15 0 0122 8.8M5 12.5a10 10 0 015.2-2.7M16.8 10.9a10 10 0 012.2 1.6M8.5 16a5 5 0 017 0M12 20h.01M3 3l18 18"></path></svg><span class="txt" aria-label="Brak połączenia, dane z 12:04"><span class="t1">Brak połączenia</span><span class="t2">Dane z <span class="num">12:04</span></span></span><button type="button" class="retry"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F6F6F3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 10-2.3 5.7"></path><path d="M20 4v7h-7"></path></svg>Ponów</button></div><div class="row"><div style="display:flex;gap:8px"><button type="button" class="pill tap glass" aria-label="Pokaż legendę stref"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"></path><path d="M9 4v14M15 6v14"></path></svg>Strefy</button><button type="button" class="pill tap glass" aria-label="Lista hulajnóg w pobliżu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"></path></svg>W pobliżu</button></div><button type="button" class="round glass" aria-label="Pokaż moje położenie"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8-8 18-2-8-8-2z"></path></svg></button></div></div><div class="sheet glass"><div style="display:flex;justify-content:space-between;align-items:center;gap:16px"><div style="display:flex;flex-direction:column;gap:2px"><div style="font-size:13px;font-weight:500;color:#6B6E75">Hulajnoga #0027</div><div style="font-size:50px;font-weight:500;letter-spacing:-0.03em;line-height:1;color:#6B6E75">87%</div><div style="font-size:14px;color:#6B6E75">≈ <span class="num">24</span> km zasięgu</div></div><img src="../../rendery/hulajnoga-grafit-bok.png" alt="Hulajnoga w wariancie Grafit, widok z boku" style="width:140px;height:112px;object-fit:contain;display:block;flex-shrink:0;opacity:0.5"></div><div style="display:flex;justify-content:space-between;font-size:14px;padding-top:16px;border-top:1px solid #E3E3DE"><span><span class="num">120</span> m · <span class="num">2</span> min pieszo</span><span class="num">[CENA] zł/min</span></div><div style="font-size:14px;line-height:1.45;color:#6B6E75;margin-top:-6px">Stan z <span class="num">12:04</span>. Zarezerwujesz i odblokujesz, gdy połączenie wróci.</div><div class="btns split"><button type="button" class="btn secondary off" disabled>Zarezerwuj</button><button type="button" class="btn primary off" disabled>Skanuj i jedź</button></div></div></div>
+</body>
+</html>

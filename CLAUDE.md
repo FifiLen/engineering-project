@@ -91,6 +91,7 @@ Do zrobienia:
 - [x] Wypchnąć iterację 8 i potwierdzić zielone CI (2026-11-20, commit `83d223f`).
 - [x] Przed iteracją 9: plan iteracji 9 (2026-11-27, `docs/iteracje/iteracja-09-jakosc-obrona.md`).
 - [x] Przed iteracją 9: odpowiedzi autora na pytania 1–14 i decyzje D1–D8 (2026-11-27, wszystkie rekomendacje; ICK z zestawu zastępczego, materiały z wykładu opcjonalnie).
+- [x] Iteracja 9, krok 5: decyzja autora (wszystkie wysokie i średnie), ADR 0078–0080 i 0083–0087, makiety `35-poprawki-jakosci` (2026-12-13; ADR 0081 po profilowaniu, 0082 przed demo).
 - [ ] Iteracja 9: development build, pomiary, przeglądy, poprawki, spis widoków, demo i dokumentacja według planu.
 - [ ] Nazwa marki przed spisem widoków i zrzutami (autor).
 - [ ] Konto Stripe w trybie testowym z kluczami w `.env` i Stripe CLI (autor; bez nich działa atrapa operatora).

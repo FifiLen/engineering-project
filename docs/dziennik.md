@@ -2206,3 +2206,44 @@ Krok 4 planu, część druga: [zestawienie interfejsu z zasadami ICK](obrona/ick
 - Wymaganie 16 zmienia stan na „w toku” (zestawienie jest, poprawki po decyzji autora).
 
 **Dalej:** decyzja autora o poprawkach z obu przeglądów (krok 5), potem makiety `35-poprawki-jakosci`, ADR 0078–0082 i poprawki (krok 6).
+
+## Iteracja 9: decyzja o poprawkach, ADR-y i makiety (13 grudnia 2026)
+
+Krok 5 planu. Autor zdecydował (D1): **poprawiamy wszystkie ustalenia wysokie i średnie** z obu przeglądów, czyli S1–S16 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md) i U1–U18 z [zestawienia ICK](obrona/ick.md). Niskie trafiają do [arc42 §11](arc42/11-ryzyka-i-dlug-techniczny.md), poza tymi, które naprawia ten sam mechanizm co poprawka średnia (S17, S18, S21, S29, U23, U25, U26).
+
+**Co powstało**
+- **Plan poprawek** w [planie iteracji 9](iteracje/iteracja-09-jakosc-obrona.md#decyzja-autora-o-poprawkach-13-grudnia-2026): 16 grup z ustaleniami, ADR-em, migracją i ponownym pomiarem oraz kolejność w kroku 6 (fundament, bezpieczeństwo, wydajność, interfejs, odłożone zmiany).
+- **ADR 0078–0080 i 0083–0087** (zaakceptowane, według odpowiedzi z 27 listopada i rekomendacji z przeglądów):
+  - [0078](adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md): konto na każdą hulajnogę z ACL `%u`, hasła z HMAC sekretu, `use_username_as_clientid`, bez portu 9001, keepalive 15 s, wiązanie potwierdzenia z tematem i okno czasu urządzenia (S2, S21);
+  - [0079](adr/0079-limity-zadan-i-naglowki.md): `@fastify/rate-limit` 11.3.0, klucz z tokenu albo adresu (żeby nie zatrzymać pomiaru Q6 i NAT-u), nagłówki API, CSP panelu i strony z `frame-ancestors 'none'`, sprawdzanie `Origin` przy odświeżeniu sesji, `/docs` tylko poza produkcją (S6, S7, S17, S18);
+  - [0080](adr/0080-sesja-operatora-przy-kazdym-zadaniu.md): stan sesji z bazy z pamięcią 10 s, rozłączanie gniazd przy unieważnieniu, dezaktywacji, zmianie ról i `exp`, ostrzeżenie o końcu sesji panelu z przedłużeniem (S8, U16);
+  - [0083](adr/0083-infrastruktura-lokalna-i-rola-bazy.md): porty na `127.0.0.1`, `pnpm infra:secrets` z sekretami w `.env` i plikami w `infra/.generated/`, rola `hulajnogi_app` bez superużytkownika, procedury z DDL jako `SECURITY DEFINER`, pg-boss w schemacie roli aplikacji, testy API na uprawnieniach roli, dziennik audytu tylko do dopisywania (S1, S16);
+  - [0084](adr/0084-konfiguracja-domyslnie-zamknieta.md): `NODE_ENV` domyślnie `production`, wartości deweloperskie tylko przy jawnym trybie, odmowa startu przy atrapach SMS i push, `API_HOST=127.0.0.1`, operatorzy startowi przez zaproszenia (S3, S4, S13);
+  - [0085](adr/0085-przydzial-rol-w-granicach-uprawnien.md): nadawane uprawnienia muszą być podzbiorem uprawnień zlecającego, także przy zmianie konta innego operatora i edycji roli (S12);
+  - [0086](adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md): zdarzenia logowania i sesji w dzienniku audytu z kafelkiem na pulpicie, serializer logu bez adresów z zapytaniem, token zaproszenia we fragmencie adresu i w treści `POST`, błędy `pg` bez wartości, rekurencyjne maskowanie i AAD w szyfrogramie TOTP (S14, S15, S29);
+  - [0087](adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md): token `accentText`, `lineStrong`, test kontrastu par tokenów, `LOCK` z panelu odrzucany w trakcie przejazdu, potwierdzenia odblokowania bez suwaka i zakończenia przejazdu, pomoc w trakcie przejazdu, strażnik niezapisanych zmian, test kompletności tłumaczeń błędów, tytuły i `lang`, fokus, ARIA, cele dotykowe, duży tekst, ograniczenie ruchu, lista „W pobliżu”, komunikaty zadań w tle i stan połączenia (U1–U18, U23, U25, U26).
+- **Niskie ustalenia w arc42 §11:** S19, S20, S22, S23, S25–S28 i U19–U22, U24, U27, U28, każde z działaniem. Poprawione dwa istniejące wiersze (nazwa ciasteczka `hj_staff_refresh`, unieważniona sesja z odesłaniem do ADR 0080).
+
+**Sprawdzone przy ADR-ach**
+- **Mosquitto 2.1.2** z obrazu w repozytorium. Plik haseł w formacie `$7$` (PBKDF2-SHA512, 1000 iteracji) da się odtworzyć `crypto.pbkdf2Sync`. Próba na tymczasowym brokerze:
+  - własna telemetria przechodzi;
+  - publikacja jako inna hulajnoga jest odrzucana bez komunikatu;
+  - złe hasło i klient anonimowy dostają „not authorised”;
+  - identyfikator klienta jest zastępowany nazwą konta.
+- **PostgreSQL 16.4:** rola bez `CREATE` na bazie tworzy tabele w schemacie, którego jest właścicielem, ale `CREATE SCHEMA IF NOT EXISTS` kończy się błędem uprawnień. Stąd `createSchema: false` w pg-boss 12.38.2.
+- **Kontrast:** `#7A88FF` ma 5,74:1 do tła i 5,15:1 do powierzchni trybu ciemnego, ale tylko 4,50:1 na tle aktywnej pozycji menu. Obramowanie `#868990` ma 3,50:1 i 3,24:1 w trybie jasnym.
+- **Raport `users` ponad progiem:** jego funkcje SQL dla dat z pomiaru liczą się w około 0,3 s łącznie, przy 7,5 s podglądu w pomiarze. `fleet_usage_by_scooter` to 0,47 s przy 3,1 s. Przyczyna leży poza samymi funkcjami, więc **ADR 0081 czeka na profilowanie** w kroku 6. ADR 0082 (baza demonstracyjna) zostaje przed scenariuszem (krok 8).
+
+**Makiety `35-poprawki-jakosci`**
+- **20 plansz:** 8 panelu (1440×900) i 12 aplikacji (390×844, 2×). Przygotowało je dwóch agentów równolegle, PNG wyrenderował Chrome headless. Wszystkie PNG obejrzane. Spis i ustalenia są w [README projektu](projekt/README.md#poprawki-jakości-panel-i-aplikacja-iteracja-9). Spis ekranów: 214.
+- **Zmiany ADR po planszach:**
+  - **ADR 0080:** przedłużenie sesji przez `POST /admin/auth/reauth` (hasło i TOTP); po wygaśnięciu okno „Sesja wygasła” bez utraty pracy.
+  - **ADR 0087:**
+    - `lineStrong` `#8A8C93` i `#737781`, bo `#8E9097` z zestawienia ICK ma tylko 2,94:1 na tle strony;
+    - ciemny `accentTint` `#21264A`;
+    - arkusz zakończenia tylko w strefie parkowania;
+    - bez drugiego potwierdzenia, gdy start przechodzi przez bramkę płatności.
+- **Czego nie da się zrobić:** przycisku „Wstecz” przeglądarki App Router nie zatrzyma, więc działa tylko `beforeunload`. Opis w pracy.
+- **Pytanie otwarte do autora** (z planszy zgłoszenia z przejazdu): czy pilna usterka (hamulce, koło, kierownica) ma pozwalać zakończyć przejazd poza strefą parkowania. To zmiana reguły biznesowej. Plansze tego nie zakładają: zgłoszenie nie kończy przejazdu, a rada brzmi „zatrzymaj się, zejdź, poprowadź do strefy parkowania; po wypadku 112”.
+
+**Następny krok:** krok 6, poprawki według kolejności z planu, zaczynając od grup 1–2 (ADR 0083, 0084).

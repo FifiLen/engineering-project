@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Przejazd: zgłoś problem</title>
+<!-- Aplikacja mobilna, poprawki jakości (iteracja 9, ICK U2 i U13). „Zgłoś problem” otwarte z przejazdu (wiersz „Pomoc i zgłoszenie” → /pomoc → „Zgłoś problem z hulajnogą #0027”, czyli /zglos?rental=<id>). Wariant 26-mobile-operacje/zgloszenie-z-przejazdu dla przejazdu, który trwa: hulajnoga i przejazd podstawione z GET /rentals/current, bez „Zmień” i bez wpisywania numeru; podpis „Przejazd R-51846 trwa od 14:16”. Nad kategoriami stała ramka ostrzeżenia (warningTint, ikona #8F5500): zgłoszenie nie kończy przejazdu ani naliczania. Tekst nie obiecuje zakończenia poza strefą parkowania, bo reguła strefy obowiązuje dalej (OUTSIDE_PARKING); w razie wypadku 112, przy kłopocie z zakończeniem telefon pomocy. Kategorie jak dziś (BRAKES, LIGHTS, WHEEL, HANDLEBAR, QR_CODE, BATTERY, OTHER), pigułki min. 44 pt (dziś 40, U13), role checkbox z aria-checked (U12). Sekcja „Opłata za przejazd” (BILLING) ukryta, dopóki przejazd trwa: nie ma jeszcze kwoty ani paragonu, reklamację opłaty klient zgłosi z podsumowania. Notka pilnej usterki z klucza tickets.form.urgentRide (decyzja D5 iteracji 6: hulajnoga wyłączona z ruchu po zakończeniu przejazdu). Treść przewija się pod stałym przyciskiem „Wyślij zgłoszenie” (PageScreen z footer); niżej opis i zdjęcia jak w zgloszenie-z-przejazdu. Po wysłaniu 26-mobile-operacje/zgloszenie-wyslane z przyciskiem „Wróć do przejazdu” zamiast „Gotowe”. Dane przykładowe: hulajnoga #0027, przejazd R-51846. Etykiety pochodzą z pliku tłumaczeń aplikacji (apps/mobile/src/i18n/pl.json, ADR 0032); kwoty, czasy i dane kontaktowe nieustalone w nawiasach. Plansza 390×844 px, wartości z docs/projekt/tokens.json i docs/projekt/design-system.md. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:#F6F6F3;color:#16181D;font-family:Inter,system-ui,sans-serif}
+.phone.map{background:#EFEFEC}
+.page{padding:20px 24px 32px;display:flex;flex-direction:column}
+.glass{background:rgba(246,246,243,0.84);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,0.7);box-shadow:0 12px 40px rgba(22,24,29,0.14)}
+.header{display:flex;align-items:center;gap:14px}
+.round{width:44px;height:44px;border-radius:22px;border:none;background:#E3E3DE;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+.pill{height:40px;padding:0 16px;border-radius:20px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#16181D;font-family:Inter,sans-serif}
+.pill.tap{height:44px;border-radius:22px}
+.top{position:absolute;left:16px;right:16px;top:20px;display:flex;flex-direction:column;gap:12px}
+.search{height:52px;border-radius:26px;display:flex;align-items:center;padding:0 6px 0 18px;gap:10px}
+.avatar{width:44px;height:44px;border-radius:22px;border:none;background:#16181D;color:#F6F6F3;font-family:Inter,sans-serif;font-size:14px;font-weight:500;flex-shrink:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.bottom-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:12px 24px 32px;display:flex;flex-direction:column}
+.grabber{width:36px;height:5px;border-radius:3px;background:#D5D5CF;align-self:center}
+.scrim{position:absolute;inset:0;background:rgba(22,24,29,0.32)}
+.btn{height:56px;border-radius:28px;border:none;padding:0 20px;font-family:Inter,sans-serif;font-size:17px;font-weight:600;width:100%;white-space:nowrap;color:#16181D}
+.btn.primary{background:#2B3FF5;color:#FFFFFF}
+.btn.secondary{background:#E3E3DE;color:#16181D}
+.btn.dark{background:#16181D;color:#FFFFFF}
+.btn.text{height:48px;background:transparent;color:#16181D;font-size:16px}
+.btn.off{opacity:0.35}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btns.split{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+.btns.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.badge{border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.b40{width:40px;height:40px}
+.b48{width:48px;height:48px}
+.neutral{background:#E3E3DE} .danger{background:#FBE3E3} .warn{background:#FFF1DB} .accent{background:#EEF0FE}
+h1.heading{margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em}
+h2.section{margin:0;font-size:17px;font-weight:600}
+.lead{margin:10px 0 0;font-size:16px;line-height:1.5;color:#6B6E75}
+.label13{font-size:13px;font-weight:500;color:#6B6E75}
+.muted{color:#6B6E75}
+.num{font-weight:500}
+.group{background:#FFFFFF;border-radius:20px;border:1px solid #E3E3DE;overflow:hidden}
+.grow{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px;font-size:16px}
+.grow + .grow{border-top:1px solid #E3E3DE}
+.grow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px 0}
+.grow .t{font-size:16px;font-weight:500}
+.grow .s{font-size:13px;color:#6B6E75}
+.lines{display:flex;flex-direction:column;font-size:15px}
+.lines > div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #E3E3DE}
+.lines > div:last-child{border-bottom:1px solid #E3E3DE}
+.lines .k{color:#6B6E75}
+.lines .a{font-weight:500}
+.ride-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:32px 24px 28px;display:flex;flex-direction:column}
+.cap{font-size:13px;font-weight:500;color:#6B6E75;text-align:center}
+.timer{font-size:72px;font-weight:500;letter-spacing:-0.035em;line-height:1;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.stats > div{display:flex;flex-direction:column;gap:2px}
+.stats > div:nth-child(2){border-left:1px solid #E3E3DE;border-right:1px solid #E3E3DE}
+.stats .v{font-size:20px;font-weight:500;letter-spacing:-0.015em}
+.stats .l{font-size:13px;color:#6B6E75}
+.helprow{display:flex;align-items:center;gap:12px;min-height:64px;width:100%;padding:10px 14px 10px 12px;border-radius:20px;border:1px solid #E3E3DE;background:#FFFFFF;text-align:left;font-family:Inter,sans-serif;color:#16181D}
+.helprow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.helprow .t{font-size:16px;font-weight:500}
+.helprow .s{font-size:13px;line-height:1.35;color:#6B6E75}
+.pillsel{min-height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pillsel.off{background:#FFFFFF;border:1px solid #E3E3DE}
+.pillsel.on{background:#16181D;color:#F6F6F3}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.field{border-radius:16px;border:1px solid #E3E3DE;background:#FFFFFF;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.field .label{font-size:12px;color:#6B6E75}
+.field .value{font-size:16px;line-height:1.45;color:#16181D}
+.note{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:#6B6E75}
+.offbar{height:52px;border-radius:26px;background:#16181D;color:#F6F6F3;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;box-shadow:0 12px 40px rgba(22,24,29,0.18)}
+.offbar .txt{flex-grow:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.offbar .t1{font-size:14px;font-weight:600}
+.offbar .t2{font-size:13px;color:#A3A6AD}
+.offbar .retry{height:44px;padding:0 16px;border-radius:22px;border:none;background:rgba(246,246,243,0.16);color:#F6F6F3;font-family:Inter,sans-serif;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px;flex-shrink:0}
+svg{flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="phone"><div style="position:absolute;inset:0;padding:20px 24px 0;display:flex;flex-direction:column"><div class="header"><button type="button" class="round" aria-label="Wróć do przejazdu"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><h1 class="heading" style="flex-grow:1">Zgłoś problem</h1></div><div class="group" style="margin-top:20px;display:flex;align-items:center;gap:14px;padding:12px 16px"><img src="../../rendery/hulajnoga-grafit-bok.png" alt="" style="width:56px;height:46px;object-fit:contain"><div style="flex-grow:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:500">Hulajnoga #0027</span><span style="font-size:14px;color:#6B6E75">Przejazd <span class="num">R-51846</span> trwa od <span class="num">14:16</span></span></div></div><div role="note" style="margin-top:14px;border-radius:20px;background:#FFF1DB;padding:14px 16px;display:flex;gap:12px;align-items:flex-start"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#8F5500" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4L2.5 20h19L12 4z"></path><path d="M12 10v4.5M12 17.5h.01"></path></svg><div style="display:flex;flex-direction:column;gap:4px"><span style="font-size:15px;font-weight:600">Zgłoszenie nie kończy przejazdu</span><span style="font-size:14px;line-height:1.45;color:#16181D">Jeśli jazda nie jest bezpieczna, zatrzymaj się, zejdź z hulajnogi i poprowadź ją do strefy parkowania, żeby zakończyć przejazd. Po wypadku dzwoń pod <span class="num">112</span>.</span></div></div><h2 class="section" style="margin-top:22px">Co nie działa?</h2><div class="chips" role="group" aria-label="Co nie działa?" style="margin-top:12px"><span class="pillsel on" role="checkbox" aria-checked="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F6F6F3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Hamulce</span><span class="pillsel off" role="checkbox" aria-checked="false">Światła</span><span class="pillsel off" role="checkbox" aria-checked="false">Koło</span><span class="pillsel off" role="checkbox" aria-checked="false">Kierownica</span><span class="pillsel off" role="checkbox" aria-checked="false">Kod QR</span><span class="pillsel off" role="checkbox" aria-checked="false">Bateria</span><span class="pillsel off" role="checkbox" aria-checked="false">Inne</span></div><div class="note" style="margin-top:12px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B6E75" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg><span>Hamulce, koło i kierownica to usterki pilne. Po zakończeniu przejazdu wyłączymy hulajnogę z ruchu do czasu naprawy.</span></div><div class="field" style="margin-top:18px;min-height:96px"><span class="label">Opis</span><span class="value">Tylny hamulec słabo trzyma, na zjeździe trzeba mocno ściskać.</span></div></div><div style="position:absolute;left:0;right:0;bottom:0;padding:24px 24px 32px;background:linear-gradient(rgba(246,246,243,0) 0,#F6F6F3 22px)"><button type="button" class="btn primary">Wyślij zgłoszenie</button></div></div>
+</body>
+</html>

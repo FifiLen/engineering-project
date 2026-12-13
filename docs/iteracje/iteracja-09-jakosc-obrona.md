@@ -165,8 +165,13 @@ Makiety powstają dopiero po przeglądach (D1), bo dziś nie wiadomo, które ekr
 | 0080 | Sesja operatora przy każdym żądaniu | przed poprawkami, jeśli pytanie 5 = tak | Identyfikator sesji w tokenie, sprawdzenie unieważnienia z pamięcią podręczną, czyszczenie przy unieważnieniu i dezaktywacji, Socket.IO, koszt zapytania. |
 | 0081 | Widoki zmaterializowane dla raportów | tylko po przekroczeniu progu z D4 | Które funkcje, odświeżanie (zadanie, częstotliwość), chwila danych w nagłówku raportu, zgodność z `REPEATABLE READ`. |
 | 0082 | Baza demonstracyjna | przed scenariuszem | Polecenie, zawartość, konta operatorów i TOTP, blokady (produkcja, istniejąca baza), praca z MQTT i symulatorem na danych z generatora. |
+| 0083 | Infrastruktura na pętli zwrotnej, sekrety z `.env`, rola bazy aplikacji | po przeglądzie (13 grudnia 2026) | S1, S16 |
+| 0084 | Konfiguracja domyślnie zamknięta i konta startowe | po przeglądzie | S3, S4, S13 |
+| 0085 | Przydział ról w granicach uprawnień zlecającego | po przeglądzie | S12 |
+| 0086 | Zdarzenia bezpieczeństwa w dzienniku audytu i redakcja logów | po przeglądzie | S14, S15, S29 |
+| 0087 | Dostępność i użyteczność interfejsu | po przeglądzie ICK | U1–U18, U23, U25, U26 |
 
-Utrata łączności (Q7) może wymagać nowego ADR do [ADR 0033](../adr/0033-telemetria-i-status-floty.md) i [ADR 0034](../adr/0034-symulator-floty.md) (keepalive, pytanie 3); numer nada się przy pisaniu.
+Keepalive hulajnogi 15 s z pytania 3 (utrata łączności, Q7) rozstrzyga [ADR 0078](../adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md) razem z kontami brokera, bez osobnego ADR.
 
 ## Pytania do autora
 
@@ -360,6 +365,42 @@ Autor przyjął wszystkie rekomendacje: pytania 1–14 i decyzje D1–D8 bez zmi
 | 13. Materiał do pracy | Materiał źródłowy w `docs/obrona/` (cele i mierniki, przegląd rynku, wzorce, przewodnik po kodzie z pytaniami kontrolnymi); tekst pracy pisze autor. |
 | 14. Otwarte decyzje | Nazwę marki autor poda przed spisem widoków i zrzutami (krok 7); wartości w seedzie zostają deweloperskie z adnotacją w pracy; VAT 23% z adnotacją; demo na atrapie operatora płatności, Stripe testowy jednorazowo, jeśli autor założy konto. |
 | D1–D8 | Bez zmian: kolejność przeglądy → decyzja o poprawkach → poprawki → dokumentacja; środowisko z buildu przy `NODE_ENV=development`; `tools/load` z autocannon, mqtt.js i Socket.IO; próg widoków zmaterializowanych 3 s i 45 s; zamrożenie zakresu; `pnpm.overrides` i przypięte obrazy; axe-core poza CI i test kontrastów tokenów w `packages/shared`; definicja „zrobione” z D8. |
+
+## Decyzja autora o poprawkach (13 grudnia 2026)
+
+Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](../obrona/ick.md)) autor zdecydował: **poprawiamy wszystkie ustalenia wysokie i średnie**. Z przeglądu bezpieczeństwa to S1–S16, z ICK U1–U18. Niskie (S17–S29, U19–U28) trafiają do [arc42 §11](../arc42/11-ryzyka-i-dlug-techniczny.md) według D1. Wyjątek: niskie, które naprawia ten sam mechanizm co poprawka średnia, wchodzą razem z nią i są oznaczone w tabeli.
+
+| Grupa | Ustalenia | ADR | Migracja | Ponowny pomiar |
+|---|---|---|---|---|
+| 1. Infrastruktura lokalna, sekrety i rola bazy aplikacji | S1, S16 | [0083](../adr/0083-infrastruktura-lokalna-i-rola-bazy.md) | 0015 (rola `hulajnogi_app`, dziennik audytu tylko do dopisywania) | Q1, Q2 (spójność na nowej roli) |
+| 2. Konfiguracja domyślnie zamknięta (`NODE_ENV`, SMS, push, API na `127.0.0.1`) i konta startowe | S3, S4, S13 | [0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md) | | |
+| 3. Broker MQTT z kontami i ACL, keepalive 15 s | S2, S21 (niskie, ten sam mechanizm) | [0078](../adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md) | | Q7, Q3, Q5 |
+| 4. Atomowe limity prób | S5 | bez ADR (poprawka reguły) | 0015 (funkcje prób) | Q9 i wariant równoległy |
+| 5. Limity żądań i nagłówki | S6, S7, S17 i S18 (niskie, ten sam mechanizm) | [0079](../adr/0079-limity-zadan-i-naglowki.md) | | Q6 (limit nie może zaniżyć wyniku) |
+| 6. Sesja operatora przy każdym żądaniu i Socket.IO po unieważnieniu, dezaktywacji i blokadzie | S8 | [0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md) | | Q6 |
+| 7. Maskowanie i położenie (REST i Socket.IO) | S9, S10, S11, S24 | bez ADR (zgodne z ADR 0068, 0073, 0076) | | |
+| 8. Przydział ról | S12 | [0085](../adr/0085-przydzial-rol-w-granicach-uprawnien.md) | | |
+| 9. Logi i dziennik zdarzeń bezpieczeństwa | S14, S15, S29 (niskie, ten sam mechanizm) | [0086](../adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md) | 0015 (nowe akcje w dzienniku) | |
+| 10. Raporty ponad progiem D4 | `users`, `fleet_usage` (pomiar) | 0081 po profilowaniu (niżej) | według przyczyny | raporty |
+| 11. Punkty REST ponad celem Q6 | pulpit, przejazdy w panelu, portfel, `nearby`, strefy (pomiar) | bez ADR (plany zapytań, indeksy) | według planów zapytań | Q6 |
+| 12. Interfejs: kolory, kontrast, test tokenów | U1, U9, U25 (niskie, ten sam test) | [0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md) | | `pnpm a11y:scan` |
+| 13. Interfejs: przejazd i komendy | U2, U3, U4, U8 | 0087 | | |
+| 14. Interfejs: niezapisane zmiany, sesja, błędy, tytuły, etykiety | U5, U6, U7, U16, U17, U23 i U26 (niskie, ten sam test kluczy) | 0087 | | |
+| 15. Interfejs: sesja aplikacji, fokus, ARIA, cele, duży tekst, ruch, komunikaty, łączność | U10–U15, U18 | 0087 | | `pnpm a11y:scan`, symulator iOS |
+| 16. Odłożone zmiany z pytania 10 | (lista w pytaniu 10) | bez ADR | według potrzeby | |
+
+**Raporty ponad progiem (grupa 10).** Funkcje SQL raportu `users` dla okresu z pomiaru (26 listopada 2025 – 26 listopada 2026) i okresu porównawczego liczą się na bazie pomiarowej bez obciążenia w około 0,3 s łącznie (sprawdzone 13 grudnia 2026, `jit = off`). Podgląd w pomiarze trwał 7,5 s. `fleet_usage_by_scooter` liczy się w 0,47 s przy 3,1 s podglądu. Większość czasu leży więc poza samymi funkcjami: w API, w pracy core albo w obciążeniu tła. Najpierw profilowanie podglądu (czas zapytań w transakcji, praca core, serializacja). ADR 0081 (widoki zmaterializowane) piszemy tylko wtedy, gdy przyczyną okaże się baza pod obciążeniem. Przy przyczynie w kodzie poprawka idzie bez ADR, z ponownym pomiarem.
+
+**ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).
+
+**Kolejność w kroku 6.**
+1. **Grupy 1–2:** fundament dla reszty i dla bazy demo, bo zmieniają rolę bazy i sposób uruchamiania.
+2. **Grupy 3–9:** bezpieczeństwo.
+3. **Grupy 10–11:** wydajność, z ponownymi pomiarami.
+4. **Grupy 12–15:** interfejs, na makietach z `35-poprawki-jakosci`.
+5. **Grupa 16:** odłożone zmiany.
+
+Każda grupa to osobny commit z testami. Na końcu kroku: pełny `pnpm a11y:scan` i porównanie z przeglądem z 13 grudnia.
 
 ## Kolejność kroków
 1. Odpowiedzi autora (27 listopada 2026, wszystkie rekomendacje); materiały ICK opcjonalnie później.

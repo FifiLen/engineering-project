@@ -15,7 +15,7 @@ Uwagi do eksportu:
 - Plansze z katalogu `00-eksploracja` używały krojów Space Grotesk, JetBrains Mono, Bricolage Grotesque i DM Sans; na zrzutach zastąpiono je krojem systemowym. Obecny kierunek używa tylko Intera.
 - Liczby w makietach (np. 87%, 2,4 km, nazwiska w panelu) są przykładowe.
 
-Ekrany aplikacji i panelu (bez eksploracji, ikon i diagramów): **194**. Do wymagania 14 (minimum 50 widoków) zob. `../wymagania-uczelni.md`.
+Ekrany aplikacji i panelu (bez eksploracji, ikon i diagramów): **214**. Do wymagania 14 (minimum 50 widoków) zob. `../wymagania-uczelni.md`.
 
 ## Eksploracja kierunku (archiwum)
 
@@ -584,3 +584,39 @@ Ustalenia z plansz:
 - Luki w schemacie i definicje do rozstrzygnięcia w ADR 0071–0076 zebrane w [planie iteracji 8](../iteracje/iteracja-08-raporty-domkniecie-panelu.md#do-rozstrzygnięcia-w-adr-00710076-z-makiet-19-listopada-2026).
 
 Implementacja (19 listopada 2026) odchodzi od plansz w kilku miejscach. Raporty: kafelek katalogu bez nazwiska zlecającego, raport stref ze „Strefami ze sterowaniem” jako tabelą i mapą ciepła w parze z „Zakończeniami według trybu”, sekcje raportu w prostym układzie (szerokie na całą szerokość, reszta parami), przychody bez przypisu „Saldo portfeli”, PDF bez krótkiego nagłówka na kolejnych stronach, Historia z wyszukiwarką i panelem filtrów zamiast chipów i bez filtra „Zlecił” (jest szybki filtr „Moje”), historia definicji z dziennika audytu. Pulpit bez podpisu wartości nad bieżącym słupkiem, z „Pokaż jako tabelę” pod wykresem. Listy: komendy stref jako dwie zakładki („Obecność w strefach”, „Komendy stref”), wycofanie zgody i opis uprawnienia w wysuwanym panelu, sesje operatorów bez oznaczenia bieżącej sesji, telemetria bez pinezki „pokaż na mapie”, lista komend bez drugiej linii z ładunkiem, szablony wydruków z kolumną „Pola” i bez panelu „Filtry”, a bez `users.read` kolumny klienta pokazują „Klient” i nie sortują się (w pliku eksportu są puste). Aplikacja: godziny pomocy jako „Godziny pomocy: {hours}” (plansze `pomoc` i `pomoc-offline`). Pełna lista: [dziennik, iteracja 8](../dziennik.md#iteracja-8-implementacja-19-listopada-2026).
+
+## Poprawki jakości: panel i aplikacja (iteracja 9)
+
+Plansze według decyzji autora z 13 grudnia 2026 (D1 [planu iteracji 9](../iteracje/iteracja-09-jakosc-obrona.md)) do ustaleń U1–U18 z [przeglądu ICK](../obrona/ick.md) i [ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md); sesja panelu według [ADR 0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md). Zachowanie, klucze tłumaczeń i kontrasty są w komentarzu HTML każdej planszy.
+
+| Ekran | Podgląd | Kod | Rozmiar |
+|---|---|---|---|
+| Mapa floty: potwierdzenie blokady | [PNG](ekrany/35-poprawki-jakosci/panel-mapa-zablokuj-potwierdzenie.png) | [HTML](ekrany/35-poprawki-jakosci/panel-mapa-zablokuj-potwierdzenie.html) | 1440×900 |
+| Mapa floty: blokada w trakcie przejazdu | [PNG](ekrany/35-poprawki-jakosci/panel-mapa-zablokuj-przejazd.png) | [HTML](ekrany/35-poprawki-jakosci/panel-mapa-zablokuj-przejazd.html) | 1440×900 |
+| Formularz: niezapisane zmiany | [PNG](ekrany/35-poprawki-jakosci/panel-niezapisane-zmiany.png) | [HTML](ekrany/35-poprawki-jakosci/panel-niezapisane-zmiany.html) | 1440×900 |
+| Sesja wygasa: ostrzeżenie | [PNG](ekrany/35-poprawki-jakosci/panel-sesja-wygasa.png) | [HTML](ekrany/35-poprawki-jakosci/panel-sesja-wygasa.html) | 1440×900 |
+| Sesja: przedłużenie hasłem i kodem TOTP | [PNG](ekrany/35-poprawki-jakosci/panel-sesja-przedluz.png) | [HTML](ekrany/35-poprawki-jakosci/panel-sesja-przedluz.html) | 1440×900 |
+| Pulpit: rozłączenie i komunikaty zadań w tle | [PNG](ekrany/35-poprawki-jakosci/panel-komunikaty-stan.png) | [HTML](ekrany/35-poprawki-jakosci/panel-komunikaty-stan.html) | 1440×900 |
+| Formularz: podsumowanie błędów i fokus | [PNG](ekrany/35-poprawki-jakosci/panel-formularz-bledy.png) | [HTML](ekrany/35-poprawki-jakosci/panel-formularz-bledy.html) | 1440×900 |
+| Tryb ciemny: tekst akcji | [PNG](ekrany/35-poprawki-jakosci/panel-ciemny-tekst-akcji.png) | [HTML](ekrany/35-poprawki-jakosci/panel-ciemny-tekst-akcji.html) | 1440×900 |
+| Przejazd: pomoc i zgłoszenie | [PNG](ekrany/35-poprawki-jakosci/mobile-przejazd-pomoc.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-przejazd-pomoc.html) | 390×844 |
+| Przejazd: zgłoś problem | [PNG](ekrany/35-poprawki-jakosci/mobile-przejazd-zglos.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-przejazd-zglos.html) | 390×844 |
+| Hulajnoga: odblokuj bez przesuwania | [PNG](ekrany/35-poprawki-jakosci/mobile-odblokuj-bez-przesuwania.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-odblokuj-bez-przesuwania.html) | 390×844 |
+| Hulajnoga: potwierdzenie odblokowania | [PNG](ekrany/35-poprawki-jakosci/mobile-odblokuj-potwierdzenie.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-odblokuj-potwierdzenie.html) | 390×844 |
+| Przejazd: potwierdzenie zakończenia | [PNG](ekrany/35-poprawki-jakosci/mobile-zakoncz-potwierdzenie.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-zakoncz-potwierdzenie.html) | 390×844 |
+| Rejestracja: przerwać rejestrację? | [PNG](ekrany/35-poprawki-jakosci/mobile-dane-przerwac.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-dane-przerwac.html) | 390×844 |
+| Mapa: brak połączenia | [PNG](ekrany/35-poprawki-jakosci/mobile-brak-polaczenia.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-brak-polaczenia.html) | 390×844 |
+| Przejazd: brak połączenia telefonu | [PNG](ekrany/35-poprawki-jakosci/mobile-przejazd-brak-polaczenia.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-przejazd-brak-polaczenia.html) | 390×844 |
+| Mapa: lista „W pobliżu” | [PNG](ekrany/35-poprawki-jakosci/mobile-w-poblizu.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-w-poblizu.html) | 390×844 |
+| Hulajnoga: błąd wczytania z ponowieniem | [PNG](ekrany/35-poprawki-jakosci/mobile-blad-ponow.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-blad-ponow.html) | 390×844 |
+| Tryb ciemny: tekst akcji (portfel) | [PNG](ekrany/35-poprawki-jakosci/mobile-ciemny-tekst-akcji.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-ciemny-tekst-akcji.html) | 390×844 |
+| Przejazd: największy rozmiar tekstu | [PNG](ekrany/35-poprawki-jakosci/mobile-duzy-tekst.png) | [HTML](ekrany/35-poprawki-jakosci/mobile-duzy-tekst.html) | 390×844 |
+
+Ustalenia z plansz:
+
+- Kolory: `accentText` (`#2B3FF5` jasny, `#7A88FF` ciemny) dla tekstu, odnośników i zaznaczeń; tła przycisków zostają kobaltowe. Ciemny `accentTint` `#21264A` (4,71:1 z tekstem akcji), obramowanie pól i pól wyboru `lineStrong` (`#8A8C93` jasny, `#737781` ciemny, co najmniej 3:1), obwódka fokusu 2 px z odstępem 2 px.
+- Mapa floty: „Zablokuj” z oknem potwierdzenia (fokus na „Anuluj”, przycisk kobaltowy, bo blokadę można cofnąć) i stanem „Wysyłanie…” do potwierdzenia komendy; w trakcie przejazdu `aria-disabled` z powodem i „Zakończ zdalnie”, przy rezerwacji sam powód; wyścig daje `409 SCOOTER_HAS_OPEN_RENTAL`. „Dzwonek” bez potwierdzenia, ale ze stanem zajętym.
+- Niezapisane zmiany: okno ze zmienionymi polami „było → jest” i „Odrzuć zmiany”, „Zostań”, „Zapisz i przejdź”; cofnięcie wartości zdejmuje ostrzeżenie. Przycisku „Wstecz” przeglądarki App Router nie zatrzyma (tylko `beforeunload`). W aplikacji „Przerwać rejestrację?” zawsze, bo przerwanie wylogowuje.
+- Sesja panelu: pasek 5 min przed końcem z „Przedłuż sesję”, okno z hasłem i kodem TOTP (`POST /admin/auth/reauth`), po wygaśnięciu to samo okno „Sesja wygasła” bez utraty pracy; ogłoszenia przy 5:00, 1:00 i po wygaśnięciu.
+- Stan i komunikaty: „Rozłączono, ponawiam…” z wiekiem danych zamiast samego koloru; komunikaty `report.ready` i `document.ready` w prawym dolnym rogu po zamknięciu okna eksportu (najwyżej 3, bez samoczynnego znikania, region `role="status"`). Błędy formularza: podsumowanie z odnośnikami do pól, fokus na pierwszym `aria-invalid`.
+- Aplikacja: wiersz „Pomoc i zgłoszenie” w arkuszu przejazdu we wszystkich stanach (arkusz rośnie o 52 pt), zgłoszenie z przejazdu z podstawioną hulajnogą i radą „Zgłoszenie nie kończy przejazdu”; „Odblokuj bez przesuwania” z arkuszem stawek (bez drugiego potwierdzenia, gdy start przechodzi przez bramkę płatności); „Zakończyć przejazd?” tylko w strefie parkowania; pasek „Brak połączenia · dane z 12:04” z „Ponów” i ponawianiem co [15] s; lista „W pobliżu” z tej samej odpowiedzi `/scooters/nearby` (wariant zamiast modelu, bo odpowiedź nie ma nazwy modelu); `ErrorBox` z „Spróbuj ponownie”; przy dużym tekście `minHeight`, przewijany arkusz do 85% ekranu i przyciski jeden pod drugim powyżej skali 1,35.

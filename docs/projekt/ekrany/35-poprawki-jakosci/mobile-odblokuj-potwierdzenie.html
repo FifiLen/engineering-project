@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Hulajnoga: potwierdzenie odblokowania</title>
+<!-- Aplikacja mobilna, poprawki jakości (iteracja 9, ICK U3). Arkusz dolny po „Odblokuj bez przesuwania” nad przyciemnionym ekranem mobile-odblokuj-bez-przesuwania. Układ jak 24-mobile-platnosci/start-karta: podpis „Hulajnoga #0027 · bateria 87%” (cardStart.caption), tytuł, opis i stawki z wersji cennika z GET /scooters/by-number (tariff: unlockFee, minuteRate, pauseMinuteRate; etykiety tariff.unlock, tariff.minute, tariff.pause), przypis tariff.footer. „Odblokuj” (kobalt, główna akcja) woła ten sam start co suwak (askOnce, POST /rentals, usePaymentGate); „Anuluj” i dotknięcie zasłony zamykają arkusz bez skutków. Gdy start wymaga płatności kartą, doładowania albo spłaty, zamiast tego arkusza od razu otwierają się arkusze bramki płatności (start-karta, mapa-zaleglosc), bo same pokazują cenę i mają przycisk „Odblokuj i jedź”; klient nie potwierdza dwa razy. Fokus czytnika przechodzi na tytuł arkusza. Dane przykładowe: hulajnoga #0027, Grafit, bateria 87%. Etykiety pochodzą z pliku tłumaczeń aplikacji (apps/mobile/src/i18n/pl.json, ADR 0032); kwoty, czasy i dane kontaktowe nieustalone w nawiasach. Plansza 390×844 px, wartości z docs/projekt/tokens.json i docs/projekt/design-system.md. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+*{box-sizing:border-box}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:#F6F6F3;color:#16181D;font-family:Inter,system-ui,sans-serif}
+.phone.map{background:#EFEFEC}
+.page{padding:20px 24px 32px;display:flex;flex-direction:column}
+.glass{background:rgba(246,246,243,0.84);-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);border:1px solid rgba(255,255,255,0.7);box-shadow:0 12px 40px rgba(22,24,29,0.14)}
+.header{display:flex;align-items:center;gap:14px}
+.round{width:44px;height:44px;border-radius:22px;border:none;background:#E3E3DE;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0}
+.pill{height:40px;padding:0 16px;border-radius:20px;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:#16181D;font-family:Inter,sans-serif}
+.pill.tap{height:44px;border-radius:22px}
+.top{position:absolute;left:16px;right:16px;top:20px;display:flex;flex-direction:column;gap:12px}
+.search{height:52px;border-radius:26px;display:flex;align-items:center;padding:0 6px 0 18px;gap:10px}
+.avatar{width:44px;height:44px;border-radius:22px;border:none;background:#16181D;color:#F6F6F3;font-family:Inter,sans-serif;font-size:14px;font-weight:500;flex-shrink:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet{position:absolute;left:12px;right:12px;bottom:12px;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.bottom-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:12px 24px 32px;display:flex;flex-direction:column}
+.grabber{width:36px;height:5px;border-radius:3px;background:#D5D5CF;align-self:center}
+.scrim{position:absolute;inset:0;background:rgba(22,24,29,0.32)}
+.btn{height:56px;border-radius:28px;border:none;padding:0 20px;font-family:Inter,sans-serif;font-size:17px;font-weight:600;width:100%;white-space:nowrap;color:#16181D}
+.btn.primary{background:#2B3FF5;color:#FFFFFF}
+.btn.secondary{background:#E3E3DE;color:#16181D}
+.btn.dark{background:#16181D;color:#FFFFFF}
+.btn.text{height:48px;background:transparent;color:#16181D;font-size:16px}
+.btn.off{opacity:0.35}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btns.split{display:grid;grid-template-columns:1fr 1.6fr;gap:10px}
+.btns.half{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.badge{border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.b40{width:40px;height:40px}
+.b48{width:48px;height:48px}
+.neutral{background:#E3E3DE} .danger{background:#FBE3E3} .warn{background:#FFF1DB} .accent{background:#EEF0FE}
+h1.heading{margin:0;font-size:22px;font-weight:600;letter-spacing:-0.02em}
+h2.section{margin:0;font-size:17px;font-weight:600}
+.lead{margin:10px 0 0;font-size:16px;line-height:1.5;color:#6B6E75}
+.label13{font-size:13px;font-weight:500;color:#6B6E75}
+.muted{color:#6B6E75}
+.num{font-weight:500}
+.group{background:#FFFFFF;border-radius:20px;border:1px solid #E3E3DE;overflow:hidden}
+.grow{display:flex;align-items:center;gap:14px;min-height:54px;padding:0 16px;font-size:16px}
+.grow + .grow{border-top:1px solid #E3E3DE}
+.grow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px 0}
+.grow .t{font-size:16px;font-weight:500}
+.grow .s{font-size:13px;color:#6B6E75}
+.lines{display:flex;flex-direction:column;font-size:15px}
+.lines > div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #E3E3DE}
+.lines > div:last-child{border-bottom:1px solid #E3E3DE}
+.lines .k{color:#6B6E75}
+.lines .a{font-weight:500}
+.ride-sheet{position:absolute;left:0;right:0;bottom:0;background:#F6F6F3;border-radius:32px 32px 0 0;padding:32px 24px 28px;display:flex;flex-direction:column}
+.cap{font-size:13px;font-weight:500;color:#6B6E75;text-align:center}
+.timer{font-size:72px;font-weight:500;letter-spacing:-0.035em;line-height:1;text-align:center;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center}
+.stats > div{display:flex;flex-direction:column;gap:2px}
+.stats > div:nth-child(2){border-left:1px solid #E3E3DE;border-right:1px solid #E3E3DE}
+.stats .v{font-size:20px;font-weight:500;letter-spacing:-0.015em}
+.stats .l{font-size:13px;color:#6B6E75}
+.helprow{display:flex;align-items:center;gap:12px;min-height:64px;width:100%;padding:10px 14px 10px 12px;border-radius:20px;border:1px solid #E3E3DE;background:#FFFFFF;text-align:left;font-family:Inter,sans-serif;color:#16181D}
+.helprow .txt{flex-grow:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.helprow .t{font-size:16px;font-weight:500}
+.helprow .s{font-size:13px;line-height:1.35;color:#6B6E75}
+.pillsel{min-height:44px;padding:0 18px;border-radius:22px;font-size:15px;font-weight:500;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.pillsel.off{background:#FFFFFF;border:1px solid #E3E3DE}
+.pillsel.on{background:#16181D;color:#F6F6F3}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.field{border-radius:16px;border:1px solid #E3E3DE;background:#FFFFFF;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.field .label{font-size:12px;color:#6B6E75}
+.field .value{font-size:16px;line-height:1.45;color:#16181D}
+.note{display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:#6B6E75}
+.offbar{height:52px;border-radius:26px;background:#16181D;color:#F6F6F3;display:flex;align-items:center;gap:10px;padding:0 4px 0 16px;box-shadow:0 12px 40px rgba(22,24,29,0.18)}
+.offbar .txt{flex-grow:1;display:flex;flex-direction:column;gap:1px;min-width:0}
+.offbar .t1{font-size:14px;font-weight:600}
+.offbar .t2{font-size:13px;color:#A3A6AD}
+.offbar .retry{height:44px;padding:0 16px;border-radius:22px;border:none;background:rgba(246,246,243,0.16);color:#F6F6F3;font-family:Inter,sans-serif;font-size:15px;font-weight:600;display:flex;align-items:center;gap:6px;flex-shrink:0}
+svg{flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="phone"><div style="position:absolute;inset:0;padding:20px 20px 16px;display:flex;flex-direction:column"><div class="row"><button type="button" class="round" aria-label="Wróć do mapy"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button><div style="font-size:13px;font-weight:500;color:#6B6E75">#0027</div><div style="width:44px"></div></div><div style="text-align:center;margin-top:28px;display:flex;flex-direction:column;gap:6px"><h1 style="margin:0;font-size:34px;font-weight:600;letter-spacing:-0.03em">Gotowa do jazdy</h1><div style="font-size:15px;color:#6B6E75"><span class="num">120</span> m stąd · <span class="num">2</span> min pieszo</div></div><img src="../../rendery/hulajnoga-grafit-trzy.png" alt="Hulajnoga w wariancie Grafit" style="height:280px;width:100%;object-fit:contain;display:block;margin-top:12px"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;margin-top:8px"><div style="display:flex;flex-direction:column;gap:2px;"><div style="font-size:27px;font-weight:500;letter-spacing:-0.02em">87%</div><div style="font-size:13px;color:#6B6E75">bateria</div></div><div style="display:flex;flex-direction:column;gap:2px;border-left:1px solid #E3E3DE;border-right:1px solid #E3E3DE;"><div style="font-size:27px;font-weight:500;letter-spacing:-0.02em">24 km</div><div style="font-size:13px;color:#6B6E75">zasięg</div></div><div style="display:flex;flex-direction:column;gap:2px;"><div style="font-size:27px;font-weight:500;letter-spacing:-0.02em">[CENA]</div><div style="font-size:13px;color:#6B6E75">zł / min</div></div></div><div style="display:flex;justify-content:center;gap:36px;margin-top:28px"><div style="display:flex;flex-direction:column;align-items:center;gap:8px"><button type="button" aria-label="Zadzwoń dzwonkiem hulajnogi" class="round" style="width:56px;height:56px;border-radius:28px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"></path><path d="M10 21h4"></path></svg></button><div style="font-size:12px;color:#6B6E75">Dzwonek</div></div><div style="display:flex;flex-direction:column;align-items:center;gap:8px"><button type="button" aria-label="Pokaż trasę pieszą do hulajnogi" class="round" style="width:56px;height:56px;border-radius:28px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#16181D" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6-5.5-6-11a6 6 0 0112 0c0 5.5-6 11-6 11z"></path><circle cx="12" cy="10" r="2"></circle></svg></button><div style="font-size:12px;color:#6B6E75">Trasa</div></div></div><div style="flex-grow:1"></div><div role="button" aria-label="Przesuń, aby odblokować" style="height:64px;border-radius:32px;background:#E3E3DE;position:relative;display:flex;align-items:center;font-size:16px;font-weight:500;color:#6B6E75;padding-left:80px"><span style="position:absolute;left:4px;top:4px;width:56px;height:56px;border-radius:28px;background:#2B3FF5;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></span>Przesuń, aby odblokować</div><button type="button" class="btn text" style="margin-top:6px;font-weight:600">Odblokuj bez przesuwania</button></div><div class="scrim"></div><div class="bottom-sheet" role="dialog" aria-labelledby="t"><div class="grabber"></div><div class="label13" style="margin-top:24px">Hulajnoga #<span class="num">0027</span> · bateria <span class="num">87%</span></div><h1 class="heading" id="t" style="margin-top:6px">Odblokować hulajnogę?</h1><p class="lead">Przejazd zacznie się, gdy hulajnoga zwolni blokadę. Opłata naliczy się dopiero od tej chwili.</p><div class="lines" style="margin-top:20px"><div><span class="k">Odblokowanie</span><span class="a">[CENA] zł</span></div><div><span class="k">Minuta jazdy</span><span class="a">[CENA] zł</span></div><div><span class="k">Minuta pauzy</span><span class="a">[CENA] zł</span></div></div><p style="margin:14px 0 0;font-size:14px;line-height:1.45;color:#6B6E75">Za czas jazdy płacisz za każdą rozpoczętą minutę.</p><div class="btns" style="margin-top:22px"><button type="button" class="btn primary">Odblokuj</button><button type="button" class="btn secondary">Anuluj</button></div></div></div>
+</body>
+</html>
