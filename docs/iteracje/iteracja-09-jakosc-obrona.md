@@ -391,6 +391,8 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 
 **Raporty ponad progiem (grupa 10).** Funkcje SQL raportu `users` dla okresu z pomiaru (26 listopada 2025 – 26 listopada 2026) i okresu porównawczego liczą się na bazie pomiarowej bez obciążenia w około 0,3 s łącznie (sprawdzone 13 grudnia 2026, `jit = off`). Podgląd w pomiarze trwał 7,5 s. `fleet_usage_by_scooter` liczy się w 0,47 s przy 3,1 s podglądu. Większość czasu leży więc poza samymi funkcjami: w API, w pracy core albo w obciążeniu tła. Najpierw profilowanie podglądu (czas zapytań w transakcji, praca core, serializacja). ADR 0081 (widoki zmaterializowane) piszemy tylko wtedy, gdy przyczyną okaże się baza pod obciążeniem. Przy przyczynie w kodzie poprawka idzie bez ADR, z ponownym pomiarem.
 
+**Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).
+
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).
 
 **Kolejność w kroku 6.**

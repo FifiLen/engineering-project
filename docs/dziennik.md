@@ -2244,6 +2244,6 @@ Krok 5 planu. Autor zdecydował (D1): **poprawiamy wszystkie ustalenia wysokie i
     - arkusz zakończenia tylko w strefie parkowania;
     - bez drugiego potwierdzenia, gdy start przechodzi przez bramkę płatności.
 - **Czego nie da się zrobić:** przycisku „Wstecz” przeglądarki App Router nie zatrzyma, więc działa tylko `beforeunload`. Opis w pracy.
-- **Pytanie otwarte do autora** (z planszy zgłoszenia z przejazdu): czy pilna usterka (hamulce, koło, kierownica) ma pozwalać zakończyć przejazd poza strefą parkowania. To zmiana reguły biznesowej. Plansze tego nie zakładają: zgłoszenie nie kończy przejazdu, a rada brzmi „zatrzymaj się, zejdź, poprowadź do strefy parkowania; po wypadku 112”.
+- **Decyzja autora (13 grudnia 2026, pytanie z planszy zgłoszenia z przejazdu):** pilna usterka zgłoszona w trakcie jazdy (hamulce, koło, kierownica) **nie** pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian. Zgłoszenie nie kończy przejazdu, a rada brzmi „zatrzymaj się, zejdź, poprowadź do strefy parkowania; po wypadku 112”.
 
 **Następny krok:** krok 6, poprawki według kolejności z planu, zaczynając od grup 1–2 (ADR 0083, 0084).
