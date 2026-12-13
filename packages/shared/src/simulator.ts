@@ -1,12 +1,12 @@
 /**
- * Kontrakt sterowania symulatorem z panelu (ADR 0059). Źródło prawdy: docs/kontrakty/asyncapi-symulator.yaml 1.0.0,
+ * Kontrakt sterowania symulatorem z panelu (ADR 0059). Źródło prawdy: docs/kontrakty/asyncapi-symulator.yaml 1.1.0,
  * osobno od kontraktu urządzeń (`mqtt.ts`). Publikować na `simulator/control` może tylko backend; symulator
  * odpowiada na `simulator/control/result` i publikuje stan na `simulator/status` (retained).
  */
 import { z } from 'zod';
 import { geoPointSchema } from './service.js';
 
-export const SIMULATOR_CONTRACT_VERSION = '1.0.0';
+export const SIMULATOR_CONTRACT_VERSION = '1.1.0';
 
 export const simulatorTopics = {
   control: 'simulator/control',

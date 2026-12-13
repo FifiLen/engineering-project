@@ -18,8 +18,24 @@ export interface ScooterTrack {
   position: GeoPoint | null;
 }
 
-/** Dopuszczalna różnica zegara hulajnogi i serwera. */
-export const MAX_CLOCK_SKEW_MS = 60_000;
+/** Dopuszczalna różnica zegara hulajnogi i serwera: czas urządzenia najwyżej tyle w przyszłości (ADR 0078). */
+export const MAX_CLOCK_SKEW_MS = 30_000;
+/** Najstarszy przyjmowany czas urządzenia: obejmuje odczyty z bufora po dłuższej utracie łączności (ADR 0078). */
+export const MAX_DEVICE_TIME_AGE_MS = 24 * 60 * 60_000;
+
+export type DeviceTimeRejection = 'FROM_FUTURE' | 'TOO_OLD';
+
+/**
+ * Czas `ts` z urządzenia (odczyt, potwierdzenie komendy) w oknie od `now - 24 h` do `now + 30 s` (ADR 0078, S21);
+ * `null`, gdy mieści się w oknie. Granice należą do okna.
+ */
+export function deviceTimeRejection(at: Date, now: Date): DeviceTimeRejection | null {
+  const offset = at.getTime() - now.getTime();
+  if (Number.isNaN(offset)) return 'TOO_OLD';
+  if (offset > MAX_CLOCK_SKEW_MS) return 'FROM_FUTURE';
+  if (offset < -MAX_DEVICE_TIME_AGE_MS) return 'TOO_OLD';
+  return null;
+}
 /**
  * Prędkość, powyżej której przesunięcie uznajemy za skok GPS albo przewóz hulajnogi, a nie jazdę
  * (hulajnogi są ograniczone do 20 km/h, zapas na niedokładność pomiaru).
@@ -29,7 +45,7 @@ export const MAX_RIDE_SPEED_KMH = 45;
 export const MIN_MOVE_M = 3;
 
 export type TelemetryDecision =
-  | { accepted: false; reason: 'FROM_FUTURE' }
+  | { accepted: false; reason: DeviceTimeRejection }
   | {
       accepted: true;
       /** Odczyt nowszy od ostatniego: zmienia pozycję, baterię i czas ostatniego sygnału hulajnogi. */
@@ -44,8 +60,8 @@ export type TelemetryDecision =
  * więc też przesuwają stan, jeśli są nowsze.
  */
 export function evaluateTelemetry(track: ScooterTrack, reading: TelemetryReading, now: Date): TelemetryDecision {
-  if (reading.recordedAt.getTime() - now.getTime() > MAX_CLOCK_SKEW_MS)
-    return { accepted: false, reason: 'FROM_FUTURE' };
+  const rejection = deviceTimeRejection(reading.recordedAt, now);
+  if (rejection) return { accepted: false, reason: rejection };
   if (track.lastSeenAt && reading.recordedAt <= track.lastSeenAt) {
     return { accepted: true, updatesCurrentState: false, odometerIncrementM: 0 };
   }

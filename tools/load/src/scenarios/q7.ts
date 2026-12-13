@@ -1,7 +1,7 @@
 /**
  * Q7 (odporność): po jakim czasie panel (`fleet.updates`) widzi hulajnogę pomiarową jako offline. Dwa warianty:
  * zamknięcie gniazda bez DISCONNECT (Last Will od razu) i zatrzymanie procesu `SIGSTOP` (gniazdo otwarte,
- * broker czeka 1,5 × keepalive). Keepalive w parametrze `--keepalive` (domyślnie 60 s jak dziś w symulatorze).
+ * broker czeka 1,5 × keepalive). Keepalive w parametrze `--keepalive` (domyślnie 15 s jak w symulatorze od ADR 0078; wynik sprzed zmiany: 60 s).
  * Zaliczony, gdy oba warianty są poniżej 30 s.
  */
 import { fork, type ChildProcess } from 'node:child_process';
@@ -47,7 +47,7 @@ export const q7: Scenario = {
   name: 'q7',
   title: 'Q7 wykrycie utraty łączności',
   async run({ accounts, options }) {
-    const keepalive = Number(options.keepalive ?? 60);
+    const keepalive = Number(options.keepalive ?? 15);
     const number = accounts.probe.number;
     const socket = await connectSocket(staffToken(accounts)());
     await new Promise((resolve) => socket.emit('fleet.subscribe', resolve));

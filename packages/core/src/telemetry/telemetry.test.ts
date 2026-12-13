@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { distanceM } from '../geo.js';
-import { evaluateTelemetry, type TelemetryReading } from './telemetry.js';
+import { deviceTimeRejection, evaluateTelemetry, type TelemetryReading } from './telemetry.js';
 
 const now = new Date('2026-11-16T12:00:00Z');
 // Rynek w Rybniku i punkt ok. 70 m na wschód.
@@ -45,11 +45,20 @@ describe('przyjmowanie telemetrii', () => {
     });
   });
 
-  it('odrzuca odczyt z przyszłości ponad dopuszczalną różnicę zegara', () => {
-    const future = reading({ recordedAt: new Date(now.getTime() + 120_000) });
-    expect(evaluateTelemetry(track, future, now)).toEqual({ accepted: false, reason: 'FROM_FUTURE' });
-    const skewed = reading({ recordedAt: new Date(now.getTime() + 30_000) });
-    expect(evaluateTelemetry(track, skewed, now).accepted).toBe(true);
+  it('odrzuca odczyt spoza okna czasu urządzenia: ponad 30 s w przyszłości albo ponad dobę wstecz (ADR 0078)', () => {
+    const at = (offsetMs: number) => reading({ recordedAt: new Date(now.getTime() + offsetMs) });
+    expect(evaluateTelemetry(track, at(30_001), now)).toEqual({ accepted: false, reason: 'FROM_FUTURE' });
+    expect(evaluateTelemetry(track, at(30_000), now).accepted).toBe(true);
+    const day = 24 * 60 * 60_000;
+    expect(evaluateTelemetry(track, at(-day - 1), now)).toEqual({ accepted: false, reason: 'TOO_OLD' });
+    expect(evaluateTelemetry(track, at(-day), now).accepted).toBe(true);
+  });
+
+  it('okno czasu urządzenia obowiązuje też potwierdzenia komend i odrzuca nieprawidłową datę', () => {
+    expect(deviceTimeRejection(now, now)).toBeNull();
+    expect(deviceTimeRejection(new Date(now.getTime() + 31_000), now)).toBe('FROM_FUTURE');
+    expect(deviceTimeRejection(new Date('2026-01-01T00:00:00Z'), now)).toBe('TOO_OLD');
+    expect(deviceTimeRejection(new Date('nie data'), now)).toBe('TOO_OLD');
   });
 
   it('skok pozycji szybszy niż jazda nie zwiększa przebiegu', () => {

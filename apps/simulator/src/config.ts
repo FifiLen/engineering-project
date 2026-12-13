@@ -5,6 +5,13 @@ const repoRoot = join(import.meta.dirname, '..', '..', '..');
 
 const envSchema = z.object({
   MQTT_URL: z.string().default('mqtt://localhost:1883'),
+  /**
+   * Sekret haseł kont brokera (ADR 0078): hulajnoga loguje się numerem, sterowanie kontem `simulator`. Bez niego
+   * symulator nie startuje (`main.ts`); pusty w `.env` oznacza brak.
+   */
+  MQTT_SECRET: z.preprocess((v) => (v === '' ? undefined : v), z.string().min(32).optional()),
+  /** Keepalive połączenia hulajnogi (s): broker wykrywa zerwanie po 1,5 × keepalive (ADR 0078, pomiar Q7). */
+  SIM_KEEPALIVE_S: z.coerce.number().int().min(5).max(300).default(15),
   OSRM_URL: z.url().default('http://localhost:5000'),
   /** API dla wirtualnego klienta: strefy z `GET /zones` (ADR 0046); część hulajnogi zna tylko MQTT. */
   SIM_API_URL: z.url().default('http://localhost:3001'),

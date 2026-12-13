@@ -13,7 +13,7 @@ import { CommandsService } from '../src/fleet/commands.service.js';
 import { JOBS, JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_fleet_api_${randomUUID().slice(0, 8)}`;
@@ -261,9 +261,7 @@ describe.skipIf(!adminUrl)('API: flota, telemetria, komendy', () => {
     expect(published.topic).toBe('scooters/0001/cmd');
     expect(shared.commandSchema.parse(published.payload)).toMatchObject({ commandId: ring.json().id, cmd: 'ring' });
 
-    await app
-      .get(CommandsService)
-      .handleAck(Buffer.from(JSON.stringify({ commandId: ring.json().id, ok: true, ts: new Date().toISOString() })));
+    await ackCommand(app, ring.json().id);
     await expect.poll(() => commandEvents.some((c) => c.id === ring.json().id && c.status === 'ACKED')).toBe(true);
 
     const unlock = await api({
@@ -293,6 +291,49 @@ describe.skipIf(!adminUrl)('API: flota, telemetria, komendy', () => {
       [lock.json().id, 'TIMEOUT'],
       [ring.json().id, 'ACKED'],
     ]);
+  });
+
+  it('potwierdzenie z cudzego tematu albo z czasem urządzenia spoza okna nie zmienia komendy (ADR 0078)', async () => {
+    const id = await idOf(1);
+    const ring = await api({ method: 'POST', url: `/admin/scooters/${id}/commands`, payload: { type: 'RING' } });
+    const commandId = ring.json().id as string;
+    const handle = (number: number, offsetMs: number) =>
+      app
+        .get(CommandsService)
+        .handleAck(
+          number,
+          Buffer.from(JSON.stringify({ commandId, ok: true, ts: new Date(Date.now() + offsetMs).toISOString() })),
+        );
+    const status = async () =>
+      ((await api({ method: 'GET', url: `/admin/scooters/${id}/commands` })).json() as shared.CommandView[]).find(
+        (c) => c.id === commandId,
+      )?.status;
+
+    await handle(2, 0);
+    await handle(1, 120_000);
+    await handle(1, -25 * 60 * 60_000);
+    expect(await status()).toBe('SENT');
+    await ackCommand(app, commandId);
+    expect(await status()).toBe('ACKED');
+  });
+
+  it('telemetria z czasem urządzenia spoza okna jest odrzucana i liczona (ADR 0078)', async () => {
+    const telemetry = app.get(TelemetryService);
+    const before = telemetry.rejectionStats();
+    const reading = (offsetMs: number) => ({
+      ts: new Date(Date.now() + offsetMs).toISOString(),
+      lat: 50.02,
+      lon: 18.52,
+      bat: 11,
+      v: 0,
+      locked: true,
+    });
+    send('scooters/0001/telemetry', reading(120_000));
+    send('scooters/0001/telemetry', reading(-25 * 60 * 60_000));
+    await telemetry.flush();
+    expect(telemetry.rejectionStats()).toEqual({ FROM_FUTURE: before.FROM_FUTURE + 1, TOO_OLD: before.TOO_OLD + 1 });
+    const details = (await api({ method: 'GET', url: `/admin/scooters/${await idOf(1)}` })).json();
+    expect(details.batteryPct).not.toBe(11);
   });
 
   it('GET /zones zwraca aktywne strefy jako GeoJSON', async () => {

@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { SESSION_POLICY } from '@hulajnogi/core';
+import { scooterIdFromTopic } from '@hulajnogi/shared';
 import type { InjectOptions } from 'fastify';
 import { JWT } from '../src/auth/auth.tokens.js';
+import { CommandsService } from '../src/fleet/commands.service.js';
+import { MqttService } from '../src/mqtt/mqtt.service.js';
 import type { JwtCodec } from '../src/auth/crypto/jwt.js';
 
 /**
@@ -45,4 +48,22 @@ export async function fundWallet(
     userId,
     amount,
   ]);
+}
+
+/**
+ * Potwierdzenie komendy z tematu hulajnogi, do której API ją wysłało (`scooters/{numer}/ack`): API odrzuca
+ * potwierdzenie z cudzego tematu (ADR 0078), więc numer bierzemy z opublikowanej komendy.
+ */
+export function ackCommand(
+  app: NestFastifyApplication,
+  commandId: string,
+  ack: { ok?: boolean; reason?: string; ts?: string } = {},
+): Promise<void> {
+  const sent = app
+    .get(MqttService)
+    .published.find((p) => (p.payload as { commandId?: unknown }).commandId === commandId);
+  const number = sent ? scooterIdFromTopic(sent.topic) : null;
+  if (!number) throw new Error(`Brak opublikowanej komendy ${commandId}`);
+  const body = { commandId, ok: ack.ok ?? true, reason: ack.reason, ts: ack.ts ?? new Date().toISOString() };
+  return app.get(CommandsService).handleAck(Number(number), Buffer.from(JSON.stringify(body)));
 }

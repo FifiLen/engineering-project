@@ -112,6 +112,8 @@ export interface CommandRepository {
     expiresAt?: Date,
   ): Promise<CommandRecord>;
   find(id: string): Promise<CommandRecord | null>;
+  /** Numer hulajnogi, do której wysłano komendę; potwierdzenie musi przyjść z jej tematu (ADR 0078). */
+  scooterNumber(id: string): Promise<number | null>;
   complete(id: string, status: CommandStatus, at: Date, reason?: string | null): Promise<CommandRecord | null>;
   /** Komenda bez odpowiedzi w limicie przechodzi w TIMEOUT; `null`, gdy już ma wynik. */
   timeout(id: string): Promise<CommandRecord | null>;

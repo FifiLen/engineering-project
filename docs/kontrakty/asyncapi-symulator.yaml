@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Sterowanie symulatorem floty (MQTT)
-  version: 1.0.0
+  version: 1.1.0
   description: |
     Kontrakt między backendem a symulatorem floty (apps/simulator) do demo
     awarii i jazdy z panelu (ADR 0059). Osobny od kontraktu urządzeń
@@ -15,8 +15,10 @@ info:
       {"online": false} na simulator/status.
     * Publikować na simulator/control może tylko backend (POST
       /admin/simulator/commands z uprawnieniem simulator.manage, wpis
-      simulator.command w dzienniku audytu). Na demo pilnuje tego ACL brokera;
-      lokalnie broker jest anonimowy i ochronę daje uprawnienie w API.
+      simulator.command w dzienniku audytu). Pilnuje tego ACL brokera
+      (ADR 0078): symulator łączy się kontem simulator (odczyt i zapis tylko
+      simulator/#, identyfikator klienta simulator), backend kontem backend,
+      a narzędzia pomiarowe kontem observer, które tylko czyta stan i wyniki.
     * Każde polecenie ma commandId; symulator odpowiada wynikiem z tym samym
       identyfikatorem. Powtórzone polecenie o znanym commandId nie jest
       wykonywane ponownie, tylko dostaje ten sam wynik.
@@ -65,6 +67,8 @@ info:
       a simulator/control obowiązuje polecenie, które przyszło ostatnie.
 
     Zmiany:
+    * 1.1.0 (2026-12-13): konta brokera simulator i observer, ACL, stały
+      identyfikator klienta simulator (ADR 0078); treść wiadomości bez zmian.
     * 1.0.0 (2026-11-18): pierwsza wersja (ADR 0059). Stan na
       simulator/status istniał wcześniej bez pól od updatedAt; panel przyjmuje
       oba warianty.
@@ -73,7 +77,9 @@ servers:
   lokalny:
     host: localhost:1883
     protocol: mqtt
-    description: Mosquitto w Docker Compose
+    description: Mosquitto w Docker Compose (konta i ACL, ADR 0078)
+    security:
+      - $ref: '#/components/securitySchemes/kontoBrokera'
 
 channels:
   control:
@@ -116,6 +122,13 @@ operations:
       - $ref: '#/channels/status/messages/status'
 
 components:
+  securitySchemes:
+    kontoBrokera:
+      type: userPassword
+      description: |
+        Konto simulator (symulator), backend (API) albo observer (tylko odczyt
+        simulator/status i simulator/control/result). Hasło wyliczane z sekretu
+        MQTT_SECRET jak w kontrakcie urządzeń (ADR 0078).
   messages:
     Control:
       name: Control

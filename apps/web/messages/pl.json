@@ -435,7 +435,7 @@
         "statusChangedAt": "Zmiana stanu"
       },
       "hints": {
-        "number": "Numer na hulajnodze i w tematach MQTT, od 1 do 9999",
+        "number": "Numer na hulajnodze, w tematach i koncie MQTT, od 1 do 9999. Nowa hulajnoga łączy się z brokerem po pnpm infra:mqtt-users",
         "serialNumber": "Wielkie litery, cyfry i myślniki",
         "status": "Rezerwację i jazdę ustawia proces wypożyczenia"
       },

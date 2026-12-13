@@ -37,7 +37,7 @@ Plik `.env` czytają skrypty infrastruktury, API, symulator i polecenia bazy. Zm
 
 ### Sekrety, tryb i konta (ADR 0083, 0084)
 
-- `pnpm infra:up` woła najpierw `pnpm infra:secrets`. Skrypt tworzy `.env` z `.env.example` i uzupełnia puste sekrety losowymi wartościami: hasła bazy, klucze S3, `MQTT_SECRET`, `JWT_SECRET`, `TOTP_ENCRYPTION_KEY`, `SITE_REVALIDATE_SECRET`. Ustawionych wartości nie zmienia. Konfigurację SeaweedFS zapisuje do `infra/.generated/` (poza repozytorium), a hasła ról bazy ustawia w działającym kontenerze.
+- `pnpm infra:up` woła najpierw `pnpm infra:secrets`. Skrypt tworzy `.env` z `.env.example` i uzupełnia puste sekrety losowymi wartościami: hasła bazy, klucze S3, `MQTT_SECRET`, `JWT_SECRET`, `TOTP_ENCRYPTION_KEY`, `SITE_REVALIDATE_SECRET`. Ustawionych wartości nie zmienia. Konfigurację SeaweedFS zapisuje do `infra/.generated/` (poza repozytorium), a hasła ról bazy ustawia w działającym kontenerze. Potem `pnpm infra:mqtt-users` zakłada konta brokera MQTT: `backend`, `simulator`, `observer` i po jednym na hulajnogę (numer z tematu), z hasłami wyliczanymi z `MQTT_SECRET` i ACL, w którym hulajnoga publikuje tylko pod własnym numerem ([ADR 0078](docs/adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md)). Hulajnoga dodana w panelu połączy się z brokerem po ponownym `pnpm infra:mqtt-users`.
 - Wszystkie usługi z Docker Compose słuchają tylko na `127.0.0.1`. API też (`API_HOST`). Development build na telefonie w tej samej sieci wymaga `API_HOST=0.0.0.0`, co wystawia API wszystkim w tej sieci.
 - Bez `NODE_ENV` API, symulator i polecenia bazy działają jak w produkcji: wymagają sekretów i odrzucają atrapy. `.env.example` ma `NODE_ENV=development`. W tym trybie API wypisuje przy starcie listę wartości deweloperskich w użyciu.
 - API łączy się z bazą rolą `hulajnogi_app` bez superużytkownika (`APP_DB_PASSWORD`). Migracje, seed i narzędzia używają `DATABASE_URL` właściciela schematu.
@@ -52,7 +52,7 @@ Plik `.env` czytają skrypty infrastruktury, API, symulator i polecenia bazy. Zm
 | PostgreSQL | 5432 | `POSTGRES_PORT` i port w `DATABASE_URL` |
 | OSRM | 5000 | `OSRM_PORT` i `OSRM_URL` (na macOS port 5000 zajmuje Odbiornik AirPlay) |
 | OSRM pieszo | 5002 | `OSRM_FOOT_PORT` i `OSRM_FOOT_URL` (trasa do hulajnogi, [ADR 0048](docs/adr/0048-trasy-dla-klienta-z-osrm.md)) |
-| Mosquitto | 1883 | |
+| Mosquitto | 1883 | konta i ACL (`pnpm infra:mqtt-users`), bez połączeń anonimowych |
 | SeaweedFS (S3) | 8333 | `S3_ENDPOINT` |
 | Next.js (web) | 3000 | zmienna powłoki `WEB_PORT`, np. `WEB_PORT=3002 pnpm dev` |
 | API | 3001 | `API_PORT` |
@@ -73,7 +73,7 @@ Panel operatora: `http://localhost:3000/admin` (mapa floty na żywo, flota, mode
 
 ### Symulator floty
 
-Każda wirtualna hulajnoga ma własne połączenie MQTT i jeździ trasami rowerowymi z OSRM ([ADR 0034](docs/adr/0034-symulator-floty.md)). Ustawienia w `.env`: `SIM_FLEET_SIZE` (domyślnie 40, numery jak w danych startowych), `SIM_TELEMETRY_INTERVAL_MS` (5000), `SIM_RIDES_PER_HOUR` (przejazdy pokazowe, domyślnie 0). Od iteracji 3 hulajnoga odblokowana przez klienta sama jedzie trasą z OSRM do losowej strefy parkowania i tam czeka na blokadę ([ADR 0039](docs/adr/0039-symulator-w-trakcie-przejazdu.md)). Komendy po terminie `expiresAt` są odrzucane ([ADR 0038](docs/adr/0038-wygasanie-komend-mqtt.md)). Od iteracji 4 wirtualny klient czyta strefy z `GET /zones` (`SIM_API_URL`), jedzie do punktu wewnątrz losowej strefy parkowania, po zatrzymaniu w strefie zakazu prowadzi hulajnogę pieszo z powrotem i czeka na `release_stop`; `pnpm --filter @hulajnogi/simulator control goto <numer> <kod strefy | lat,lon>` wyznacza cel następnej trasy do demo ([ADR 0046](docs/adr/0046-symulator-a-strefy.md)). Stan hulajnóg zapisuje się w `apps/simulator/.state/fleet.json`; usunięcie pliku przywraca pozycje z danych startowych.
+Każda wirtualna hulajnoga ma własne połączenie MQTT i jeździ trasami rowerowymi z OSRM ([ADR 0034](docs/adr/0034-symulator-floty.md)). Ustawienia w `.env`: `SIM_FLEET_SIZE` (domyślnie 40, numery jak w danych startowych), `SIM_TELEMETRY_INTERVAL_MS` (5000), `SIM_RIDES_PER_HOUR` (przejazdy pokazowe, domyślnie 0), `SIM_KEEPALIVE_S` (keepalive połączenia, domyślnie 15 s). Hulajnoga łączy się z brokerem kontem o nazwie swojego numeru, a sterowanie kontem `simulator` (hasła z `MQTT_SECRET`). Od iteracji 3 hulajnoga odblokowana przez klienta sama jedzie trasą z OSRM do losowej strefy parkowania i tam czeka na blokadę ([ADR 0039](docs/adr/0039-symulator-w-trakcie-przejazdu.md)). Komendy po terminie `expiresAt` są odrzucane ([ADR 0038](docs/adr/0038-wygasanie-komend-mqtt.md)). Od iteracji 4 wirtualny klient czyta strefy z `GET /zones` (`SIM_API_URL`), jedzie do punktu wewnątrz losowej strefy parkowania, po zatrzymaniu w strefie zakazu prowadzi hulajnogę pieszo z powrotem i czeka na `release_stop`; `pnpm --filter @hulajnogi/simulator control goto <numer> <kod strefy | lat,lon>` wyznacza cel następnej trasy do demo ([ADR 0046](docs/adr/0046-symulator-a-strefy.md)). Stan hulajnóg zapisuje się w `apps/simulator/.state/fleet.json`; usunięcie pliku przywraca pozycje z danych startowych.
 
 Awarie do demo: `pnpm --filter @hulajnogi/simulator control offline 0142` rozłącza hulajnogę (broker publikuje Last Will), `control silent 27` zostawia ją połączoną, ale bez potwierdzeń komend, `control online 0142 27` przywraca obie, a `control` bez argumentów wypisuje stan (plik `apps/simulator/.state/control.json`).
 
@@ -87,6 +87,7 @@ Awarie do demo: `pnpm --filter @hulajnogi/simulator control offline 0142` rozł�
 | `pnpm build` | Build wszystkich pakietów |
 | `pnpm infra:up`, `pnpm infra:down` | Start (z `infra:secrets`) i zatrzymanie kontenerów |
 | `pnpm infra:secrets` | `.env` z sekretami, konfiguracja SeaweedFS w `infra/.generated/`, hasła ról bazy |
+| `pnpm infra:mqtt-users` | Konta i ACL brokera MQTT w `infra/.generated/mosquitto/` z przeładowaniem brokera; po dodaniu hulajnogi w panelu |
 | `pnpm db:migrate` | Migracje SQL z `packages/db/migrations` |
 | `pnpm db:pull` | Regeneracja schematu Drizzle z bazy, po każdej nowej migracji ([ADR 0021](docs/adr/0021-migracje-sql-schemat-drizzle-z-bazy.md)) |
 | `pnpm db:places [--force]` | Współrzędne miejsc z OpenStreetMap (Nominatim) do `packages/db/seed/rybnik-places.json`; sprawdź wypisane adresy |

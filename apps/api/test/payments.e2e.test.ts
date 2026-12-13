@@ -9,13 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { CommandsService } from '../src/fleet/commands.service.js';
 import { JOBS, JobsService, type JobName } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
 import { FakePaymentProvider } from '../src/payments/provider/fake-payment-provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/provider/payment-provider.js';
-import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_payments_api_${randomUUID().slice(0, 8)}`;
@@ -119,10 +118,7 @@ describe.skipIf(!adminUrl)('API: płatności (atrapa operatora)', () => {
       .get(MqttService)
       .published.filter((p) => p.topic === shared.topics.command(shared.scooterTopicId(number)))
       .at(-1)!.payload as shared.Command;
-  const ack = (command: shared.Command) =>
-    app
-      .get(CommandsService)
-      .handleAck(Buffer.from(JSON.stringify({ commandId: command.commandId, ok: true, ts: new Date().toISOString() })));
+  const ack = (command: shared.Command) => ackCommand(app, command.commandId);
 
   /** Przejazd w strefie P-01: start, odblokowanie, zakończenie, blokada. */
   async function ride(number: number, payment: object = {}): Promise<shared.RentalView> {

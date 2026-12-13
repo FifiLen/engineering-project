@@ -1,6 +1,7 @@
 import {
   COMMAND_ACK_TIMEOUT_MS,
   commandStatusAfterAck,
+  deviceTimeRejection,
   ensurePanelCommandAllowed,
   notFound,
   type CommandRecord,
@@ -65,8 +66,9 @@ export class CommandsService implements OnModuleInit {
 
   onModuleInit(): void {
     this.mqtt.onMessage((topic, payload) => {
-      if (topic.endsWith('/ack') && scooterIdFromTopic(topic)) {
-        void this.handleAck(payload).catch((e: Error) => this.logger.error(`Potwierdzenie: ${e.message}`));
+      const id = topic.endsWith('/ack') ? scooterIdFromTopic(topic) : null;
+      if (id) {
+        void this.handleAck(Number(id), payload).catch((e: Error) => this.logger.error(`Potwierdzenie: ${e.message}`));
       }
     });
     this.jobs.handle(JOBS.commandAckTimeout, async ({ commandId }) => {
@@ -142,11 +144,26 @@ export class CommandsService implements OnModuleInit {
     return this.commands.recentForScooter(scooterId, 10);
   }
 
-  /** Potwierdzenie z hulajnogi; nieznane, powtórzone i spóźnione potwierdzenia nie zmieniają stanu. */
-  async handleAck(payload: Buffer): Promise<void> {
+  /**
+   * Potwierdzenie z tematu hulajnogi `number`; nieznane, powtórzone i spóźnione potwierdzenia nie zmieniają stanu.
+   * Potwierdzenie komendy innej hulajnogi i czas urządzenia spoza okna są odrzucane (ADR 0078, S21): ACL brokera
+   * pozwala hulajnodze publikować tylko pod własnym numerem, a API nie ufa samemu `commandId`.
+   */
+  async handleAck(number: number, payload: Buffer, now = new Date()): Promise<void> {
     const parsed = ackSchema.safeParse(safeJson(payload));
     if (!parsed.success) return void this.logger.warn('Odrzucono potwierdzenie niezgodne z kontraktem MQTT');
     const ack: AckResult = { ok: parsed.data.ok, reason: parsed.data.reason, at: new Date(parsed.data.ts) };
+    const timeRejection = deviceTimeRejection(ack.at, now);
+    if (timeRejection) {
+      return void this.logger.warn(`Odrzucono potwierdzenie #${number}: czas urządzenia spoza okna (${timeRejection})`);
+    }
+    const owner = await this.commands.scooterNumber(parsed.data.commandId);
+    if (owner === null) return;
+    if (owner !== number) {
+      return void this.logger.warn(
+        `Odrzucono potwierdzenie z tematu #${number} dla komendy hulajnogi #${owner} (${parsed.data.commandId})`,
+      );
+    }
     if (await this.rentalHandler(parsed.data.commandId, ack)) return;
     const record = await this.commands.find(parsed.data.commandId);
     if (!record) return;

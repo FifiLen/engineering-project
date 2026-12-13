@@ -53,6 +53,15 @@ export class DrizzleCommandRepository implements CommandRepository {
     return row ? toRecord(row) : null;
   }
 
+  async scooterNumber(id: string): Promise<number | null> {
+    const [row] = await this.db
+      .select({ number: scooters.number })
+      .from(scooterCommands)
+      .innerJoin(scooters, eq(scooters.id, scooterCommands.scooterId))
+      .where(eq(scooterCommands.id, id));
+    return row?.number ?? null;
+  }
+
   /** Zmienia tylko komendę czekającą na odpowiedź; powtórzone lub spóźnione potwierdzenie nic nie zmienia. */
   async complete(
     id: string,

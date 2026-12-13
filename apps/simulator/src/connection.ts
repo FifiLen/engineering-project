@@ -1,4 +1,5 @@
 import { commandSchema, lastWillPayload, scooterTopicId, topics, type Status, type Telemetry } from '@hulajnogi/shared';
+import { mqttPassword } from '@hulajnogi/shared/mqtt-auth';
 import mqtt, { type MqttClient } from 'mqtt';
 import type { VirtualScooter } from './virtual-scooter.js';
 
@@ -10,6 +11,13 @@ export interface ConnectionStats {
   /** Komendy odebrane od startu i te z nich, których hulajnoga nie potwierdziła (milczenie). */
   commandsReceived: number;
   commandsUnacked: number;
+}
+
+/** Broker i dane do haseł kont (ADR 0078). */
+export interface BrokerOptions {
+  url: string;
+  secret: string;
+  keepaliveS: number;
 }
 
 /** Część połączenia, którą sterują scenariusze symulatora (ADR 0059); w testach zastępowana atrapą. */
@@ -40,13 +48,18 @@ export class ScooterConnection implements ScooterLink {
 
   constructor(
     private readonly scooter: VirtualScooter,
-    url: string,
+    broker: BrokerOptions,
     private readonly firmware: string,
     private readonly stats: ConnectionStats,
   ) {
     this.id = scooterTopicId(scooter.number);
-    this.client = mqtt.connect(url, {
-      clientId: `scooter-${this.id}`,
+    // Konto hulajnogi to jej numer z tematu, a identyfikator klienta to nazwa konta (ADR 0078): ACL `%u`
+    // pozwala publikować tylko pod własnym numerem.
+    this.client = mqtt.connect(broker.url, {
+      username: this.id,
+      password: mqttPassword(broker.secret, this.id),
+      clientId: this.id,
+      keepalive: broker.keepaliveS,
       clean: false,
       reconnectPeriod: 3000,
       will: {

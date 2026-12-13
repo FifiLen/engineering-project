@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Komunikacja z hulajnogami (MQTT)
-  version: 1.3.0
+  version: 1.4.0
   description: |
     Kontrakt między hulajnogą (lub symulatorem) a backendem systemu wypożyczania.
     Operacje są opisane z perspektywy hulajnogi: hulajnoga wysyła telemetrię,
@@ -35,8 +35,25 @@ info:
       w telemetrii.
     * Sterowanie symulatorem do demo (simulator/control, simulator/status)
       ma osobny kontrakt asyncapi-symulator.yaml, poza kontraktem urządzeń.
+    * Konta brokera (ADR 0078): broker nie przyjmuje połączeń anonimowych.
+      Hulajnoga loguje się nazwą równą swojemu numerowi z tematu (0142),
+      a identyfikator klienta MQTT to ta sama nazwa (broker go wymusza).
+      Hasło: base64url(HMAC-SHA256(MQTT_SECRET, "mqtt:" + nazwa)).
+      ACL pozwala hulajnodze publikować tylko scooters/{własny numer}/telemetry,
+      status i ack oraz subskrybować tylko scooters/{własny numer}/cmd;
+      publikacja pod cudzym numerem jest odrzucana bez komunikatu (MQTT 3.1.1).
+      Backend łączy się kontem backend (odczyt i zapis scooters/#).
+    * Keepalive połączenia hulajnogi: 15 s, więc broker publikuje Last Will
+      najpóźniej po około 22,5 s od zerwania (1,5 × keepalive).
+    * Czas ts w telemetrii i potwierdzeniu: backend przyjmuje tylko wartości
+      od 24 h wstecz do 30 s w przód względem swojego zegara (bufor po utracie
+      łączności mieści się w dobie); wiadomość spoza okna jest odrzucana,
+      a potwierdzenie z tematu innej hulajnogi niż adresat komendy też.
 
     Zmiany:
+    * 1.4.0 (2026-12-13): konta i ACL brokera, keepalive 15 s, okno czasu ts
+      i wiązanie potwierdzenia z tematem (ADR 0078). Treść wiadomości
+      bez zmian; urządzenie z kontraktem 1.3.0 musi dostać konto i hasło.
     * 1.3.0 (2026-11-18): komenda battery_swapped (ADR 0059). Urządzenie
       z kontraktem 1.2.0 odpowiada na nią powodem UNKNOWN_COMMAND, a zadanie
       serwisowe i tak się kończy. expiresAt komendy lock przy zakończeniu
@@ -54,7 +71,9 @@ servers:
   lokalny:
     host: localhost:1883
     protocol: mqtt
-    description: Mosquitto w Docker Compose
+    description: Mosquitto w Docker Compose (tylko 127.0.0.1, konta i ACL z pnpm infra:mqtt-users)
+    security:
+      - $ref: '#/components/securitySchemes/kontoBrokera'
 
 channels:
   telemetry:
@@ -121,6 +140,13 @@ operations:
       - $ref: '#/channels/ack/messages/ack'
 
 components:
+  securitySchemes:
+    kontoBrokera:
+      type: userPassword
+      description: |
+        Nazwa konta i hasło MQTT (ADR 0078). Hulajnoga: numer z tematu (0142),
+        backend: backend. Hasło wyliczane z sekretu MQTT_SECRET, identyfikator
+        klienta równy nazwie konta.
   parameters:
     scooterId:
       description: Numer hulajnogi, czterocyfrowy z zerami wiodącymi, np. 0142
@@ -191,7 +217,7 @@ components:
         ts:
           type: string
           format: date-time
-          description: Czas pomiaru na urządzeniu (UTC)
+          description: Czas pomiaru na urządzeniu (UTC); backend przyjmuje od 24 h wstecz do 30 s w przód
         lat:
           type: number
           minimum: -90

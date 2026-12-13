@@ -10,10 +10,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { CommandsService } from '../src/fleet/commands.service.js';
 import { JOBS, JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
-import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_rentals_api_${randomUUID().slice(0, 8)}`;
@@ -72,11 +71,7 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
       .published.filter((p) => p.topic === shared.topics.command(shared.scooterTopicId(number)))
       .at(-1)!.payload as shared.Command;
   const ack = (command: shared.Command, ok = true, reason?: string) =>
-    app
-      .get(CommandsService)
-      .handleAck(
-        Buffer.from(JSON.stringify({ commandId: command.commandId, ok, reason, ts: new Date().toISOString() })),
-      );
+    ackCommand(app, command.commandId, { ok, reason });
   const current = async (who: keyof typeof customers) =>
     (await as(who)({ method: 'GET', url: '/rentals/current' })).json<{ rental: shared.RentalView | null }>().rental;
 

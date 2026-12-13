@@ -1,4 +1,5 @@
 import { topics } from '@hulajnogi/shared';
+import { mqttPassword, redactMqttUrl } from '@hulajnogi/shared/mqtt-auth';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import mqtt, { type MqttClient } from 'mqtt';
 import { CONFIG, type AppConfig } from '../config.js';
@@ -27,14 +28,22 @@ export class MqttService implements OnApplicationBootstrap, OnApplicationShutdow
    */
   onApplicationBootstrap(): void {
     if (!this.config.MQTT_ENABLED) return;
+    const username = this.config.MQTT_USERNAME;
+    const secret = this.config.MQTT_SECRET;
+    // W produkcji brak sekretu zatrzymuje start (config.ts); w trybie deweloperskim broker odrzuci połączenie.
+    if (!secret) this.logger.warn('Brak MQTT_SECRET: broker odrzuci połączenie (pnpm infra:secrets)');
+    const url = redactMqttUrl(this.config.MQTT_URL);
     this.client = mqtt.connect(this.config.MQTT_URL, {
-      // Stały identyfikator i sesja trwała: wiadomości QoS 1 z czasu restartu backendu czekają w brokerze.
-      clientId: this.config.MQTT_CLIENT_ID,
+      // Konto i identyfikator `backend` (ADR 0078) z sesją trwałą: wiadomości QoS 1 z czasu restartu backendu
+      // czekają w brokerze (ADR 0033).
+      username,
+      password: secret ? mqttPassword(secret, username) : undefined,
+      clientId: username,
       clean: false,
       reconnectPeriod: 2000,
     });
     this.client.on('connect', () => {
-      this.logger.log(`Połączono z brokerem ${this.config.MQTT_URL}`);
+      this.logger.log(`Połączono z brokerem ${url} jako ${username}`);
       this.client!.subscribe([topics.allTelemetry, topics.allStatus, topics.allAcks, ...this.extraTopics], { qos: 1 });
     });
     this.client.on('error', (error) => this.logger.warn(`MQTT: ${error.message}`));

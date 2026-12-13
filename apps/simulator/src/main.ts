@@ -7,10 +7,11 @@
  * sterującego (`pnpm --filter @hulajnogi/simulator control`) i trafiają do jednej obsługi (ADR 0059).
  */
 import { simulatorTopics } from '@hulajnogi/shared';
+import { MQTT_ACCOUNTS, mqttPassword, redactMqttUrl } from '@hulajnogi/shared/mqtt-auth';
 import mqtt from 'mqtt';
 import { loadArea } from './area.js';
 import { loadConfig, loadRootEnv } from './config.js';
-import { ScooterConnection, type ConnectionStats } from './connection.js';
+import { ScooterConnection, type BrokerOptions, type ConnectionStats } from './connection.js';
 import { controlCommands, emptyControl, takeGoto, watchControl } from './control.js';
 import { CommandRides, DemoTraffic, readState, restoreFleet, runFleet, writeState } from './fleet.js';
 import { RoutePlanner } from './osrm.js';
@@ -22,10 +23,15 @@ const SAVE_INTERVAL_MS = 30_000;
 
 loadRootEnv();
 const config = loadConfig();
+if (!config.MQTT_SECRET) {
+  console.error('Brak MQTT_SECRET: broker wymaga kont (ADR 0078). Uruchom pnpm infra:secrets i pnpm infra:mqtt-users.');
+  process.exit(1);
+}
+const broker: BrokerOptions = { url: config.MQTT_URL, secret: config.MQTT_SECRET, keepaliveS: config.SIM_KEEPALIVE_S };
 const area = loadArea(config.SIM_PLACES_FILE);
 const scooters = restoreFleet(config.SIM_FLEET_SIZE, area, readState(config.SIM_STATE_FILE));
 const stats: ConnectionStats = { sent: 0, commandsReceived: 0, commandsUnacked: 0 };
-const connections = scooters.map((s) => new ScooterConnection(s, config.MQTT_URL, config.SIM_FIRMWARE, stats));
+const connections = scooters.map((s) => new ScooterConnection(s, broker, config.SIM_FIRMWARE, stats));
 const planner = new RoutePlanner(config.OSRM_URL);
 // Wirtualny klient widzi strefy tak jak aplikacja; plik miejsc jest zapasem, gdy API nie działa (ADR 0046).
 const zones = new ZoneSource({ apiUrl: config.SIM_API_URL, fallback: loadPlaceZones(config.SIM_PLACES_FILE) });
@@ -62,7 +68,9 @@ const since = new Date().toISOString();
 
 // Połączenie samego symulatora: polecenia z panelu, ich wyniki oraz stan i liczniki dla ekranu symulatora.
 const client = mqtt.connect(config.MQTT_URL, {
-  clientId: `simulator-${process.pid}`,
+  username: MQTT_ACCOUNTS.simulator,
+  password: mqttPassword(broker.secret, MQTT_ACCOUNTS.simulator),
+  clientId: MQTT_ACCOUNTS.simulator,
   will: {
     topic: simulatorTopics.status,
     payload: Buffer.from(JSON.stringify({ online: false })),
@@ -115,7 +123,7 @@ client.on('connect', () => {
   publishStatus(new Date());
   console.log(
     `Symulator: ${scooters.length} hulajnóg, telemetria co ${config.SIM_TELEMETRY_INTERVAL_MS / 1000} s, ` +
-      `${config.SIM_RIDES_PER_HOUR} przejazdów pokazowych na godzinę, broker ${config.MQTT_URL}, ` +
+      `${config.SIM_RIDES_PER_HOUR} przejazdów pokazowych na godzinę, broker ${redactMqttUrl(config.MQTT_URL)}, ` +
       `strefy ${zones.fromApi ? `z API ${config.SIM_API_URL}` : 'z pliku miejsc'}.`,
   );
 });

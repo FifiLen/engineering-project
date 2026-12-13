@@ -2319,3 +2319,67 @@ Krok 6 planu, grupy 1 i 2 ([ADR 0083](adr/0083-infrastruktura-lokalna-i-rola-baz
 5. `pnpm db:seed` na nowej bazie wypisuje linki aktywacji zamiast wspólnego hasła.
 
 **Następny krok:** grupy 3–9 (bezpieczeństwo), zaczynając od grupy 3: uwierzytelnianie i ACL brokera MQTT (ADR 0078).
+
+## Iteracja 9: grupa 3 poprawek, konta i ACL brokera MQTT (13 grudnia 2026)
+
+Krok 6 planu, grupa 3 ([ADR 0078](adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md)). Poprawia S2 i S21 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Broker bez połączeń anonimowych:** `mosquitto.conf` ma `allow_anonymous false`, plik haseł, ACL i `use_username_as_clientid true`. Identyfikator klienta to nazwa konta, więc hulajnoga nie przejmie sesji innej.
+- **Konta:**
+  - `backend` (odczyt i zapis `scooters/#` i `simulator/#`);
+  - `simulator` (tylko `simulator/#`);
+  - `observer` (tylko odczyt `scooters/#`, `simulator/status` i `simulator/control/result`);
+  - po jednym na hulajnogę, z nazwą równą numerowi z tematu. Wzorce ACL `%u` pozwalają hulajnodze publikować tylko `scooters/{własny numer}/telemetry|status|ack` i czytać tylko `scooters/{własny numer}/cmd`.
+- **Hasła:** `base64url(HMAC-SHA256(MQTT_SECRET, "mqtt:" + nazwa))`, liczone przez `mqttPassword` z nowego punktu wejścia `@hulajnogi/shared/mqtt-auth`. Używają go API, symulator i `tools/load`.
+- **`pnpm infra:mqtt-users`** (`infra/scripts/mqtt-users.mjs`, bez zależności; `pnpm infra:up` woła je przed startem kontenerów i po starcie bazy):
+  - zbiera numery hulajnóg ze wszystkich baz klastra (`hulajnogi`, `hulajnogi_history`, `hulajnogi_load`, bez tymczasowych baz testów) i dokłada 1..`SIM_FLEET_SIZE`;
+  - zapisuje `infra/.generated/mosquitto/passwd` (format `$7$`: PBKDF2-SHA512, 1000 iteracji, losowa sól) i `acl` z prawami `0600`;
+  - przeładowuje działający broker: kopia plików do `/mosquitto/auth` i SIGHUP, bez restartu i bez zrywania połączeń.
+- **API:**
+  - łączy się kontem `MQTT_USERNAME` (domyślnie `backend`) z hasłem z `MQTT_SECRET`;
+  - `MQTT_CLIENT_ID` zniknął z konfiguracji, `.env.example` i `.claude/launch.json`;
+  - log pokazuje adres brokera bez poświadczeń (`redactMqttUrl`).
+- **Symulator:**
+  - każda hulajnoga loguje się swoim numerem (identyfikator klienta `0142` zamiast `scooter-0142`) z keepalive `SIM_KEEPALIVE_S` (domyślnie 15 s);
+  - sterowanie łączy się kontem `simulator`;
+  - bez `MQTT_SECRET` symulator nie startuje.
+- **Wiązanie tożsamości w API (S21):**
+  - `handleAck` dostaje numer z tematu i odrzuca z ostrzeżeniem potwierdzenie komendy innej hulajnogi; numer adresata podaje nowa metoda portu `CommandRepository.scooterNumber`;
+  - reguła `deviceTimeRejection` w core przyjmuje `ts` odczytu i potwierdzenia tylko w oknie od `now − 24 h` do `now + 30 s`. Wcześniej tolerancja w przód wynosiła 60 s, a w przeszłość nie było granicy;
+  - odrzucona telemetria jest liczona (`TelemetryService.rejectionStats`) i logowana raz na hulajnogę i powód.
+- **`tools/load`:**
+  - sonda Q7 łączy się kontem hulajnogi, z domyślnym keepalive 15 s;
+  - Q8 wysyła `silence` i `unsilence` przez `POST /admin/simulator/commands` z tokenem operatora i czyta wynik kontem `observer`, zamiast publikować na `simulator/control`.
+- **Kontrakty:** MQTT 1.4.0 (konta, ACL, keepalive 15 s, okno czasu `ts`, potwierdzenie tylko z tematu adresata; treść wiadomości bez zmian) i symulatora 1.1.0 (konta `simulator` i `observer`). Oba mają `securitySchemes` typu `userPassword`.
+- **Testy:**
+  - `packages/shared/src/mqtt-auth.test.ts`: formuła hasła, zgodność z kopią generatora, adres bez poświadczeń;
+  - okno czasu w `packages/core/src/telemetry/telemetry.test.ts`;
+  - w `apps/api/test/fleet.e2e.test.ts` potwierdzenie z cudzego tematu i z czasem spoza okna nie zmienia komendy, a telemetria spoza okna jest liczona i nie zmienia stanu; testy API potwierdzają komendy przez `ackCommand` z tematu adresata;
+  - `apps/api/test/mqtt-acl.integration.test.ts` z prawdziwym brokerem: połączenie anonimowe, złe hasło i hasło innej hulajnogi są odrzucane, publikacja tylko pod własnym numerem, brak odczytu cudzej telemetrii, komendy tylko od backendu, tematy symulatora niedostępne dla hulajnogi i obserwatora. Test działa tylko przy brokerze z kontami, CI go pomija.
+  - Razem 1000 testów przechodzi (shared 165, core 334, simulator 54, db 131, api 316 z 5 testami ACL na brokerze); lint i typecheck przechodzą.
+
+**Uściślenia przy wdrożeniu** (decyzje ADR bez zmian, szczegóły wykonania):
+- **Dwie kopie formuły hasła:** ADR 0078 mówi o jednej funkcji w `packages/shared`. Generator plików jest skryptem bez zależności uruchamianym przed instalacją pakietów, więc ma kopię w `infra/scripts/lib/mqtt-auth.mjs`. Test w shared sprawdza, że obie dają te same hasła. Funkcja w shared jest pod osobnym punktem wejścia, bo używa `node:crypto`, a indeks pakietu trafia do panelu i aplikacji.
+- **Obserwator czyta też `simulator/control/result`:** Q8 potrzebuje wyniku polecenia, a polecenia wysyła teraz przez API, tak jak panel. ADR wymienia dla obserwatora tylko `scooters/#` i `simulator/status`.
+- **Konta z wszystkich baz klastra:** baza historii i baza pomiarowa mają inne floty niż baza deweloperska (pomiary: 501 hulajnóg). Jeden broker obsługuje wszystkie, więc plik haseł ma ich sumę (504 konta u autora).
+- **Prawa plików:** Mosquitto 2.1 ostrzega przed plikiem haseł czytelnym dla innych, a zapowiada odmowę. Pliki na komputerze mają `0600`, a kontener kopiuje je dla użytkownika `mosquitto` przy starcie i przy przeładowaniu.
+- **`MQTT_USERNAME`:** nowa zmienna z wartością domyślną `backend`. `api-load` używa tego samego konta co API deweloperskie, więc przed pomiarem `api` musi być zatrzymane (tak jak wcześniej przy wspólnym `MQTT_CLIENT_ID`).
+- **Potwierdzenie z czasem spoza okna** jest odrzucane jak cudze, więc komenda kończy się limitem (`TIMEOUT`).
+
+**Sprawdzone na komputerze autora**
+- **`pnpm infra:up`:** wygenerował 504 konta (3 stałe i 501 hulajnóg z trzech baz) i uruchomił broker z kontami bez ostrzeżeń o prawach plików.
+- **`api-local` i `simulator`:**
+  - broker zalogował `backend`, `simulator` i 40 hulajnóg z keepalive 15 s;
+  - po 20 s wszystkie 40 hulajnóg było online w bazie ze świeżą telemetrią;
+  - komenda `RING` z panelu (przez API) przeszła w `ACKED`, a polecenia symulatora `silence` i `unsilence` wróciły z `ok = true`.
+- **Test ACL na brokerze:** 5 z 5 przypadków przechodzi; w logu brokera odrzucenia `not authorised` dla anonimowego i złych haseł.
+- **Pomiary:** plan wymaga ponowienia Q7, Q3 i Q5 (telemetria i komendy przez broker z kontami), a zmiana scenariusza dokłada Q8. Wcześniej trzeba ponowić `pnpm db:with hulajnogi_load pnpm load:prepare` (nowy `JWT_SECRET` z grup 1–2). Q7 mierzy teraz domyślnie keepalive 15 s (wcześniejszy wynik dotyczył 60 s), a Q8 steruje symulatorem przez API. Pomiary powtórzę razem z grupami 10–11.
+
+**Scenariusz demo**
+1. `mosquitto_sub -h localhost -t 'scooters/#'` bez konta: broker odrzuca połączenie (`not authorised`).
+2. Pokazanie `infra/.generated/mosquitto/acl`: wzorce `%u` dla hulajnóg, konta stałe.
+3. `pnpm --filter @hulajnogi/api exec vitest run test/mqtt-acl.integration.test.ts`: hulajnoga nie publikuje pod cudzym numerem i nie czyta cudzej telemetrii.
+4. Komenda „Zadzwoń” z karty hulajnogi w panelu przechodzi w „Potwierdzona”, a symulator działa na kontach (log brokera: `as 0001 … u'0001'`).
+
+**Następny krok:** grupa 4, atomowe limity prób (S5). Funkcje prób trafią do nowej migracji 0016, bo 0015 jest już wykonana.

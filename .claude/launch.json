@@ -40,7 +40,6 @@
       "runtimeArgs": [
         "API_PORT=3005",
         "MQTT_ENABLED=false",
-        "MQTT_CLIENT_ID=hulajnogi-api-preview",
         "PANEL_URL=http://localhost:3002",
         "node",
         "apps/api/dist/main.js"
@@ -108,7 +107,6 @@
       "runtimeArgs": [
         "API_PORT=3005",
         "MQTT_ENABLED=false",
-        "MQTT_CLIENT_ID=hulajnogi-api-history",
         "JOBS_ENABLED=true",
         "PANEL_URL=http://localhost:3007",
         "SITE_REVALIDATE_URL=",
@@ -175,7 +173,6 @@
         "PATH=/Users/filiplendel/.nvm/versions/node/v24.22.2/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
         "API_PORT=3011",
         "LOG_LEVEL=warn",
-        "MQTT_CLIENT_ID=hulajnogi-api-load",
         "PANEL_URL=http://localhost:3002",
         "node",
         "infra/scripts/with-db.mjs",

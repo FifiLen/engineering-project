@@ -10,6 +10,12 @@ Od iteracji 9 ([ADR 0083](../adr/0083-infrastruktura-lokalna-i-rola-bazy.md), [A
 - API łączy się z bazą rolą `hulajnogi_app` bez superużytkownika, a migracje, seed i narzędzia rolą właściciela schematu; w produkcji superużytkownik zatrzymuje start API;
 - bez `NODE_ENV` API i polecenia bazy działają jak w produkcji: brak sekretu, wartość deweloperska, atrapa albo `SMS_PROVIDER=log` zatrzymują start.
 
+Broker MQTT ([ADR 0078](../adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.md)):
+- Mosquitto nie przyjmuje połączeń anonimowych. Konta: `backend` (API), `simulator` (sterowanie symulatorem), `observer` (narzędzia pomiarowe, tylko odczyt) i jedno na każdą hulajnogę o nazwie równej numerowi z tematu. Identyfikator klienta to nazwa konta (`use_username_as_clientid`).
+- ACL: hulajnoga publikuje tylko `scooters/{własny numer}/telemetry|status|ack` i czyta tylko `scooters/{własny numer}/cmd`; `simulator/#` należy do backendu i symulatora.
+- Hasła są wyliczane z `MQTT_SECRET` (HMAC-SHA256) jedną funkcją z `@hulajnogi/shared/mqtt-auth`. `pnpm infra:mqtt-users` (woła je `pnpm infra:up`) zapisuje plik haseł `$7$` (PBKDF2-SHA512) i ACL do `infra/.generated/mosquitto/`: hulajnogi ze wszystkich baz klastra oraz 1..`SIM_FLEET_SIZE`. Kontener kopiuje pliki do `/mosquitto/auth` z prawami `0600` przy starcie i przy przeładowaniu (SIGHUP), bez restartu brokera.
+- Nowa hulajnoga dodana w panelu łączy się po ponownym `pnpm infra:mqtt-users`. TLS i certyfikaty urządzeń są kierunkiem rozwoju (ADR 0078, opcja 4).
+
 Gotenberg ([ADR 0066](../adr/0066-silnik-dokumentow-gotenberg-i-zadania.md)):
 - obraz budowany z `infra/gotenberg/Dockerfile` na `gotenberg/gotenberg:9.5.1` (przypięty skrótem `sha256`) z czcionką Inter 4.1 (`infra/gotenberg/fonts/inter/`); pierwszy `pnpm infra:up` buduje warstwę czcionek;
 - port tylko na pętli zwrotnej: `127.0.0.1:${GOTENBERG_PORT:-3010}` → 3000 w kontenerze, bo API w środowisku deweloperskim działa poza Compose (`GOTENBERG_URL=http://localhost:3010`);

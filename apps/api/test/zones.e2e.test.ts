@@ -13,7 +13,7 @@ import { CommandsService } from '../src/fleet/commands.service.js';
 import { PlaceSearch } from '../src/geo/place-search.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_zones_api_${randomUUID().slice(0, 8)}`;
@@ -69,10 +69,7 @@ describe.skipIf(!adminUrl)('API: strefy', () => {
       .get(MqttService)
       .published.filter((p) => p.topic === shared.topics.command(shared.scooterTopicId(number)))
       .map((p) => p.payload as shared.Command);
-  const ack = (command: shared.Command, ok = true) =>
-    app
-      .get(CommandsService)
-      .handleAck(Buffer.from(JSON.stringify({ commandId: command.commandId, ok, ts: new Date().toISOString() })));
+  const ack = (command: shared.Command, ok = true) => ackCommand(app, command.commandId, { ok });
   /** Odczyt telemetrii hulajnogi #1 i zapis partii (okno zapisu w teście jest ręczne). */
   const ride = async (lat: number, options: { buffered?: boolean } = {}) => {
     clock += 5000;

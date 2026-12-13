@@ -43,8 +43,11 @@ const envSchema = z.object({
   MQTT_URL: z.string().default('mqtt://localhost:1883'),
   /** Sekret, z którego powstają hasła kont brokera (ADR 0078); w produkcji wymagany. */
   MQTT_SECRET: optional(z.string().min(32)),
-  /** Jedna instancja backendu ma stały identyfikator, żeby po restarcie wznowić swoją sesję w brokerze. */
-  MQTT_CLIENT_ID: z.string().min(1).default('hulajnogi-api'),
+  /**
+   * Konto backendu w brokerze (ADR 0078). Identyfikatorem klienta jest nazwa konta (`use_username_as_clientid`),
+   * więc sesja trwała backendu (ADR 0033) jest pod `backend`, a dwa API na jednym brokerze wypierają się nawzajem.
+   */
+  MQTT_USERNAME: z.string().min(1).default('backend'),
   /** Testy API działają bez brokera: wiadomości podaje test, a publikacje są tylko zapisywane. */
   MQTT_ENABLED: booleanFlag.default(true),
   /** Okno zbierania telemetrii przed zapisem do bazy i wysłaniem do panelu (ADR 0033). */

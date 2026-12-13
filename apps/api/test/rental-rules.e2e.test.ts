@@ -9,13 +9,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { CommandsService } from '../src/fleet/commands.service.js';
 import { JOBS, JobsService, type JobName } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { FakePaymentProvider } from '../src/payments/provider/fake-payment-provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/provider/payment-provider.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_rental_rules_api_${randomUUID().slice(0, 8)}`;
@@ -68,10 +67,7 @@ describe.skipIf(!adminUrl)('API: przejazd bez łączności, bateria i odholowani
       .published.filter((p) => p.topic === shared.topics.command(shared.scooterTopicId(number)))
       .map((p) => p.payload as shared.Command);
   const lastCommand = (number: number) => commands(number).at(-1)!;
-  const ack = (command: shared.Command, ok = true) =>
-    app
-      .get(CommandsService)
-      .handleAck(Buffer.from(JSON.stringify({ commandId: command.commandId, ok, ts: new Date().toISOString() })));
+  const ack = (command: shared.Command, ok = true) => ackCommand(app, command.commandId, { ok });
   const view = async (who: keyof typeof customers, id: string) =>
     (await as(who)({ method: 'GET', url: `/rentals/${id}` })).json<shared.RentalView>();
   const details = async (id: string) =>

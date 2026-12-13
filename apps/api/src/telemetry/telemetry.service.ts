@@ -2,6 +2,7 @@ import {
   evaluateTelemetry,
   shouldLockIdleScooter,
   type CurrentStateUpdate,
+  type DeviceTimeRejection,
   type TelemetryReading,
   type TelemetryTarget,
 } from '@hulajnogi/core';
@@ -40,6 +41,9 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
   private flushing: Promise<void> = Promise.resolve();
   private timer?: NodeJS.Timeout;
   private readonly unknown = new Set<number>();
+  /** Odczyty z czasem urządzenia spoza okna (ADR 0078, S21) od startu procesu; ostrzeżenie raz na hulajnogę. */
+  private readonly rejected: Record<DeviceTimeRejection, number> = { FROM_FUTURE: 0, TOO_OLD: 0 };
+  private readonly rejectedWarned = new Set<string>();
 
   constructor(
     @Inject(CONFIG) private readonly config: AppConfig,
@@ -90,6 +94,19 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
     return true;
   }
 
+  /** Statystyka odrzuconych odczytów: czas urządzenia za daleko w przyszłości albo starszy niż doba (ADR 0078). */
+  rejectionStats(): Readonly<Record<DeviceTimeRejection, number>> {
+    return { ...this.rejected };
+  }
+
+  private reject(number: number, reason: DeviceTimeRejection): void {
+    this.rejected[reason] += 1;
+    const key = `${number}:${reason}`;
+    if (this.rejectedWarned.has(key)) return;
+    this.rejectedWarned.add(key);
+    this.logger.warn(`Odrzucono telemetrię #${number}: czas urządzenia spoza okna (${reason}); kolejne tylko liczone`);
+  }
+
   /** Zapisy idą po kolei: kolejne okno czeka na poprzednie. */
   flush(): Promise<void> {
     return this.enqueue(() => this.flushBatch(this.takeBuffer()));
@@ -128,7 +145,10 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
         continue;
       }
       const decision = evaluateTelemetry(target, reading, now);
-      if (!decision.accepted) continue;
+      if (!decision.accepted) {
+        this.reject(number, decision.reason);
+        continue;
+      }
       history.push({ scooterId: target.id, reading });
       if (!decision.updatesCurrentState) continue;
       // Kolejne odczyty z okna oceniamy względem poprzedniego, a do bazy idzie ostatni z sumą przebiegu.

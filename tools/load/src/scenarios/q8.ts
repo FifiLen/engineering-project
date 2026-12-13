@@ -1,47 +1,59 @@
 /**
- * Q8 (odporność): hulajnoga wykonuje komendy, ale nie potwierdza (`silence` przez `simulator/control`, kontrakt
- * symulatora). Każdy przejazd na innej wyciszonej hulajnodze: czas od `POST /rentals` do `UNLOCK_FAILED` i brak
+ * Q8 (odporność): hulajnoga wykonuje komendy, ale nie potwierdza (`silence` przez API i `simulator/control`,
+ * kontrakt symulatora). Każdy przejazd na innej wyciszonej hulajnodze: czas od `POST /rentals` do `UNLOCK_FAILED` i brak
  * opłat (wpisów księgi i płatności z przejazdem). Zaliczony, gdy każdy przejazd kończy się `UNLOCK_FAILED` w
  * najwyżej 12 s, bez opłat.
  */
-import { randomUUID } from 'node:crypto';
-import { simulatorTopics, type RentalView, type SimulatorResult } from '@hulajnogi/shared';
+import {
+  simulatorTopics,
+  type RentalView,
+  type SimulatorCommandAccepted,
+  type SimulatorResult,
+} from '@hulajnogi/shared';
 import mqtt from 'mqtt';
 import pg from 'pg';
 import { customerTokens, staffToken } from '../accounts.js';
-import { loadDatabaseUrl, mqttUrl } from '../env.js';
+import { loadDatabaseUrl, mqttObserverOptions, mqttUrl } from '../env.js';
 import { api, connectSocket } from '../http.js';
 import { availableScooters, check, waitForRental, type Scenario } from '../scenario.js';
 import { sleep, summarize } from '../stats.js';
 
 const LIMIT_MS = 12_000;
 
-async function control(client: mqtt.MqttClient, issuedBy: string, scooter: number, action: 'silence' | 'unsilence') {
-  const commandId = randomUUID();
-  const result = new Promise<SimulatorResult>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Brak wyniku ${action} #${scooter}`)), 10_000);
-    const onMessage = (_topic: string, payload: Buffer) => {
-      const parsed = JSON.parse(payload.toString()) as SimulatorResult;
-      if (parsed.commandId !== commandId) return;
-      clearTimeout(timer);
-      client.off('message', onMessage);
-      resolve(parsed);
-    };
-    client.on('message', onMessage);
-  });
-  await client.publishAsync(
-    simulatorTopics.control,
-    JSON.stringify({
-      commandId,
-      scooter,
-      issuedBy,
-      expiresAt: new Date(Date.now() + 60_000).toISOString(),
-      action,
-      params: {},
-    }),
-    { qos: 1 },
-  );
-  return result;
+/**
+ * Polecenie symulatora przez API (`POST /admin/simulator/commands`, ADR 0059): narzędzie pomiarowe ma w brokerze
+ * tylko konto `observer` do odczytu (ADR 0078), więc wynik czyta z `simulator/control/result`.
+ */
+async function control(client: mqtt.MqttClient, token: string, scooter: number, action: 'silence' | 'unsilence') {
+  let commandId: string | null = null;
+  const early = new Map<string, SimulatorResult>();
+  let settle: ((r: SimulatorResult) => void) | null = null;
+  const onMessage = (_topic: string, payload: Buffer) => {
+    const parsed = JSON.parse(payload.toString()) as SimulatorResult;
+    if (commandId === null) early.set(parsed.commandId, parsed);
+    else if (parsed.commandId === commandId) settle?.(parsed);
+  };
+  client.on('message', onMessage);
+  try {
+    const res = await api<SimulatorCommandAccepted>('/admin/simulator/commands', {
+      token,
+      method: 'POST',
+      json: { scooter, action, params: {} },
+    });
+    if (res.status !== 202) throw new Error(`${action} #${scooter}: HTTP ${res.status}`);
+    commandId = res.body.commandId;
+    const ready = early.get(commandId);
+    if (ready) return ready;
+    return await new Promise<SimulatorResult>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Brak wyniku ${action} #${scooter}`)), 10_000);
+      settle = (r) => {
+        clearTimeout(timer);
+        resolve(r);
+      };
+    });
+  } finally {
+    client.off('message', onMessage);
+  }
 }
 
 export const q8: Scenario = {
@@ -52,14 +64,14 @@ export const q8: Scenario = {
     const staff = staffToken(accounts);
     const customers = customerTokens(accounts);
     const scooters = (await availableScooters(staff(), accounts)).slice(-rides);
-    const client = await mqtt.connectAsync(mqttUrl(), { clientId: `load-q8-${randomUUID().slice(0, 8)}` });
+    const client = await mqtt.connectAsync(mqttUrl(), mqttObserverOptions());
     await client.subscribeAsync(simulatorTopics.result, { qos: 1 });
     const samples: number[] = [];
     const failures: string[] = [];
     const rentalIds: string[] = [];
     try {
       for (const s of scooters) {
-        const r = await control(client, accounts.staff.staffId, s.number, 'silence');
+        const r = await control(client, staff(), s.number, 'silence');
         if (!r.ok) throw new Error(`silence #${s.number}: ${r.reason}`);
       }
       for (const [i, scooter] of scooters.entries()) {
@@ -90,8 +102,7 @@ export const q8: Scenario = {
         }
       }
     } finally {
-      for (const s of scooters)
-        await control(client, accounts.staff.staffId, s.number, 'unsilence').catch(() => undefined);
+      for (const s of scooters) await control(client, staff(), s.number, 'unsilence').catch(() => undefined);
       await client.endAsync();
     }
     await sleep(1000);

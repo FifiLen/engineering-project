@@ -27,6 +27,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mqtt-auth": {
+      "types": "./dist/mqtt-auth.d.ts",
+      "default": "./dist/mqtt-auth.js"
     }
   }
 }

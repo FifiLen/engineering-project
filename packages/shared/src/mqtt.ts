@@ -46,9 +46,10 @@ export type Status = z.infer<typeof statusSchema>;
  * Kontrakt 1.2.0 (ADR 0044): `release_stop` przywraca napęd po `stop_gradually`, `speed_limit` bez `kmh` zdejmuje
  * limit, a `lock` kasuje limit i zatrzymanie w urządzeniu. Kontrakt 1.3.0 (ADR 0059): `battery_swapped` bez
  * parametrów po zakończeniu zadania `BATTERY_SWAP`; urządzenie potwierdza po wykryciu nowej baterii (symulator
- * ustawia 100% i potwierdza od razu), a urządzenie z kontraktem 1.2.0 odpowiada `UNKNOWN_COMMAND`.
+ * ustawia 100% i potwierdza od razu), a urządzenie z kontraktem 1.2.0 odpowiada `UNKNOWN_COMMAND`. Kontrakt 1.4.0
+ * (ADR 0078): konta i ACL brokera, keepalive 15 s, okno czasu `ts` i potwierdzenie tylko z tematu adresata.
  */
-export const MQTT_CONTRACT_VERSION = '1.3.0';
+export const MQTT_CONTRACT_VERSION = '1.4.0';
 
 export const commandNames = [
   'unlock',

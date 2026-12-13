@@ -10,11 +10,10 @@ import { expect } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { CommandsService } from '../src/fleet/commands.service.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 // Syntetyczne współrzędne testowe: jedna strefa parkowania; 50,01 leży poza nią, w obszarze działania.
 const places: PlacesFile = {
@@ -129,10 +128,7 @@ export async function operationsContext(prefix: string, fleetSize: number, env: 
       .get(MqttService)
       .published.filter((p) => p.topic === topics.command(scooterTopicId(number)))
       .map((p) => p.payload as Command);
-  const ack = (command: Command, ok = true) =>
-    app
-      .get(CommandsService)
-      .handleAck(Buffer.from(JSON.stringify({ commandId: command.commandId, ok, ts: new Date().toISOString() })));
+  const ack = (command: Command, ok = true) => ackCommand(app, command.commandId, { ok });
   const status = (number: number, online: boolean) =>
     app.get(TelemetryService).handleStatus(number, { online, since: new Date().toISOString() });
   /** Odczyt telemetrii w pozycji z danych testowych i zapis partii (okno zapisu w teście jest ręczne). */

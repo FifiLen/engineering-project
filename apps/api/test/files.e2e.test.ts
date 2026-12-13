@@ -8,12 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { CommandsService } from '../src/fleet/commands.service.js';
 import { FILE_STORAGE, MemoryFileStorage, S3FileStorage } from '../src/files/file-storage.js';
 import { FilesService } from '../src/files/files.service.js';
 import { JOBS, JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
-import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
+import { ackCommand, appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_files_api_${randomUUID().slice(0, 8)}`;
@@ -77,12 +76,7 @@ describe.skipIf(!adminUrl)('API: pliki (ADR 0057)', () => {
       .get(MqttService)
       .published.filter((p) => p.topic === shared.topics.command(shared.scooterTopicId(1)))
       .at(-1)!.payload as shared.Command;
-  const ack = () =>
-    app
-      .get(CommandsService)
-      .handleAck(
-        Buffer.from(JSON.stringify({ commandId: lastCommand().commandId, ok: true, ts: new Date().toISOString() })),
-      );
+  const ack = () => ackCommand(app, lastCommand().commandId);
 
   async function register(phone: string, name: string): Promise<{ id: string; token: string }> {
     await app.inject({ method: 'POST', url: '/auth/otp', payload: { phone } });

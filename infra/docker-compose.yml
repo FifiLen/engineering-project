@@ -22,10 +22,19 @@ services:
 
   mosquitto:
     image: eclipse-mosquitto:2
+    # Pliki kont z komputera (właściciel spoza kontenera) kopiujemy jako `mosquitto` z prawami 0600, bo broker
+    # odrzuca w przyszłych wersjach pliki czytelne dla innych; `pnpm infra:mqtt-users` robi to samo przed SIGHUP.
+    command: >
+      sh -c "mkdir -p /mosquitto/auth &&
+      install -o mosquitto -g mosquitto -m 0600 /mosquitto/generated/passwd /mosquitto/auth/passwd &&
+      install -o mosquitto -g mosquitto -m 0600 /mosquitto/generated/acl /mosquitto/auth/acl &&
+      exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf"
     ports:
       - '127.0.0.1:1883:1883'
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      # Konta i ACL z `pnpm infra:mqtt-users` (ADR 0078).
+      - ./.generated/mosquitto:/mosquitto/generated:ro
       - mosquitto-data:/mosquitto/data
 
   # Magazyn plików zgodny z S3 (zdjęcia parkowania i zgłoszeń), ADR 0024.
