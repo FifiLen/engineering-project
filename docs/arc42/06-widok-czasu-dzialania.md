@@ -252,7 +252,8 @@ sequenceDiagram
     API->>DB: skrót HMAC kodu, ważność 5 min
     API->>SMS: kod (w środowisku deweloperskim log API)
     A->>API: POST /auth/otp/verify (numer, kod)
-    API->>C: assessOtpAttempt (5 prób)
+    API->>DB: fn_otp_take_attempt: numer próby (najwyżej 5, także równolegle; od 0016)
+    API->>C: failedOtpAttempt przy złym kodzie, otpUnavailableError bez próby
     API->>DB: zużycie kodu, konto przy pierwszym logowaniu, sesja (skrót tokenu)
     API-->>A: token dostępowy 15 min, odświeżający 30 dni, me.nextStep
     A->>A: token odświeżający w expo-secure-store
@@ -274,12 +275,14 @@ sequenceDiagram
     participant C as packages/core
     participant DB as PostgreSQL
     P->>API: POST /admin/auth/login (e-mail, hasło, zapamiętaj)
-    API->>DB: konto operatora
-    API->>C: ensureStaffCanAttemptLogin, argon2, registerFailedLogin
+    API->>DB: konto operatora, fn_staff_take_login_attempt (rezerwacja próby; od 0016)
+    API->>C: ensureStaffCanAttemptLogin, argon2, failedLoginAttempt
+    API->>DB: fn_staff_settle_login_attempt (dobre hasło oddaje próbę, piąta pomyłka blokuje)
     API-->>P: mfaToken (5 min), krok TOTP albo TOTP_SETUP z kluczem i adresem otpauth
     P->>API: POST /admin/auth/totp (mfaToken, kod)
+    API->>DB: fn_staff_take_login_attempt
     API->>C: totpCandidateSteps ±1, ensureTotpStepUnused
-    API->>DB: potwierdzenie TOTP, sesja, wpis staff.signed_in w audit_log
+    API->>DB: krok TOTP z warunkiem „większy od ostatniego”, potwierdzenie TOTP, sesja, wpis staff.signed_in w audit_log
     API-->>P: token dostępowy 15 min + Set-Cookie hj_staff_refresh (12 h albo 7 dni)
     P->>API: żądania z Authorization: Bearer
     API->>DB: uprawnienia z v_staff_permissions (pamięć 10 s)

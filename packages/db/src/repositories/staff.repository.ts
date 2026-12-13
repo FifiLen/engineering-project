@@ -8,7 +8,7 @@ import {
   type StaffRepository,
 } from '@hulajnogi/core';
 import { staffResource, type ListQuery, type ListResponse, type StaffListItem } from '@hulajnogi/shared';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { runListQuery, type ListSource } from '../admin/list-query.js';
 import type { DbExecutor } from '../client.js';
@@ -113,15 +113,27 @@ export class DrizzleStaffRepository implements StaffRepository {
     }
   }
 
-  async recordFailedLogin(id: string, failedLogins: number, lockedUntil: Date | null): Promise<void> {
-    await this.db.update(staff).set({ failedLogins, lockedUntil }).where(eq(staff.id, id));
+  async takeLoginAttempt(id: string, maxAttempts: number, now: Date): Promise<number | null> {
+    const result = await this.db.execute<{ attempt: number | null }>(
+      sql`SELECT fn_staff_take_login_attempt(${id}::uuid, ${maxAttempts}::integer, ${now.toISOString()}::timestamptz) AS attempt`,
+    );
+    return result.rows[0]?.attempt ?? null;
   }
 
-  async recordLogin(id: string, now: Date, totpStep: number): Promise<void> {
-    await this.db
+  async settleLoginAttempt(id: string, succeeded: boolean, lockedUntil: Date | null): Promise<void> {
+    await this.db.execute(
+      sql`SELECT fn_staff_settle_login_attempt(${id}::uuid, ${succeeded}, ${lockedUntil?.toISOString() ?? null}::timestamptz)`,
+    );
+  }
+
+  async recordLogin(id: string, now: Date, totpStep: number): Promise<boolean> {
+    // Warunek na kroku TOTP w tym samym zapisie: z dwóch równoległych żądań z tym samym kodem wygrywa jedno (S5).
+    const rows = await this.db
       .update(staff)
       .set({ failedLogins: 0, lockedUntil: null, lastLoginAt: now, totpLastStep: totpStep })
-      .where(eq(staff.id, id));
+      .where(and(eq(staff.id, id), or(isNull(staff.totpLastStep), lt(staff.totpLastStep, totpStep))))
+      .returning({ id: staff.id });
+    return rows.length > 0;
   }
 
   async setPassword(id: string, passwordHash: string): Promise<void> {

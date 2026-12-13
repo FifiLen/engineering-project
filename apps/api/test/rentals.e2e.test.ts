@@ -470,6 +470,8 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
     ).json<shared.RentalView>();
     await ack(lastCommand(1));
     mqtt().dispatch(shared.topics.status('0001'), Buffer.from(JSON.stringify({ online: false })));
+    // Zdarzenie zapisuje kolejka telemetrii po zmianie łączności; przy pełnym `pnpm test` (pakiety równolegle)
+    // domyślna sekunda oczekiwania bywała za krótka.
     await expect
       .poll(
         async () =>
@@ -479,6 +481,7 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
               [rental.id],
             )
           ).rows[0].n,
+        { timeout: 5000 },
       )
       .toBe(1);
     const item = (

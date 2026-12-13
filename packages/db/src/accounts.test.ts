@@ -94,10 +94,21 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
     expect(await otp.issuedSince('+48500100100', after(-60))).toHaveLength(2);
     const latest = (await otp.findLatest('+48500100100'))!;
     expect(latest.codeHash).toBe('h2');
-    await otp.countAttempt(latest.id);
+    expect(await otp.takeAttempt(latest.id, 5, t0)).toBe(1);
     expect((await otp.findLatest('+48500100100'))!.attempts).toBe(1);
+    expect(await otp.takeAttempt(latest.id, 5, after(360))).toBeNull();
     expect(await otp.consume(latest.id, t0)).toBe(true);
     expect(await otp.consume(latest.id, t0)).toBe(false);
+    expect(await otp.takeAttempt(latest.id, 5, t0)).toBeNull();
+  });
+
+  it('kody SMS: równoległe próby dostają kolejne numery, najwyżej pięć (S5)', async () => {
+    const otp = new DrizzleOtpRepository(db);
+    const { id } = await otp.create('+48500100101', 'h', after(300));
+    const attempts = await Promise.all(Array.from({ length: 20 }, () => otp.takeAttempt(id, 5, t0)));
+    expect(attempts.filter((a) => a !== null).sort()).toEqual([1, 2, 3, 4, 5]);
+    expect(attempts.filter((a) => a === null)).toHaveLength(15);
+    expect((await otp.findLatest('+48500100101'))!.attempts).toBe(5);
   });
 
   it('klienci: jedno konto na numer, blokada z wersją rekordu, lista z filtrami', async () => {
@@ -355,7 +366,8 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
     const roleRepo = new DrizzleRoleRepository(db);
     const dispatcherId = (await staffRepo.findAuthByEmail('d@test.local'))!.id;
 
-    await staffRepo.recordFailedLogin(dispatcherId, 2, null);
+    expect(await staffRepo.takeLoginAttempt(dispatcherId, 5, t0)).toBe(1);
+    expect(await staffRepo.takeLoginAttempt(dispatcherId, 5, t0)).toBe(2);
     await staffRepo.setPendingTotp(dispatcherId, 'enc');
     expect(await staffRepo.findAuthById(dispatcherId)).toMatchObject({
       failedLogins: 2,
@@ -363,12 +375,30 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
       passwordSet: true,
     });
     await staffRepo.confirmTotp(dispatcherId, t0, 100);
-    await staffRepo.recordLogin(dispatcherId, t0, 101);
+    expect(await staffRepo.recordLogin(dispatcherId, t0, 101)).toBe(true);
     expect(await staffRepo.findAuthById(dispatcherId)).toMatchObject({
       failedLogins: 0,
       totpConfirmed: true,
       totpLastStep: 101,
     });
+    // Ten sam albo wcześniejszy krok TOTP nie otwiera drugiej sesji (S5).
+    expect(await staffRepo.recordLogin(dispatcherId, t0, 101)).toBe(false);
+    expect(await staffRepo.recordLogin(dispatcherId, t0, 100)).toBe(false);
+
+    // Równoległe próby logowania: kolejne numery, najwyżej pięć; ostatnia nieudana blokuje konto (S5).
+    const attempts = await Promise.all(
+      Array.from({ length: 12 }, () => staffRepo.takeLoginAttempt(dispatcherId, 5, t0)),
+    );
+    expect(attempts.filter((a) => a !== null).sort()).toEqual([1, 2, 3, 4, 5]);
+    await staffRepo.settleLoginAttempt(dispatcherId, true, null);
+    expect((await staffRepo.findAuthById(dispatcherId))!.failedLogins).toBe(4);
+    await staffRepo.settleLoginAttempt(dispatcherId, false, after(900));
+    expect(await staffRepo.findAuthById(dispatcherId)).toMatchObject({ failedLogins: 0, lockedUntil: after(900) });
+    expect(await staffRepo.takeLoginAttempt(dispatcherId, 5, after(600))).toBeNull();
+    // Wygasła blokada: licznik od nowa, a dobre hasło oddaje próbę.
+    expect(await staffRepo.takeLoginAttempt(dispatcherId, 5, after(900))).toBe(1);
+    await staffRepo.settleLoginAttempt(dispatcherId, true, null);
+    expect(await staffRepo.findAuthById(dispatcherId)).toMatchObject({ failedLogins: 0, lockedUntil: null });
 
     const roleIds = Object.fromEntries(
       (await pool.query<{ name: string; id: string }>('SELECT name, id FROM roles')).rows.map((r) => [r.name, r.id]),

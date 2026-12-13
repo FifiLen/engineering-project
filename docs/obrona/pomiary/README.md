@@ -29,8 +29,11 @@ Metoda: [ADR 0077](../../adr/0077-metoda-testow-wydajnosci.md). Plik generuje `p
 | Q8 brak potwierdzenia odblokowania | przejazdy zakończone UNLOCK_FAILED | 30 | = 30 | 3/3 | 72a01ff (zmiany), 2026-11-27 |
 |  | najdłuższy czas do UNLOCK_FAILED [ms] | 11199.8 | ≤ 12000 |  |  |
 |  | opłaty za nieudane odblokowania | 0 | = 0 |  |  |
-| Q9 zgadywanie kodu SMS | piąta błędna próba | 401 OTP_ATTEMPTS_EXCEEDED | OTP_ATTEMPTS_EXCEEDED | 3/3 | 72a01ff (zmiany), 2026-11-27 |
+| Q9 zgadywanie kodu SMS | piąta błędna próba | 401 OTP_ATTEMPTS_EXCEEDED | OTP_ATTEMPTS_EXCEEDED | 3/3 | 9e0c942 (zmiany), 2026-12-13 |
 |  | szósta próba | 401 OTP_ATTEMPTS_EXCEEDED | bez sukcesu (4xx) |  |  |
+|  | ocenione kody z 50 równoległych (OTP_INVALID) | 4 | ≤ 4 |  |  |
+|  | udane próby w serii równoległej | 0 | = 0 |  |  |
+|  | licznik prób kodu w bazie | 5 | = 5 |  |  |
 | Raporty na 366 dniach | p95 podglądu za 366 dni, najwolniejszy (users) [ms] | 7482.4 | < 3000 | 0/3 | 72a01ff (zmiany), 2026-11-27 |
 |  | błędy podglądu | 0 | = 0 |  |  |
 |  | eksporty bez SUCCEEDED | brak | brak |  |  |

@@ -42,39 +42,42 @@ export function ensureStaffCanAttemptLogin(staff: StaffLoginState | null, now: D
   }
 }
 
+/**
+ * Próby nie da się zarezerwować (S5, migracja 0016): konto zablokowane albo wszystkie próby z limitu są w toku
+ * (równoległe żądania). Stan konta po odczycie daje zwykły błąd; próby w toku traktujemy jak blokadę, bo przy
+ * pięciu równoległych próbach tylko zgadujący dochodzi do tego miejsca.
+ */
+export function loginAttemptUnavailable(staff: StaffLoginState | null, now: Date): DomainError {
+  try {
+    ensureStaffCanAttemptLogin(staff, now);
+  } catch (error) {
+    return error as DomainError;
+  }
+  return new DomainError('ACCOUNT_LOCKED', { retryAfterSeconds: STAFF_LOGIN_POLICY.lockMinutes * 60 });
+}
+
 export interface FailedLoginOutcome {
-  failedLogins: number;
+  /** Blokada do zapisania w bazie; `null`, gdy zostały jeszcze próby. */
   lockedUntil: Date | null;
   error: DomainError;
 }
 
 /**
- * Nieudana próba (hasło albo kod TOTP liczą się razem). Po wyczerpaniu prób konto jest blokowane
- * na kwadrans, a licznik zaczyna się od zera po odblokowaniu.
+ * Nieudana próba numer `attempt` (1…`maxFailedAttempts`), zarezerwowana w bazie przed sprawdzeniem hasła albo kodu.
+ * Hasło i kod TOTP liczą się razem; ostatnia próba z limitu blokuje konto na kwadrans, a licznik zaczyna się od
+ * zera po odblokowaniu.
  */
-export function registerFailedLogin(
-  staff: Pick<StaffLoginState, 'failedLogins' | 'lockedUntil'>,
-  step: 'PASSWORD' | 'TOTP',
-  now: Date,
-): FailedLoginOutcome {
-  const lockExpired = staff.lockedUntil !== null && staff.lockedUntil.getTime() <= now.getTime();
-  const failed = (lockExpired ? 0 : staff.failedLogins) + 1;
-  if (failed >= STAFF_LOGIN_POLICY.maxFailedAttempts) {
-    const lockedUntil = new Date(now.getTime() + STAFF_LOGIN_POLICY.lockMinutes * 60 * 1000);
+export function failedLoginAttempt(attempt: number, step: 'PASSWORD' | 'TOTP', now: Date): FailedLoginOutcome {
+  if (attempt >= STAFF_LOGIN_POLICY.maxFailedAttempts) {
     return {
-      failedLogins: 0,
-      lockedUntil,
+      lockedUntil: new Date(now.getTime() + STAFF_LOGIN_POLICY.lockMinutes * 60 * 1000),
       error: new DomainError('ACCOUNT_LOCKED', { retryAfterSeconds: STAFF_LOGIN_POLICY.lockMinutes * 60 }),
     };
   }
-  const attemptsLeft = STAFF_LOGIN_POLICY.maxFailedAttempts - failed;
+  const attemptsLeft = STAFF_LOGIN_POLICY.maxFailedAttempts - attempt;
   const code = step === 'PASSWORD' ? 'INVALID_CREDENTIALS' : 'TOTP_INVALID';
   // Liczbę prób pokazujemy tylko przy kodzie TOTP: przy haśle zdradzałaby, że konto istnieje.
-  return {
-    failedLogins: failed,
-    lockedUntil: null,
-    error: new DomainError(code, step === 'TOTP' ? { attemptsLeft } : undefined),
-  };
+  return { lockedUntil: null, error: new DomainError(code, step === 'TOTP' ? { attemptsLeft } : undefined) };
 }
 
 /** Po haśle: kod z aplikacji albo, gdy TOTP nie jest jeszcze potwierdzony, jego konfiguracja. */

@@ -193,6 +193,25 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
     });
   });
 
+  describe('limity prób przy równoległych żądaniach (S5)', () => {
+    it('kod SMS: z 20 równoległych błędnych kodów ocenianych jest najwyżej 5, potem nawet dobry kod nie działa', async () => {
+      const phone = '+48500900901';
+      expect((await app.inject({ method: 'POST', url: '/auth/otp', payload: { phone } })).statusCode).toBe(202);
+      const good = lastCode(phone);
+      const wrong = Array.from({ length: 20 }, (_, i) => String((Number(good) + 1 + i) % 1_000_000).padStart(6, '0'));
+      const results = await Promise.all(
+        wrong.map((code) => app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone, code } })),
+      );
+      const codes = results.map((r) => r.json<{ code: string }>().code);
+      expect(codes.filter((c) => c === 'OTP_INVALID')).toHaveLength(4);
+      expect(codes.filter((c) => c === 'OTP_ATTEMPTS_EXCEEDED')).toHaveLength(16);
+      const late = await app.inject({ method: 'POST', url: '/auth/otp/verify', payload: { phone, code: good } });
+      expect(late.json()).toMatchObject({ code: 'OTP_ATTEMPTS_EXCEEDED' });
+      const { rows } = await pool.query<{ attempts: number }>(`SELECT attempts FROM otp_codes WHERE phone = $1`, [phone]);
+      expect(rows).toEqual([{ attempts: 5 }]);
+    });
+  });
+
   describe('operator: zaproszenie, TOTP, sesja w ciasteczku, blokada', () => {
     const email = 'nowy@test.local';
     const password = 'zielony-tramwaj-rybnik';
@@ -274,6 +293,41 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
 
       const audit = await pool.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY id`, [await staffId(email)]);
       expect(audit.rows.map((r) => r.action)).toEqual(['staff.invitation_accepted', 'staff.totp_enabled', 'staff.signed_in', 'staff.signed_in']);
+    });
+
+    it('równoległe próby: najwyżej 5 haseł sprawdzonych przed blokadą, jeden kod TOTP otwiera jedną sesję (S5)', async () => {
+      const id = await staffId(email);
+      const wrong = await Promise.all(
+        Array.from({ length: 10 }, (_, i) =>
+          app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email, password: `złe-hasło-${i}-123` } }),
+        ),
+      );
+      const codes = wrong.map((r) => r.json<{ code: string }>().code);
+      expect(codes.filter((c) => c === 'INVALID_CREDENTIALS')).toHaveLength(4);
+      expect(codes.filter((c) => c === 'ACCOUNT_LOCKED')).toHaveLength(6);
+      const locked = await pool.query<{ locked: boolean }>(`SELECT locked_until > now() AS locked FROM staff WHERE id = $1`, [id]);
+      expect(locked.rows[0]!.locked).toBe(true);
+      const blocked = await app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email, password } });
+      expect(blocked.json()).toMatchObject({ code: 'ACCOUNT_LOCKED' });
+
+      // Odblokowanie i krok TOTP do ponownego użycia ustawione wprost w bazie, żeby sprawdzić wyścig jednego kodu.
+      await pool.query(`UPDATE staff SET locked_until = NULL, failed_logins = 0, totp_last_step = NULL WHERE id = $1`, [id]);
+      const login = await app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email, password } });
+      const { mfaToken } = login.json<shared.StaffLoginStep>();
+      const code = totpCode(secret, step());
+      const sessions = await Promise.all(
+        Array.from({ length: 2 }, () => app.inject({ method: 'POST', url: '/admin/auth/totp', payload: { mfaToken, code } })),
+      );
+      expect(sessions.map((r) => r.statusCode).sort()).toEqual([200, 401]);
+      // Obie próby zarezerwowały numery 1 i 2, więc przegrana ma 3 albo 4 pozostałe, zależnie od kolejności.
+      expect(sessions.find((r) => r.statusCode === 401)!.json()).toMatchObject({
+        code: 'TOTP_INVALID',
+        details: { attemptsLeft: expect.any(Number) },
+      });
+      const counter = await pool.query<{ failed_logins: number }>(`SELECT failed_logins FROM staff WHERE id = $1`, [id]);
+      // Udane logowanie zeruje licznik, a przegrany wyścig liczy się jako próba (kolejność zapisów dowolna).
+      expect(counter.rows[0]!.failed_logins).toBeLessThanOrEqual(1);
+      await pool.query(`UPDATE staff SET failed_logins = 0 WHERE id = $1`, [id]);
     });
 
     it('po 5 nieudanych próbach logowanie jest wstrzymane; nieistniejące konto daje ten sam błąd', async () => {

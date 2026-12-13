@@ -5,11 +5,12 @@ import {
   ensurePasswordAcceptable,
   ensureStaffCanAttemptLogin,
   ensureTotpStepUnused,
+  failedLoginAttempt,
   invitationExpiresAt,
+  loginAttemptUnavailable,
   nextStepAfterPassword,
   normalizeEmail,
   passwordProblems,
-  registerFailedLogin,
   totpCandidateSteps,
   totpStep,
 } from './staff-login.js';
@@ -29,28 +30,35 @@ describe('logowanie operatora', () => {
     }
   });
 
-  it('po 5 nieudanych próbach blokuje konto na 15 minut', () => {
-    let state: { failedLogins: number; lockedUntil: Date | null } = staff;
-    for (let i = 1; i <= 4; i++) {
-      const outcome = registerFailedLogin(state, 'TOTP', t0);
-      expect(outcome.error).toEqual(err('TOTP_INVALID', { attemptsLeft: 5 - i }));
-      state = outcome;
+  it('próby 1–4 zostawiają liczbę pozostałych, piąta blokuje konto na 15 minut', () => {
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      const outcome = failedLoginAttempt(attempt, 'TOTP', t0);
+      expect(outcome).toEqual({ lockedUntil: null, error: err('TOTP_INVALID', { attemptsLeft: 5 - attempt }) });
     }
-    const locked = registerFailedLogin(state, 'PASSWORD', t0);
+    const locked = failedLoginAttempt(5, 'PASSWORD', t0);
     expect(locked.lockedUntil).toEqual(after(900));
     expect(locked.error).toEqual(err('ACCOUNT_LOCKED', { retryAfterSeconds: 900 }));
-    expect(() => ensureStaffCanAttemptLogin({ ...staff, ...locked }, after(600))).toThrow(
+    expect(() => ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(600))).toThrow(
       err('ACCOUNT_LOCKED', { retryAfterSeconds: 300 }),
     );
-    expect(() => ensureStaffCanAttemptLogin({ ...staff, ...locked }, after(900))).not.toThrow();
-    // Pierwsza pomyłka po odblokowaniu liczy się od nowa.
-    expect(registerFailedLogin(locked, 'PASSWORD', after(900)).failedLogins).toBe(1);
+    expect(() => ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(900))).not.toThrow();
   });
 
   it('błąd hasła nie zdradza liczby pozostałych prób', () => {
-    const outcome = registerFailedLogin(staff, 'PASSWORD', t0);
+    const outcome = failedLoginAttempt(1, 'PASSWORD', t0);
     expect(outcome.error.code).toBe('INVALID_CREDENTIALS');
     expect(outcome.error.details).toBeUndefined();
+  });
+
+  it('próba, której baza nie zarezerwowała: błąd według stanu konta, a próby w toku jak blokada (S5)', () => {
+    expect(loginAttemptUnavailable(null, t0)).toEqual(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable({ ...staff, active: false }, t0)).toEqual(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable({ ...staff, lockedUntil: after(60) }, t0)).toEqual(
+      err('ACCOUNT_LOCKED', { retryAfterSeconds: 60 }),
+    );
+    expect(loginAttemptUnavailable({ ...staff, failedLogins: 5 }, t0)).toEqual(
+      err('ACCOUNT_LOCKED', { retryAfterSeconds: 900 }),
+    );
   });
 
   it('po haśle prosi o kod albo o konfigurację TOTP', () => {

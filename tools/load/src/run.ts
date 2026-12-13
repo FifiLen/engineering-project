@@ -37,6 +37,7 @@ async function main() {
       keepalive: { type: 'string' },
       repeats: { type: 'string' },
       days: { type: 'string' },
+      parallel: { type: 'string' },
     },
   });
   const name = positionals[0];

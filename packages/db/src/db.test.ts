@@ -94,6 +94,7 @@ describe.skipIf(!adminUrl)('baza danych', () => {
       '0013_reports.sql',
       '0014_iteration8_fixes.sql',
       '0015_app_role.sql',
+      '0016_atomic_attempts.sql',
     ]);
     const second = await runMigrations(pool);
     expect(second.applied).toEqual([]);
@@ -193,7 +194,7 @@ describe.skipIf(!adminUrl)('baza danych', () => {
          (SELECT count(*)::int FROM pg_proc WHERE pronamespace = 'public'::regnamespace
            AND prokind = 'p' AND proname LIKE 'sp\\_%') AS procedures`,
     );
-    expect(rows[0]).toEqual({ tables: 58, views: 79, functions: 58, procedures: 24 });
+    expect(rows[0]).toEqual({ tables: 58, views: 79, functions: 61, procedures: 24 });
   });
 
   it('fn_zones_at_point zwraca strefy od najbardziej restrykcyjnej', async () => {

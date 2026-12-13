@@ -62,31 +62,22 @@ export interface OtpState {
   consumedAt: Date | null;
 }
 
-export type OtpAttemptResult =
-  | { accepted: true }
-  /** `countAttempt`: próbę trzeba zapisać w bazie, zanim błąd trafi do klienta. */
-  | { accepted: false; countAttempt: boolean; error: DomainError };
+/**
+ * Kod, którego nie można już sprawdzić: rezerwacja próby w bazie się nie udała (S5, migracja 0016). Kod z
+ * wyczerpanymi próbami daje `OTP_ATTEMPTS_EXCEEDED`; zużyty, przeterminowany albo brak kodu: `OTP_EXPIRED`.
+ */
+export function otpUnavailableError(otp: Pick<OtpState, 'attempts' | 'consumedAt'> | null): DomainError {
+  if (otp && !otp.consumedAt && otp.attempts >= OTP_POLICY.maxAttempts) return new DomainError('OTP_ATTEMPTS_EXCEEDED');
+  return new DomainError('OTP_EXPIRED');
+}
 
 /**
- * Ocena wpisanego kodu. `matches` mówi, czy skrót wpisanego kodu zgadza się z zapisanym
- * (porównanie w stałym czasie robi adapter). Kod zużyty, przeterminowany albo z wyczerpanymi
- * próbami jest odrzucany bez liczenia próby, nawet gdy pasuje.
+ * Błąd po złym kodzie w próbie numer `attempt` (1…`maxAttempts`), zarezerwowanej w bazie przed porównaniem
+ * (porównanie w stałym czasie robi adapter). Równoległe próby dostają kolejne numery, więc limit obejmuje też je.
  */
-export function assessOtpAttempt(otp: OtpState, matches: boolean, now: Date): OtpAttemptResult {
-  if (otp.consumedAt) return { accepted: false, countAttempt: false, error: new DomainError('OTP_EXPIRED') };
-  if (otp.attempts >= OTP_POLICY.maxAttempts) {
-    return { accepted: false, countAttempt: false, error: new DomainError('OTP_ATTEMPTS_EXCEEDED') };
-  }
-  if (otp.expiresAt.getTime() <= now.getTime()) {
-    return { accepted: false, countAttempt: false, error: new DomainError('OTP_EXPIRED') };
-  }
-  if (matches) return { accepted: true };
-  const attemptsLeft = OTP_POLICY.maxAttempts - otp.attempts - 1;
-  return {
-    accepted: false,
-    countAttempt: true,
-    error: attemptsLeft > 0 ? new DomainError('OTP_INVALID', { attemptsLeft }) : new DomainError('OTP_ATTEMPTS_EXCEEDED'),
-  };
+export function failedOtpAttempt(attempt: number): DomainError {
+  const attemptsLeft = OTP_POLICY.maxAttempts - attempt;
+  return attemptsLeft > 0 ? new DomainError('OTP_INVALID', { attemptsLeft }) : new DomainError('OTP_ATTEMPTS_EXCEEDED');
 }
 
 function rateLimited(reason: 'OTP_COOLDOWN' | 'OTP_HOURLY_LIMIT', waitMs: number): DomainError {

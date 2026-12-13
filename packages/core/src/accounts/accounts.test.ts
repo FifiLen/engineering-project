@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assessOtpAttempt,
   ensureCanIssueOtp,
+  failedOtpAttempt,
   isOtpCodeFormat,
   normalizePhone,
   OTP_POLICY,
   otpExpiresAt,
+  otpUnavailableError,
   remainingOtpCodes,
 } from './otp.js';
 import { assessRefresh, refreshExpiresAt, SESSION_POLICY } from './sessions.js';
@@ -63,28 +64,17 @@ describe('kod SMS', () => {
     expect(() => ensureCanIssueOtp([after(-3700), ...five.slice(1)], t0)).not.toThrow();
   });
 
-  it('przyjmuje dobry kod, a zły liczy jako próbę z liczbą pozostałych', () => {
-    const otp = { attempts: 0, expiresAt: after(300), consumedAt: null };
-    expect(assessOtpAttempt(otp, true, t0)).toEqual({ accepted: true });
-    expect(assessOtpAttempt(otp, false, t0)).toEqual({
-      accepted: false,
-      countAttempt: true,
-      error: err('OTP_INVALID', { attemptsLeft: 4 }),
-    });
-    expect(assessOtpAttempt({ ...otp, attempts: OTP_POLICY.maxAttempts - 1 }, false, t0)).toMatchObject({
-      countAttempt: true,
-      error: err('OTP_ATTEMPTS_EXCEEDED'),
-    });
+  it('zły kod w zarezerwowanej próbie podaje liczbę pozostałych, piąty wyczerpuje próby (S5)', () => {
+    expect(failedOtpAttempt(1)).toEqual(err('OTP_INVALID', { attemptsLeft: 4 }));
+    expect(failedOtpAttempt(OTP_POLICY.maxAttempts - 1)).toEqual(err('OTP_INVALID', { attemptsLeft: 1 }));
+    expect(failedOtpAttempt(OTP_POLICY.maxAttempts)).toEqual(err('OTP_ATTEMPTS_EXCEEDED'));
   });
 
-  it('odrzuca bez liczenia próby kod zużyty, przeterminowany i po wyczerpaniu prób, nawet gdy pasuje', () => {
-    const otp = { attempts: 0, expiresAt: after(300), consumedAt: null };
-    expect(assessOtpAttempt({ ...otp, consumedAt: t0 }, true, t0)).toMatchObject({ countAttempt: false, error: err('OTP_EXPIRED') });
-    expect(assessOtpAttempt(otp, true, after(300))).toMatchObject({ countAttempt: false, error: err('OTP_EXPIRED') });
-    expect(assessOtpAttempt({ ...otp, attempts: 5 }, true, t0)).toMatchObject({
-      countAttempt: false,
-      error: err('OTP_ATTEMPTS_EXCEEDED'),
-    });
+  it('kod, którego nie można już sprawdzić: wyczerpane próby albo wygasły', () => {
+    expect(otpUnavailableError({ attempts: 5, consumedAt: null })).toEqual(err('OTP_ATTEMPTS_EXCEEDED'));
+    expect(otpUnavailableError({ attempts: 5, consumedAt: t0 })).toEqual(err('OTP_EXPIRED'));
+    expect(otpUnavailableError({ attempts: 0, consumedAt: null })).toEqual(err('OTP_EXPIRED'));
+    expect(otpUnavailableError(null)).toEqual(err('OTP_EXPIRED'));
   });
 });
 

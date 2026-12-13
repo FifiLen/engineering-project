@@ -92,6 +92,7 @@ Do zrobienia:
 - [x] Przed iteracją 9: plan iteracji 9 (2026-11-27, `docs/iteracje/iteracja-09-jakosc-obrona.md`).
 - [x] Przed iteracją 9: odpowiedzi autora na pytania 1–14 i decyzje D1–D8 (2026-11-27, wszystkie rekomendacje; ICK z zestawu zastępczego, materiały z wykładu opcjonalnie).
 - [x] Iteracja 9, krok 5: decyzja autora (wszystkie wysokie i średnie), ADR 0078–0080 i 0083–0087, makiety `35-poprawki-jakosci` (2026-12-13; ADR 0081 po profilowaniu, 0082 przed demo).
+- [x] Iteracja 9, krok 6, grupa 4: atomowe limity prób kodu SMS i logowania operatora (migracja 0016), Q9 z wariantem równoległym (2026-12-13).
 - [x] Iteracja 9, krok 6, grupa 3: konta i ACL brokera MQTT, kontrakt MQTT 1.4.0 i symulatora 1.1.0, potwierdzenia z tematu adresata, okno czasu urządzenia (2026-12-13).
 - [x] Iteracja 9, krok 6, grupy 1–2: infrastruktura na `127.0.0.1`, `pnpm infra:secrets`, migracja 0015 (rola `hulajnogi_app`, dziennik audytu tylko do dopisywania), konfiguracja domyślnie zamknięta, seed z zaproszeniami (2026-12-13).
 - [ ] Iteracja 9: development build, pomiary, przeglądy, poprawki, spis widoków, demo i dokumentacja według planu.

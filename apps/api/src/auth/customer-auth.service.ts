@@ -1,5 +1,4 @@
 import {
-  assessOtpAttempt,
   assessRefresh,
   customerNextStep,
   DOCUMENT_CONSENTS,
@@ -7,10 +6,12 @@ import {
   ensureCanIssueOtp,
   ensureConsentRevocable,
   ensureRegistrationComplete,
+  failedOtpAttempt,
   normalizePhone,
   notFound,
   OTP_POLICY,
   otpExpiresAt,
+  otpUnavailableError,
   refreshExpiresAt,
   remainingOtpCodes,
   SESSION_POLICY,
@@ -99,11 +100,11 @@ export class CustomerAuthService {
     const otp = new DrizzleOtpRepository(this.db);
     const latest = await otp.findLatest(phone);
     if (!latest) throw new DomainError('OTP_EXPIRED');
-    const result = assessOtpAttempt(latest, this.codes.matches(phone, code, latest.codeHash), now);
-    if (!result.accepted) {
-      if (result.countAttempt) await otp.countAttempt(latest.id);
-      throw result.error;
-    }
+    // Próba jest liczona w bazie przed porównaniem kodu (S5): równoległe żądania dostają kolejne numery prób,
+    // więc w oknie kodu da się sprawdzić najwyżej `maxAttempts` kodów.
+    const attempt = await otp.takeAttempt(latest.id, OTP_POLICY.maxAttempts, now);
+    if (attempt === null) throw otpUnavailableError(await otp.findLatest(phone));
+    if (!this.codes.matches(phone, code, latest.codeHash)) throw failedOtpAttempt(attempt);
     // Dwa równoległe potwierdzenia tego samego kodu: zalogowane zostaje tylko jedno.
     if (!(await otp.consume(latest.id, now))) throw new DomainError('OTP_EXPIRED');
 

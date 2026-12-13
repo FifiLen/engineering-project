@@ -45,11 +45,11 @@ export class DrizzleOtpRepository implements OtpRepository {
     return row ?? null;
   }
 
-  async countAttempt(id: string): Promise<void> {
-    await this.db
-      .update(otpCodes)
-      .set({ attempts: sql`${otpCodes.attempts} + 1` })
-      .where(eq(otpCodes.id, id));
+  async takeAttempt(id: string, maxAttempts: number, now: Date): Promise<number | null> {
+    const result = await this.db.execute<{ attempt: number | null }>(
+      sql`SELECT fn_otp_take_attempt(${id}::uuid, ${maxAttempts}::integer, ${now.toISOString()}::timestamptz) AS attempt`,
+    );
+    return result.rows[0]?.attempt ?? null;
   }
 
   async consume(id: string, now: Date): Promise<boolean> {

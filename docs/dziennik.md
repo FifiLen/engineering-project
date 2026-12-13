@@ -2383,3 +2383,45 @@ Krok 6 planu, grupa 3 ([ADR 0078](adr/0078-uwierzytelnianie-i-acl-brokera-mqtt.m
 4. Komenda „Zadzwoń” z karty hulajnogi w panelu przechodzi w „Potwierdzona”, a symulator działa na kontach (log brokera: `as 0001 … u'0001'`).
 
 **Następny krok:** grupa 4, atomowe limity prób (S5). Funkcje prób trafią do nowej migracji 0016, bo 0015 jest już wykonana.
+
+## Iteracja 9: grupa 4 poprawek, atomowe limity prób (13 grudnia 2026)
+
+Krok 6 planu, grupa 4 (bez ADR, poprawka reguły). Poprawia S5 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md): limit pięciu prób kodu SMS i blokadę operatora po pięciu pomyłkach dało się obejść równoległymi żądaniami. Każde żądanie odczytywało ten sam licznik, zanim którekolwiek go zapisało.
+
+**Co powstało**
+- **Migracja 0016** (`0016_atomic_attempts.sql`, 3 funkcje). Próba jest rezerwowana jednym `UPDATE … RETURNING` z warunkiem limitu, zanim API porówna kod albo hasło:
+  - `fn_otp_take_attempt` daje numer próby kodu SMS albo `NULL`, gdy kod jest zużyty, przeterminowany albo wyczerpał próby;
+  - `fn_staff_take_login_attempt` daje numer próby operatora albo `NULL` przy blokadzie i przy wszystkich próbach z limitu w toku. Wygasła blokada zeruje licznik;
+  - `fn_staff_settle_login_attempt` rozlicza próbę: dobre hasło ją oddaje, a ostatnia nieudana zapisuje blokadę.
+- **Reguły w core:** zamiast `assessOtpAttempt` i `registerFailedLogin`, które liczyły z odczytanego stanu, są:
+  - `failedOtpAttempt(numer)` i `otpUnavailableError(stan)` dla kodu SMS;
+  - `failedLoginAttempt(numer, krok, teraz)` i `loginAttemptUnavailable(stan, teraz)` dla operatora.
+
+  Limit i długość blokady nadal są w `OTP_POLICY` i `STAFF_LOGIN_POLICY`, a SQL dostaje je jako parametry.
+- **Powtórka TOTP:** `recordLogin` zapisuje krok TOTP z warunkiem `totp_last_step < krok` i zwraca, czy się udało. Z dwóch równoległych żądań z tym samym kodem sesję dostaje jedno. Drugie wycofuje transakcję (bez sesji i wpisu w dzienniku) i liczy się jako nieudana próba. W konfiguracji TOTP zapis kroku idzie przed potwierdzeniem sekretu.
+- **Porty:** `OtpRepository.takeAttempt` zamiast `countAttempt`; `StaffRepository.takeLoginAttempt` i `settleLoginAttempt` zamiast `recordFailedLogin`.
+- **Q9 z wariantem równoległym** (`pnpm load:run q9 [--parallel 50]`): po serii sekwencyjnej wysyła 50 błędnych kodów naraz na drugi numer. Zaliczone, gdy najwyżej 4 dostają `OTP_INVALID`, żadna nie przechodzi, a licznik kodu w bazie wynosi 5.
+- **Testy:**
+  - core: numery prób i błędy dla kodu SMS i operatora;
+  - db: 20 równoległych rezerwacji kodu daje numery 1–5 i 15 odmów, 12 równoległych rezerwacji operatora daje 1–5; oddanie, blokada i jej wygaśnięcie; krok TOTP tylko rosnący;
+  - e2e (`auth.e2e.test.ts`): 20 równoległych błędnych kodów SMS daje 4 × `OTP_INVALID` i 16 × `OTP_ATTEMPTS_EXCEEDED`, a potem dobry kod też nie działa; 10 równoległych złych haseł daje 4 × `INVALID_CREDENTIALS` i 6 × `ACCOUNT_LOCKED`; dwa równoległe żądania z tym samym kodem TOTP otwierają jedną sesję.
+  - Razem 1004 testy przechodzą (shared 165, core 335, simulator 54, db 132, api 318); lint i typecheck przechodzą. Test bazy liczy teraz 61 funkcji.
+  - Przy pełnym `pnpm test` raz nie zmieścił się w czasie test „utrata łączności w trakcie jazdy trafia na oś czasu” (`rentals.e2e.test.ts`): domyślne oczekiwanie `expect.poll` to 1 s, a pakiety testów idą równolegle. Osobno przechodził 3 razy z 3. Dostał 5 s, potem pełny przebieg przeszedł.
+
+**Uściślenia przy wdrożeniu:**
+- **Dobry kod SMS też zużywa próbę,** bo próba jest liczona przed porównaniem. Kod jest wtedy zużywany, więc klient tego nie zauważa.
+- **Dobre hasło oddaje próbę.** Licznik operatora obejmuje pomyłki i próby w toku. Bez oddania dobre hasło zostawiałoby ślad w liczniku, a wcześniej go nie zmieniało.
+- **Próby w toku jak blokada:** gdy wszystkie pięć prób z limitu jest w toku, kolejna dostaje `ACCOUNT_LOCKED` z czasem blokady (15 min). Do tego miejsca dochodzi tylko ktoś, kto wysyła co najmniej sześć prób naraz. Jedna z pięciu zakończy się blokadą, chyba że któraś okaże się dobra.
+- **Przegrana powtórka TOTP** daje `TOTP_INVALID` z liczbą pozostałych prób, tak samo jak powtórka sekwencyjna. Wcześniej wyścig dawał drugą sesję.
+- **Plan wpisywał funkcje prób do migracji 0015**, ale 0015 była już wykonana przy grupach 1–2, więc trafiły do 0016.
+
+**Sprawdzone na komputerze autora**
+- Migracja 0016 na `hulajnogi`, `hulajnogi_history` i `hulajnogi_load`. `pnpm db:pull` dał tylko inną kolejność w plikach schematu (bez nowych tabel), więc pliki zostały bez zmian.
+- **Q9 na `api-load`:** trzy przebiegi, każdy zaliczony. Seria sekwencyjna jak wcześniej, a z 50 równoległych kodów ocenione 4 i licznik w bazie 5. Wyniki w `docs/obrona/pomiary/2026-12-13-q9-*.json`, zestawienie odświeżone (Node v24.22.2, jak API).
+
+**Scenariusz demo**
+1. `pnpm db:with hulajnogi_load pnpm load:run q9 --runs 1` przy działającym `api-load`: 50 równoległych kodów, ocenione 4.
+2. `pnpm --filter @hulajnogi/api exec vitest run test/auth.e2e.test.ts -t "równoległe"`: limity przy równoległych żądaniach dla kodu SMS, hasła i TOTP.
+3. W panelu pięć błędnych haseł (także z dwóch kart naraz) blokuje konto na 15 minut.
+
+**Następny krok:** grupa 5, limity żądań i nagłówki (S6, S7, S17, S18; [ADR 0079](adr/0079-limity-zadan-i-naglowki.md)).

@@ -26,7 +26,11 @@ export interface OtpRepository {
   create(phone: string, codeHash: string, expiresAt: Date, purpose?: 'LOGIN' | 'REGISTER'): Promise<{ id: string }>;
   /** Najnowszy kod wysłany na numer; tylko on może posłużyć do logowania. */
   findLatest(phone: string): Promise<OtpRecord | null>;
-  countAttempt(id: string): Promise<void>;
+  /**
+   * Rezerwuje próbę przed porównaniem kodu (`fn_otp_take_attempt`): numer próby albo `null`, gdy kod jest zużyty,
+   * przeterminowany albo wyczerpał `maxAttempts` (S5).
+   */
+  takeAttempt(id: string, maxAttempts: number, now: Date): Promise<number | null>;
   /** `false`, gdy kod został już zużyty (dwa równoległe potwierdzenia). */
   consume(id: string, now: Date): Promise<boolean>;
 }
@@ -131,9 +135,18 @@ export interface StaffRepository {
   findAuthByEmail(email: string): Promise<StaffAuthRecord | null>;
   findAuthById(id: string): Promise<StaffAuthRecord | null>;
   createInvited(input: { email: string; name: string }): Promise<{ id: string }>;
-  recordFailedLogin(id: string, failedLogins: number, lockedUntil: Date | null): Promise<void>;
-  /** Udane logowanie: zeruje licznik i zapamiętuje użyty krok TOTP. */
-  recordLogin(id: string, now: Date, totpStep: number): Promise<void>;
+  /**
+   * Rezerwuje próbę logowania przed sprawdzeniem hasła albo kodu (`fn_staff_take_login_attempt`): numer próby albo
+   * `null`, gdy konto jest zablokowane, nieaktywne albo wszystkie próby z limitu są w toku (S5).
+   */
+  takeLoginAttempt(id: string, maxAttempts: number, now: Date): Promise<number | null>;
+  /** Wynik zarezerwowanej próby: dobre hasło oddaje próbę, ostatnia nieudana zapisuje blokadę. */
+  settleLoginAttempt(id: string, succeeded: boolean, lockedUntil: Date | null): Promise<void>;
+  /**
+   * Udane logowanie: zeruje licznik i zapamiętuje użyty krok TOTP. `false`, gdy ten albo późniejszy krok już
+   * posłużył do logowania (dwa równoległe żądania z tym samym kodem, S5).
+   */
+  recordLogin(id: string, now: Date, totpStep: number): Promise<boolean>;
   setPassword(id: string, passwordHash: string): Promise<void>;
   /** Nowy, jeszcze niepotwierdzony sekret TOTP (konfiguracja albo po resecie). */
   setPendingTotp(id: string, secretEnc: string): Promise<void>;

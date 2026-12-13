@@ -1,15 +1,18 @@
 import {
   assessRefresh,
   auditEntry,
+  DomainError,
   ensureInvitationUsable,
   ensurePasswordAcceptable,
   ensureStaffCanAttemptLogin,
   ensureTotpStepUnused,
+  failedLoginAttempt,
+  loginAttemptUnavailable,
   nextStepAfterPassword,
   normalizeEmail,
   refreshExpiresAt,
-  registerFailedLogin,
   SESSION_POLICY,
+  STAFF_LOGIN_POLICY,
   totpCandidateSteps,
   unauthenticated,
   type StaffAuthRecord,
@@ -64,12 +67,36 @@ export class StaffAuthService {
     const record = await staff.findAuthByEmail(normalizeEmail(email));
     if (!record?.passwordHash) await passwords.verify(await dummyHash, password);
     ensureStaffCanAttemptLogin(record, now);
+    const attempt = await this.takeAttempt(staff, record!.id, now);
     if (!(await passwords.verify(record!.passwordHash!, password))) {
-      const outcome = registerFailedLogin(record!, 'PASSWORD', now);
-      await staff.recordFailedLogin(record!.id, outcome.failedLogins, outcome.lockedUntil);
-      throw outcome.error;
+      throw await this.failAttempt(staff, record!.id, attempt, 'PASSWORD', now);
     }
+    // Dobre hasło oddaje próbę: licznik obejmuje tylko pomyłki (hasło i kod TOTP razem).
+    await staff.settleLoginAttempt(record!.id, true, null);
     return this.secondStep(staff, record!, remember, now);
+  }
+
+  /**
+   * Rezerwuje próbę przed sprawdzeniem hasła albo kodu (S5, migracja 0016): równoległe żądania dostają kolejne
+   * numery, a po wyczerpaniu limitu kolejne są odrzucane bez sprawdzania.
+   */
+  private async takeAttempt(staff: DrizzleStaffRepository, id: string, now: Date): Promise<number> {
+    const attempt = await staff.takeLoginAttempt(id, STAFF_LOGIN_POLICY.maxFailedAttempts, now);
+    if (attempt === null) throw loginAttemptUnavailable(await staff.findAuthById(id), now);
+    return attempt;
+  }
+
+  /** Nieudana próba: ostatnia z limitu zapisuje blokadę. Zwraca błąd dla klienta. */
+  private async failAttempt(
+    staff: DrizzleStaffRepository,
+    id: string,
+    attempt: number,
+    step: 'PASSWORD' | 'TOTP',
+    now: Date,
+  ): Promise<DomainError> {
+    const outcome = failedLoginAttempt(attempt, step, now);
+    if (outcome.lockedUntil) await staff.settleLoginAttempt(id, false, outcome.lockedUntil);
+    return outcome.error;
   }
 
   async verifyTotp(mfaToken: string, code: string, userAgent: string | null): Promise<StaffSessionWithRefresh> {
@@ -82,38 +109,45 @@ export class StaffAuthService {
     // Stan konta zmienił się między krokami (np. administrator zresetował TOTP): od nowa.
     if (!record!.totpSecretEnc || record!.totpConfirmed === setup) throw unauthenticated('LOGIN_STATE_CHANGED');
 
+    const attempt = await this.takeAttempt(staff, record!.id, now);
     const matched = matchTotpStep(this.box.decrypt(record!.totpSecretEnc), code, totpCandidateSteps(now));
     try {
       if (matched === null) throw new Error('TOTP');
       ensureTotpStepUnused(matched, record!.totpLastStep);
     } catch {
-      const outcome = registerFailedLogin(record!, 'TOTP', now);
-      await staff.recordFailedLogin(record!.id, outcome.failedLogins, outcome.lockedUntil);
-      throw outcome.error;
+      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now);
     }
 
-    return this.db.transaction(async (tx) => {
-      const repo = new DrizzleStaffRepository(tx);
-      const audit = new DrizzleAuditLogRepository(tx);
-      if (setup) {
-        await repo.confirmTotp(record!.id, now, matched!);
+    const reused = new DomainError('TOTP_INVALID', { reason: 'REUSED' });
+    try {
+      return await this.db.transaction(async (tx) => {
+        const repo = new DrizzleStaffRepository(tx);
+        const audit = new DrizzleAuditLogRepository(tx);
+        // Krok TOTP zapisany warunkowo (S5): z dwóch równoległych żądań z tym samym kodem sesję dostaje jedno,
+        // drugie wycofuje transakcję i liczy się jako nieudana próba.
+        if (!(await repo.recordLogin(record!.id, now, matched))) throw reused;
+        if (setup) {
+          await repo.confirmTotp(record!.id, now, matched);
+          await audit.append(
+            auditEntry({ staffId: record!.id, action: 'staff.totp_enabled', entityType: 'staff', entityId: record!.id, data: {} }),
+          );
+        }
+        const session = await this.openSession(tx, record!.id, claims.remember === true, userAgent, now);
         await audit.append(
-          auditEntry({ staffId: record!.id, action: 'staff.totp_enabled', entityType: 'staff', entityId: record!.id, data: {} }),
+          auditEntry({
+            staffId: record!.id,
+            action: 'staff.signed_in',
+            entityType: 'staff',
+            entityId: record!.id,
+            data: { device: userAgent, remember: claims.remember === true },
+          }),
         );
-      }
-      await repo.recordLogin(record!.id, now, matched!);
-      const session = await this.openSession(tx, record!.id, claims.remember === true, userAgent, now);
-      await audit.append(
-        auditEntry({
-          staffId: record!.id,
-          action: 'staff.signed_in',
-          entityType: 'staff',
-          entityId: record!.id,
-          data: { device: userAgent, remember: claims.remember === true },
-        }),
-      );
-      return session;
-    });
+        return session;
+      });
+    } catch (error) {
+      if (error !== reused) throw error;
+      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now);
+    }
   }
 
   /** Odświeżenie z ciasteczka; dezaktywowany operator traci wszystkie sesje. */
