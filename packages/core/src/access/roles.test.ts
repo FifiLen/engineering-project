@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { diffForAudit, auditEntry, REDACTED, systemAuditEntry } from '../audit/audit.js';
-import { PERMISSIONS, type Permission } from './permissions.js';
+import { PERMISSIONS, StaffPermissions, type Permission } from './permissions.js';
 import {
   countRoleManagers,
   diffPermissions,
   ensureNotSelf,
   ensureRoleRemovable,
+  ensureWithinActorPermissions,
   parseRolePermissions,
 } from './roles.js';
 
@@ -92,5 +93,26 @@ describe('dziennik audytu', () => {
       data: { reason: 'URGENT_TICKET', token: REDACTED },
     });
     expect(() => systemAuditEntry({ ...entry, action: 'Auto Close' })).toThrow();
+  });
+});
+
+describe('przydział w granicach uprawnień zlecającego (ADR 0085, S12)', () => {
+  const manager = new StaffPermissions(['staff.read', 'staff.manage', 'rentals.read', 'scooters.read']);
+
+  it('podzbiór uprawnień zlecającego przechodzi, także pusty', () => {
+    expect(() => ensureWithinActorPermissions(manager, ['rentals.read', 'scooters.read'])).not.toThrow();
+    expect(() => ensureWithinActorPermissions(manager, [])).not.toThrow();
+  });
+
+  it('uprawnienie spoza zbioru daje PERMISSION_ESCALATION z posortowaną listą brakujących bez powtórzeń', () => {
+    expect(() =>
+      ensureWithinActorPermissions(manager, ['roles.manage', 'rentals.read', 'audit.read', 'roles.manage']),
+    ).toThrow(
+      expect.objectContaining({ code: 'PERMISSION_ESCALATION', details: { missing: ['audit.read', 'roles.manage'] } }),
+    );
+  });
+
+  it('Administrator ze wszystkimi uprawnieniami nadaje każdą rolę', () => {
+    expect(() => ensureWithinActorPermissions(new StaffPermissions(PERMISSIONS), PERMISSIONS)).not.toThrow();
   });
 });

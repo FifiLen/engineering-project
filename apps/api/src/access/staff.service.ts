@@ -5,6 +5,7 @@ import {
   ensureCanInvite,
   ensureNotSelf,
   ensureRoleManagerRemains,
+  ensureWithinActorPermissions,
   ensureVersion,
   invitationExpiresAt,
   normalizeEmail,
@@ -60,7 +61,11 @@ export class StaffService {
   async details(id: string, db: DbExecutor = this.db): Promise<StaffDetails> {
     const row = await new DrizzleStaffRepository(db).details(id);
     if (!row) throw notFound('staff', id);
-    return { ...row, sessions: await new DrizzleStaffSessionRepository(db).active(id, new Date()) };
+    const [sessions, permissions] = await Promise.all([
+      new DrizzleStaffSessionRepository(db).active(id, new Date()),
+      new DrizzleRoleRepository(db).permissionsOfStaff(id),
+    ]);
+    return { ...row, sessions, permissions };
   }
 
   /** Konto bez hasła z rolami i link aktywacji pokazywany raz (do czasu wysyłki e-maili). */
@@ -69,10 +74,17 @@ export class StaffService {
     const token = generateToken();
     const id = await this.transaction.run(actorId, async ({ tx, audit }) => {
       const roleNames = await roleNamesOf(tx, input.roleIds);
+      await this.ensureRolesWithinScope(tx, actorId, input.roleIds);
       const staff = new DrizzleStaffRepository(tx);
       const { id: staffId } = await staff.createInvited({ email: normalizeEmail(input.email), name: input.name });
       await staff.setRoles(staffId, input.roleIds, actorId);
-      await new DrizzleInvitationRepository(tx).create(staffId, hashToken(token), invitationExpiresAt(now), actorId, now);
+      await new DrizzleInvitationRepository(tx).create(
+        staffId,
+        hashToken(token),
+        invitationExpiresAt(now),
+        actorId,
+        now,
+      );
       await audit({
         action: 'staff.invited',
         entityType: 'staff',
@@ -102,6 +114,7 @@ export class StaffService {
       const record =
         version === null ? await new DrizzleStaffRepository(tx).findAuthById(id) : await this.load(tx, id, version);
       if (!record) throw notFound('staff', id);
+      await this.ensureWithinScope(tx, actorId, id);
       ensureCanInvite(record);
       const invitations = new DrizzleInvitationRepository(tx);
       // Ponowienie z wiersza listy: zaproszenie z wiersza musi nadal czekać (nie przyjęte, nie zastąpione przez
@@ -124,6 +137,7 @@ export class StaffService {
     let ended: SessionEndReason | null = null;
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const record = await this.load(tx, id, version);
+      await this.ensureWithinScope(tx, actorId, id);
       const staff = new DrizzleStaffRepository(tx);
       const fields = { name: changes.name, email: changes.email ? normalizeEmail(changes.email) : undefined };
       const diff = diffForAudit(record, fields);
@@ -131,6 +145,7 @@ export class StaffService {
 
       if (roleIds) {
         ensureNotSelf(actorId, id, 'ROLES');
+        await this.ensureRolesWithinScope(tx, actorId, roleIds);
         await this.ensureManagerRemains(tx, (s) => (s.id === id ? { ...s, roleIds } : s));
         const after = await roleNamesOf(tx, roleIds);
         const previous = await staff.setRoles(id, roleIds, actorId);
@@ -163,6 +178,7 @@ export class StaffService {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const record = await this.load(tx, id, version);
       ensureNotSelf(actorId, id, 'DEACTIVATE');
+      await this.ensureWithinScope(tx, actorId, id);
       if (!record.active) return;
       await this.ensureManagerRemains(tx, (s) => (s.id === id ? { ...s, active: false } : s));
       if (!(await new DrizzleStaffRepository(tx).update(id, version, { active: false }))) {
@@ -184,9 +200,15 @@ export class StaffService {
   async resetTotp(actorId: string, id: string, version: number): Promise<StaffDetails> {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       await this.load(tx, id, version);
+      await this.ensureWithinScope(tx, actorId, id);
       await new DrizzleStaffRepository(tx).resetTotp(id);
       const sessions = await new DrizzleStaffSessionRepository(tx).revokeAllForOwner(id);
-      await audit({ action: 'staff.totp_reset', entityType: 'staff', entityId: id, data: { sessionsRevoked: sessions } });
+      await audit({
+        action: 'staff.totp_reset',
+        entityType: 'staff',
+        entityId: id,
+        data: { sessionsRevoked: sessions },
+      });
     });
     this.revocations.ended({ kind: 'staff', staffId: id, reason: 'session_revoked' });
     return this.details(id);
@@ -195,8 +217,14 @@ export class StaffService {
   async revokeSessions(actorId: string, id: string): Promise<StaffDetails> {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       if (!(await new DrizzleStaffRepository(tx).findAuthById(id))) throw notFound('staff', id);
+      await this.ensureWithinScope(tx, actorId, id);
       const sessions = await new DrizzleStaffSessionRepository(tx).revokeAllForOwner(id);
-      await audit({ action: 'staff.sessions_revoked', entityType: 'staff', entityId: id, data: { sessionsRevoked: sessions } });
+      await audit({
+        action: 'staff.sessions_revoked',
+        entityType: 'staff',
+        entityId: id,
+        data: { sessionsRevoked: sessions },
+      });
     });
     this.revocations.ended({ kind: 'staff', staffId: id, reason: 'session_revoked' });
     return this.details(id);
@@ -207,6 +235,27 @@ export class StaffService {
     if (!record) throw notFound('staff', id);
     ensureVersion(version, record.version);
     return record;
+  }
+
+  /**
+   * Działanie na koncie innego operatora (role, dane, dezaktywacja, TOTP, sesje, zaproszenia) tylko, gdy jego
+   * uprawnienia z ról mieszczą się w uprawnieniach zlecającego (ADR 0085). Na własnym koncie warunek jest spełniony.
+   */
+  async ensureWithinScope(tx: DbExecutor, actorId: string, staffId: string): Promise<void> {
+    const [actor, target] = await Promise.all([
+      this.permissions.get(actorId),
+      new DrizzleRoleRepository(tx).permissionsOfStaff(staffId),
+    ]);
+    ensureWithinActorPermissions(actor.permissions, target);
+  }
+
+  /** Nadawane role razem nie mogą mieć uprawnienia, którego zlecający nie ma (ADR 0085). */
+  private async ensureRolesWithinScope(tx: DbExecutor, actorId: string, roleIds: readonly string[]): Promise<void> {
+    const [actor, granted] = await Promise.all([
+      this.permissions.get(actorId),
+      new DrizzleRoleRepository(tx).permissionsOfRoles(roleIds),
+    ]);
+    ensureWithinActorPermissions(actor.permissions, granted);
   }
 
   /** Stan operatorów po planowanej zmianie musi zostawić aktywnego operatora z `roles.manage`. */

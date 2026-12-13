@@ -92,6 +92,7 @@ Do zrobienia:
 - [x] Przed iteracją 9: plan iteracji 9 (2026-11-27, `docs/iteracje/iteracja-09-jakosc-obrona.md`).
 - [x] Przed iteracją 9: odpowiedzi autora na pytania 1–14 i decyzje D1–D8 (2026-11-27, wszystkie rekomendacje; ICK z zestawu zastępczego, materiały z wykładu opcjonalnie).
 - [x] Iteracja 9, krok 5: decyzja autora (wszystkie wysokie i średnie), ADR 0078–0080 i 0083–0087, makiety `35-poprawki-jakosci` (2026-12-13; ADR 0081 po profilowaniu, 0082 przed demo).
+- [x] Iteracja 9, krok 6, grupa 8: przydział ról, działania na koncie operatora i edycja roli tylko w granicach uprawnień zlecającego (`PERMISSION_ESCALATION`, ADR 0085), panel wyłącza role i działania poza zakresem (2026-12-13).
 - [x] Iteracja 9, krok 6, grupa 7: położenie zajętej hulajnogi tylko dla jej klienta, bez danych klienta bez `users.read` w analizie wpływu strefy, portfelu i `rentals.changed` (pokój `rentals:customer-data`, kontrakt Socket.IO 1.8.1) (2026-12-13).
 - [x] Iteracja 9, krok 6, grupa 6: sesja operatora przy każdym żądaniu (`401 SESSION_REVOKED`), Socket.IO z sesją, pokojem `session:{rodzina}`, zegarem tokenu i `session.ended`, kontrakt Socket.IO 1.8.0, Q6 (2026-12-13).
 - [x] Iteracja 9, krok 6, grupa 5: limity żądań, nagłówki, CSP panelu i strony, CORS z listy, `/health` bez szczegółów, prefiksy i atomowa wysyłka kodów SMS (migracja 0017), Q6 z limitem (2026-12-13).

@@ -4,6 +4,7 @@ import {
   diffPermissions,
   ensureRoleManagerRemains,
   ensureRoleRemovable,
+  ensureWithinActorPermissions,
   ensureVersion,
   notFound,
   parseRolePermissions,
@@ -53,6 +54,8 @@ export class RolesService {
 
   async create(actorId: string, input: RoleCreate): Promise<RoleDetails> {
     const permissions = parseRolePermissions(input.permissions);
+    // Nowa rola tylko z uprawnieniami zlecającego (ADR 0085).
+    ensureWithinActorPermissions((await this.permissions.get(actorId)).permissions, permissions);
     const id = await this.transaction.run(actorId, async ({ tx, audit }) => {
       const roles = new DrizzleRoleRepository(tx);
       const { id: roleId } = await roles.create({ name: input.name, description: input.description });
@@ -68,7 +71,11 @@ export class RolesService {
     return this.details(id);
   }
 
-  async update(actorId: string, id: string, { version, permissions: codes, ...changes }: RoleUpdate): Promise<RoleDetails> {
+  async update(
+    actorId: string,
+    id: string,
+    { version, permissions: codes, ...changes }: RoleUpdate,
+  ): Promise<RoleDetails> {
     const permissions = codes ? parseRolePermissions(codes) : undefined;
     let affected: string[] = [];
     await this.transaction.run(actorId, async ({ tx, audit }) => {
@@ -79,6 +86,8 @@ export class RolesService {
       const diff = diffForAudit(role, changes);
       const permissionDiff = permissions ? diffPermissions(role.permissions, permissions) : { added: [], removed: [] };
       const permissionsChanged = permissionDiff.added.length + permissionDiff.removed.length > 0;
+      // Dodać można tylko uprawnienie, które zlecający ma; odebrać każde (ADR 0085).
+      ensureWithinActorPermissions((await this.permissions.get(actorId)).permissions, permissionDiff.added);
       let current = version;
 
       if (Object.keys(diff).length > 0) {
@@ -87,7 +96,8 @@ export class RolesService {
       }
       if (permissions && permissionsChanged) {
         if (permissionDiff.removed.length > 0) await this.ensureManagerRemains(tx, id, permissions);
-        if (!(await roles.setPermissions(id, current, permissions))) ensureVersion(version, (await roles.findById(id))!.version);
+        if (!(await roles.setPermissions(id, current, permissions)))
+          ensureVersion(version, (await roles.findById(id))!.version);
         // Odebrane uprawnienie może dotyczyć pokoju Socket.IO, do którego gniazdo już dołączyło (ADR 0080).
         if (permissionDiff.removed.length > 0) affected = (await roles.staffWithRole(id)).map((s) => s.id);
       }
@@ -101,7 +111,9 @@ export class RolesService {
     });
     // Rola dotyczy wielu operatorów: czyścimy całą pamięć podręczną uprawnień.
     this.permissions.invalidate();
-    this.revocations.ended(...affected.map((staffId) => ({ kind: 'staff' as const, staffId, reason: 'permissions_changed' as const })));
+    this.revocations.ended(
+      ...affected.map((staffId) => ({ kind: 'staff' as const, staffId, reason: 'permissions_changed' as const })),
+    );
     return this.details(id);
   }
 
@@ -113,12 +125,21 @@ export class RolesService {
       ensureVersion(version, role.version);
       ensureRoleRemovable(role);
       await roles.delete(id);
-      await audit({ action: 'role.deleted', entityType: 'role', entityId: id, data: { name: role.name, permissions: role.permissions } });
+      await audit({
+        action: 'role.deleted',
+        entityType: 'role',
+        entityId: id,
+        data: { name: role.name, permissions: role.permissions },
+      });
     });
     return { outcome: 'DELETED' };
   }
 
-  private async ensureManagerRemains(tx: DbExecutor, roleId: string, permissions: readonly Permission[]): Promise<void> {
+  private async ensureManagerRemains(
+    tx: DbExecutor,
+    roleId: string,
+    permissions: readonly Permission[],
+  ): Promise<void> {
     const [snapshot, map] = await Promise.all([
       new DrizzleStaffRepository(tx).accessSnapshot(),
       new DrizzleRoleRepository(tx).permissionMap(),

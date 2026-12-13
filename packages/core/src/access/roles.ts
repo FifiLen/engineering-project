@@ -1,5 +1,5 @@
 import { DomainError } from '../errors.js';
-import { isPermission, ROLE_MANAGEMENT, type Permission } from './permissions.js';
+import { isPermission, ROLE_MANAGEMENT, type Permission, type StaffPermissions } from './permissions.js';
 
 /** Zarządzanie rolami i operatorami w panelu (ADR 0028). */
 
@@ -61,5 +61,19 @@ export function countRoleManagers(
   staff: readonly StaffAccess[],
   rolePermissions: ReadonlyMap<string, readonly Permission[]>,
 ): number {
-  return staff.filter((s) => s.active && s.roleIds.some((r) => rolePermissions.get(r)?.includes(ROLE_MANAGEMENT))).length;
+  return staff.filter((s) => s.active && s.roleIds.some((r) => rolePermissions.get(r)?.includes(ROLE_MANAGEMENT)))
+    .length;
+}
+
+/**
+ * Operator nadaje tylko uprawnienia, które sam ma (ADR 0085, S12): przy zaproszeniu i zmianie ról to suma uprawnień
+ * nadawanych ról, przy edycji roli dodawane uprawnienia, a przy działaniu na koncie innego operatora jego obecne
+ * uprawnienia. Inaczej `PERMISSION_ESCALATION` z listą brakujących uprawnień.
+ */
+export function ensureWithinActorPermissions(
+  actor: Pick<StaffPermissions, 'has'>,
+  granted: Iterable<Permission>,
+): void {
+  const missing = [...new Set(granted)].filter((p) => !actor.has(p)).sort();
+  if (missing.length > 0) throw new DomainError('PERMISSION_ESCALATION', { missing });
 }

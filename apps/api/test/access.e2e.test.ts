@@ -280,6 +280,9 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       expect(matrix.json()).toMatchObject({ code: 'LAST_ROLE_MANAGER' });
 
       // Operator kadr ma staff.manage, ale nie roles.manage: dezaktywacja jedynego administratora jest odrzucana.
+      // Od ADR 0085 wcześniej, jako eskalacja: konto z uprawnieniami szerszymi niż własne jest poza zakresem. Przez API
+      // ostatniego zarządzającego nie da się już dezaktywować (zlecający sam musiałby mieć `roles.manage`), a regułę
+      // w bazie sprawdza `packages/db/src/accounts.test.ts`.
       const hr = await adminApi({
         method: 'POST',
         url: '/admin/roles',
@@ -293,7 +296,11 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       const version = (await adminApi({ method: 'GET', url: `/admin/staff/${adminId}` })).json<shared.StaffDetails>()
         .version;
       const lastAdmin = await hrApi({ method: 'DELETE', url: `/admin/staff/${adminId}?version=${version}` });
-      expect(lastAdmin.json()).toMatchObject({ code: 'LAST_ROLE_MANAGER' });
+      expect(lastAdmin.statusCode).toBe(403);
+      expect(lastAdmin.json()).toMatchObject({
+        code: 'PERMISSION_ESCALATION',
+        details: { missing: expect.arrayContaining(['roles.manage']) },
+      });
     });
   });
 

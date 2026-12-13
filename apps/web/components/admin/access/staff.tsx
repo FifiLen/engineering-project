@@ -127,7 +127,9 @@ export function StaffInvite() {
     try {
       setResult(await api<StaffInvitationResult>('/admin/staff', { method: 'POST', json: { email, name, roleIds } }));
     } catch (err) {
-      setError(err instanceof ApiRequestError && err.code === 'ALREADY_EXISTS' ? t('error.ALREADY_EXISTS') : errorMessage(err));
+      setError(
+        err instanceof ApiRequestError && err.code === 'ALREADY_EXISTS' ? t('error.ALREADY_EXISTS') : errorMessage(err),
+      );
     } finally {
       setBusy(false);
     }
@@ -150,7 +152,11 @@ export function StaffInvite() {
             {t('common.cancel')}
           </Link>
           {!result && (
-            <button type="submit" className="btn primary" disabled={busy || !email || name.trim().length < 2 || roleIds.length === 0}>
+            <button
+              type="submit"
+              className="btn primary"
+              disabled={busy || !email || name.trim().length < 2 || roleIds.length === 0}
+            >
               {t('access.staff.inviteSubmit')}
             </button>
           )}
@@ -171,7 +177,13 @@ export function StaffInvite() {
                 </label>
                 <label className="field">
                   <span className="label">{t('resource.staff.fields.email')}</span>
-                  <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" />
+                  <input
+                    className="input"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    autoComplete="off"
+                  />
                 </label>
               </div>
             </section>
@@ -219,17 +231,22 @@ function RoleChecklist({
   value,
   onChange,
   disabled,
+  disabledHint = t('access.staff.ownRoles'),
 }: {
   roles: RoleListItem[];
   value: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
+  disabledHint?: string;
 }) {
+  const { can } = useSession();
+  // Rolę z uprawnieniem, którego zlecający nie ma, API odrzuca (ADR 0085); odznaczyć przydzieloną można.
+  const outOfScope = (role: RoleListItem) => role.permissions.some((p) => !can(p));
   return (
     <section className="card section-card" style={{ gap: 4 }}>
       <div className="section-head">
         <h2>{t('access.staff.rolesSection')}</h2>
-        <span className="hint">{disabled ? t('access.staff.ownRoles') : t('access.staff.rolesHint')}</span>
+        <span className="hint">{disabled ? disabledHint : t('access.staff.rolesHint')}</span>
       </div>
       <div style={{ marginTop: 8 }}>
         {roles.map((role) => (
@@ -237,13 +254,18 @@ function RoleChecklist({
             <input
               type="checkbox"
               checked={value.includes(role.id)}
-              disabled={disabled}
+              disabled={disabled || (outOfScope(role) && !value.includes(role.id))}
               onChange={(e) => onChange(e.target.checked ? [...value, role.id] : value.filter((id) => id !== role.id))}
             />
             <span className="grow">
               <span className="strong">{role.name}</span>
-              {role.isSystem && <span className="pill muted" style={{ marginLeft: 8 }}>{t('access.roles.system')}</span>}
+              {role.isSystem && (
+                <span className="pill muted" style={{ marginLeft: 8 }}>
+                  {t('access.roles.system')}
+                </span>
+              )}
               {role.description && <small>{role.description}</small>}
+              {!disabled && outOfScope(role) && <small>{t('access.staff.roleOutOfScope')}</small>}
             </span>
             <small>{t('access.staff.roleMeta', { permissions: role.permissionsCount, staff: role.staffCount })}</small>
           </label>
@@ -267,7 +289,6 @@ export function StaffCard({ id }: { id: string }) {
   const [link, setLink] = useState<StaffInvitationResult | null>(null);
   const [confirm, setConfirm] = useState<'totp' | 'sessions' | 'deactivate' | null>(null);
   const [busy, setBusy] = useState(false);
-  const canManage = can('staff.manage');
   const self = me.id === id;
 
   const apply = (s: StaffDetails) => {
@@ -283,6 +304,10 @@ export function StaffCard({ id }: { id: string }) {
   }, [id]);
 
   if (!record) return error ? <Banner kind="danger">{error}</Banner> : <div className="card" aria-busy="true" />;
+
+  // Konto z uprawnieniem, którego zlecający nie ma, zmienia tylko operator o co najmniej takich uprawnieniach (ADR 0085).
+  const outOfScope = record.permissions.some((p) => !can(p));
+  const canManage = can('staff.manage') && !outOfScope;
 
   const changedRoles = [...roleIds].sort().join() !== [...record.roleIds].sort().join();
   const changes = {
@@ -313,7 +338,10 @@ export function StaffCard({ id }: { id: string }) {
 
   const save = (e: FormEvent) => {
     e.preventDefault();
-    void run(() => api<StaffDetails>(`/admin/staff/${id}`, { method: 'PATCH', json: { version: record.version, ...changes } }), t('form.saved'));
+    void run(
+      () => api<StaffDetails>(`/admin/staff/${id}`, { method: 'PATCH', json: { version: record.version, ...changes } }),
+      t('form.saved'),
+    );
   };
 
   return (
@@ -352,6 +380,7 @@ export function StaffCard({ id }: { id: string }) {
       )}
       {notice && <Banner kind="ok">{notice}</Banner>}
       {record.status === 'DEACTIVATED' && <Banner kind="warn">{t('access.staff.inactive')}</Banner>}
+      {can('staff.manage') && outOfScope && <Banner kind="warn">{t('access.staff.outOfScope')}</Banner>}
 
       <div className="two-col" style={{ marginTop: 16 }}>
         <div className="col">
@@ -364,11 +393,23 @@ export function StaffCard({ id }: { id: string }) {
               </label>
               <label className="field">
                 <span className="label">{t('resource.staff.fields.email')}</span>
-                <input className="input" type="email" value={email} disabled={!canManage} onChange={(e) => setEmail(e.target.value)} />
+                <input
+                  className="input"
+                  type="email"
+                  value={email}
+                  disabled={!canManage}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
               </label>
             </div>
           </section>
-          <RoleChecklist roles={roles} value={roleIds} onChange={setRoleIds} disabled={!canManage || self} />
+          <RoleChecklist
+            roles={roles}
+            value={roleIds}
+            onChange={setRoleIds}
+            disabled={!canManage || self}
+            disabledHint={!self && outOfScope ? t('access.staff.rolesOutOfScope') : t('access.staff.ownRoles')}
+          />
         </div>
 
         <div className="col">
@@ -400,7 +441,12 @@ export function StaffCard({ id }: { id: string }) {
                   <LogoutIcon size={16} />
                   {t('access.staff.revokeAll')}
                 </button>
-                <button type="button" className="btn" onClick={() => setConfirm('totp')} disabled={busy || !record.totpEnabled}>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setConfirm('totp')}
+                  disabled={busy || !record.totpEnabled}
+                >
                   <LockIcon size={16} />
                   {t('access.staff.resetTotp')}
                 </button>
@@ -422,7 +468,10 @@ export function StaffCard({ id }: { id: string }) {
                   disabled={busy}
                   onClick={() =>
                     void run(() =>
-                      api<StaffInvitationResult>(`/admin/staff/${id}/invitation`, { method: 'POST', json: { version: record.version } }),
+                      api<StaffInvitationResult>(`/admin/staff/${id}/invitation`, {
+                        method: 'POST',
+                        json: { version: record.version },
+                      }),
                     )
                   }
                 >

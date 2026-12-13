@@ -140,6 +140,7 @@ export class AccountListsService {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const family = await this.repo(tx).staffSessionFamily(familyId);
       if (!family) throw notFound('staff_session', familyId);
+      await this.staff.ensureWithinScope(tx, actorId, family.staffId);
       const revoked = await new DrizzleStaffSessionRepository(tx).revokeFamily(familyId, new Date());
       if (revoked === 0) return;
       await audit({
@@ -161,6 +162,7 @@ export class AccountListsService {
       const repo = this.repo(tx);
       const invitation = await repo.invitation(id);
       if (!invitation) throw notFound('staff_invitation', id);
+      await this.staff.ensureWithinScope(tx, actorId, invitation.staffId);
       if (invitation.state !== 'PENDING' || !(await repo.revokeInvitation(id))) {
         throw new DomainError('INVITATION_NOT_PENDING', { state: invitation.state });
       }

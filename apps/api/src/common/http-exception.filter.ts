@@ -15,6 +15,7 @@ const DEFAULT_CODES: Record<number, string> = {
 const DOMAIN_STATUS: Record<string, HttpStatus> = {
   FORBIDDEN: HttpStatus.FORBIDDEN,
   PERMISSION_NOT_DECLARED: HttpStatus.FORBIDDEN,
+  PERMISSION_ESCALATION: HttpStatus.FORBIDDEN,
   NOT_FOUND: HttpStatus.NOT_FOUND,
   // Uwierzytelnianie (ADR 0035): brak sesji i błędne dane logowania.
   UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,

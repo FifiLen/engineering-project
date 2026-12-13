@@ -2573,3 +2573,47 @@ Krok 6 planu, grupa 7 (bez ADR, zgodnie z ADR 0068, 0073 i 0076). Poprawia S9, S
 3. `pnpm --filter @hulajnogi/api exec vitest run test/customer-data.e2e.test.ts`.
 
 **Następny krok:** grupa 8, przydział ról w granicach własnych uprawnień (S12, [ADR 0085](adr/0085-przydzial-rol-w-granicach-uprawnien.md)).
+
+## Iteracja 9: grupa 8 poprawek, przydział ról w granicach uprawnień (13 grudnia 2026)
+
+Krok 6 planu, grupa 8 ([ADR 0085](adr/0085-przydzial-rol-w-granicach-uprawnien.md)). Poprawia S12 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Reguła w core:** `ensureWithinActorPermissions(actor, granted)`. Uprawnienie, którego zlecający nie ma, daje `403 PERMISSION_ESCALATION` z posortowaną listą `details.missing`.
+- **Zaproszenie i zmiana ról:** suma uprawnień nadawanych ról (`permissionsOfRoles` w repozytorium ról) musi się mieścić w uprawnieniach zlecającego z `StaffPermissionsService`.
+- **Konto innego operatora:** zmiana danych i ról, dezaktywacja, reset TOTP, „Unieważnij sesje”, unieważnienie sesji z listy sesji, ponowienie zaproszenia (z karty i z listy) i unieważnienie zaproszenia wymagają, żeby uprawnienia z ról tego operatora (`permissionsOfStaff`) mieściły się w uprawnieniach zlecającego. Liczą się role także przy koncie zaproszonym i nieaktywnym.
+- **Role:** nowa rola i dodane uprawnienia tylko z uprawnień zlecającego; odebrać można każde.
+- **Panel:**
+  - lista ról podaje kody uprawnień, a karta operatora uprawnienia z jego ról;
+  - formularz zaproszenia i karta wyłączają role spoza zakresu z podpisem „Wymaga uprawnień, których nie masz” (przydzieloną rolę można odznaczyć);
+  - karta operatora o szerszych uprawnieniach jest tylko do odczytu, z ostrzeżeniem i bez przycisków działań;
+  - macierz roli nie pozwala dodać uprawnienia, którego zlecający nie ma, a zaznaczenie modułu dodaje tylko własne uprawnienia;
+  - komunikat `PERMISSION_ESCALATION` jest w tłumaczeniach.
+- **Testy:**
+  - core: 3 testy reguły;
+  - `role-scope.e2e.test.ts` (6 testów) z rolą „Kierownik” (uprawnienia Dyspozytora, `staff.read`, `staff.manage`) i „Opiekunem ról” (`roles.manage` bez części katalogu):
+    - zaproszenie z rolą Administrator daje 403 bez zapisu konta, a z rolą Dyspozytor przechodzi;
+    - dodanie roli Administrator istniejącemu operatorowi daje 403;
+    - pięć działań na koncie Administratora daje 403 bez zmiany stanu;
+    - dezaktywacja Dyspozytora przechodzi;
+    - ponowienie i unieważnienie zaproszenia Administratora z listy dają 403;
+    - edycja i tworzenie roli;
+    - pola `permissions` w liście ról i na karcie operatora;
+  - razem 1038 testów (shared 165, core 342, simulator 54, db 133, api 344). W pełnym przebiegu nie przeszedł jeden test `access.e2e.test.ts` (niżej), a po poprawce przechodzi; lint i typecheck przechodzą.
+
+**Uściślenia przy wdrożeniu**
+- **Zakres działań na koncie:** ADR wymienia zmianę ról, dezaktywację, sesje, zaproszenia i e-mail. Reguła obejmuje też zmianę imienia i reset TOTP. Reset TOTP unieważnia sesje Administratora, a jedna reguła dla całej karty jest prostsza do obrony.
+- **Test ostatniego `roles.manage`:** test w `access.e2e.test.ts` oczekiwał `LAST_ROLE_MANAGER` przy dezaktywacji jedynego Administratora przez operatora z `staff.manage` bez `roles.manage`. Teraz to samo żądanie kończy się wcześniej `PERMISSION_ESCALATION`. Przez API ostatniego zarządzającego rolami nie da się już dezaktywować, bo zlecający musiałby sam mieć `roles.manage`. Regułę w bazie sprawdza dalej `packages/db/src/accounts.test.ts`, a ścieżkę przez macierz roli ten sam test API.
+- **Uprawnienia na liście ról:** kody uprawnień dokleja repozytorium jednym zapytaniem, bez zmiany widoku `v_roles_overview` i bez migracji. Ról jest kilka do kilkunastu, a eksport listy bierze tylko pola z definicji zasobu.
+- **Listy sesji i zaproszeń:** przyciski w wierszach zostają widoczne. API odrzuca działanie poza zakresem komunikatem `PERMISSION_ESCALATION`, bo wiersze list nie niosą uprawnień operatora. Karta operatora ukrywa działania, jak w ADR.
+
+**Sprawdzone w przeglądarce** (`api-history` i `web-reports`, operator z rolą „Kierownik (podgląd)” założony w bazie `hulajnogi_history` i usunięty po sprawdzeniu):
+- karta Administratora ma ostrzeżenie, pola tylko do odczytu, nie ma „Zapisz”, działań sesji ani dezaktywacji, a podpis ról brzmi „Role zmieni operator z co najmniej takimi uprawnieniami”. Ten podpis poprawiłem po pierwszym podglądzie, wcześniej był „Własnych ról nie możesz zmienić”;
+- formularz zaproszenia wyłącza role Administrator, Redaktor i Serwisant (mają uprawnienia spoza zakresu Dyspozytora), a Dyspozytor i Kierownik zostają aktywne.
+
+**Scenariusz demo**
+1. Jako Administrator utwórz rolę „Kierownik” z uprawnieniami Dyspozytora oraz „Podgląd operatorów” i „Zarządzanie operatorami”, i przydziel ją operatorowi.
+2. Jako Kierownik otwórz „Zaproś operatora”: rola Administrator jest wyłączona z podpisem. Karta Administratora jest tylko do odczytu z ostrzeżeniem.
+3. `pnpm --filter @hulajnogi/api exec vitest run test/role-scope.e2e.test.ts`.
+
+**Następny krok:** grupa 9, logi i dziennik zdarzeń bezpieczeństwa (S14, S15, S29, [ADR 0086](adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md)).

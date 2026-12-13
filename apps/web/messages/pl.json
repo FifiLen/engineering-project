@@ -336,7 +336,8 @@
     "RECEIPT_ALREADY_ISSUED": "Paragon za ten przejazd został już wystawiony.",
     "RENTAL_ALREADY_CHARGED": "Ten przejazd został już rozliczony.",
     "SCOOTER_UNAVAILABLE": "Hulajnoga jest zajęta innym przejazdem.",
-    "NOTIFICATION_DUPLICATE": "To powiadomienie zostało już wysłane."
+    "NOTIFICATION_DUPLICATE": "To powiadomienie zostało już wysłane.",
+    "PERMISSION_ESCALATION": "Brak uprawnień do tej zmiany: nie możesz nadać ani zmienić uprawnień, których sam nie masz."
   },
   "fleetStatus": {
     "AVAILABLE": "Dostępna",
@@ -2914,7 +2915,10 @@
       "invitedTitle": "Zaproszenie gotowe",
       "invitedBody": "Przekaż ten link nowemu operatorowi ({name}). Po ustawieniu hasła i TOTP zaloguje się do panelu.",
       "goToOperator": "Przejdź do karty operatora",
-      "inactive": "Konto dezaktywowane"
+      "inactive": "Konto dezaktywowane",
+      "roleOutOfScope": "Wymaga uprawnień, których nie masz",
+      "outOfScope": "Ten operator ma uprawnienia, których nie masz. Jego konto, role, sesje i zaproszenie może zmienić tylko operator z co najmniej takimi uprawnieniami.",
+      "rolesOutOfScope": "Role zmieni operator z co najmniej takimi uprawnieniami."
     },
     "roles": {
       "system": "systemowa",
@@ -2939,7 +2943,8 @@
       "subtitle": "{kind} · {staff, plural, one {# operator} few {# operatorzy} other {# operatorów}} · wersja {version}",
       "kindSystem": "Rola systemowa",
       "kindCustom": "Rola własna",
-      "listNotice": "Roli systemowej Administrator nie można usunąć. Roli przypisanej operatorom też nie: najpierw odbierz ją w kartach operatorów. Ostatniemu aktywnemu operatorowi z uprawnieniem „Zarządzanie rolami” nie da się go odebrać."
+      "listNotice": "Roli systemowej Administrator nie można usunąć. Roli przypisanej operatorom też nie: najpierw odbierz ją w kartach operatorów. Ostatniemu aktywnemu operatorowi z uprawnieniem „Zarządzanie rolami” nie da się go odebrać.",
+      "notGrantable": "Nie masz tego uprawnienia, więc nie możesz go dodać do roli."
     },
     "users": {
       "stats": {

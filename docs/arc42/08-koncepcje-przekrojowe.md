@@ -18,6 +18,14 @@ Użytkownicy logują się kodem SMS i dostają krótki token dostępowy (15 min)
 - **Koniec sesji od razu:** wylogowanie, „Unieważnij sesje”, unieważnienie z listy, reset TOTP, nowy e-mail, dezaktywacja i ponowne użycie tokenu odświeżającego wołają po zatwierdzeniu `SessionRevocations.ended`. Usługa czyści pamięć w instancji i rozłącza gniazda. Inne instancje widzą zmianę najpóźniej po 10 s, a ich gniazda rozłącza zegar tokenu.
 - **Klient:** token REST bez zmian (pytanie 5 planu iteracji 9); sesję klienta sprawdza tylko bramka Socket.IO przy połączeniu.
 
+**Przydział ról w granicach uprawnień zlecającego (od iteracji 9, [ADR 0085](../adr/0085-przydzial-rol-w-granicach-uprawnien.md)):**
+- **Reguła:** `ensureWithinActorPermissions` w core. Uprawnienia spoza zbioru zlecającego dają `403 PERMISSION_ESCALATION` z `details.missing`.
+- **Zaproszenie i zmiana ról:** suma uprawnień nadawanych ról musi być podzbiorem uprawnień zlecającego.
+- **Konto innego operatora:** dane, role, dezaktywacja, reset TOTP, sesje (także z listy sesji) i zaproszenia (także z listy zaproszeń) tylko wtedy, gdy uprawnienia z jego ról, liczone także przy koncie zaproszonym i nieaktywnym, mieszczą się w uprawnieniach zlecającego.
+- **Rola:** nowa rola i dodane uprawnienia tylko z uprawnień zlecającego; odebrać można każde.
+- **Panel:** lista ról ma kody uprawnień, a karta operatora jego uprawnienia z ról. Formularz wyłącza role spoza zakresu, karta operatora o szerszych uprawnieniach jest tylko do odczytu z ostrzeżeniem, a macierz roli nie pozwala dodać uprawnienia, którego zlecający nie ma.
+- **Ostatni `roles.manage`:** przez API nie da się już dezaktywować ostatniego operatora z `roles.manage` (zlecający sam musiałby je mieć). Reguła w bazie zostaje jako druga linia obrony.
+
 **Dane klienta i położenie (od iteracji 9, poprawki S9, S10, S11, S24):**
 - **Położenie hulajnogi dla klienta:** `GET /scooters/by-number/{numer}` podaje `lat`/`lon` zajętej hulajnogi (`RESERVED`, `IN_USE`) tylko klientowi z jej rezerwacją albo przejazdem (`customerSeesScooterPosition` w core). Numer jest na naklejce, a numery są kolejne, więc inaczej dałoby się śledzić cudzy przejazd.
 - **Bez `users.read`** w panelu nie ma imienia, nazwiska ani telefonu klienta także w analizie wpływu strefy (`GET /admin/zones/{id}`, `POST /admin/zones/impact`), w karcie portfela (`GET /admin/users/{id}/wallet`, karty) i w wyniku zwrotu salda. Tak samo działa zdarzenie `rentals.changed`: pełny wiersz trafia tylko do pokoju `rentals:customer-data`, do którego gniazdo z `users.read` dołącza przy subskrypcji przejazdów.

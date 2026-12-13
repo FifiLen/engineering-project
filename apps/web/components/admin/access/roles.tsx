@@ -19,8 +19,19 @@ import { permissionLabel } from './permissions';
 
 const BASE = '/admin/role';
 const MODULE_ORDER = [
-  'dashboard', 'fleet', 'zones', 'rentals', 'payments', 'accounts', 'operations', 'service',
-  'access', 'content', 'documents', 'reports', 'simulator',
+  'dashboard',
+  'fleet',
+  'zones',
+  'rentals',
+  'payments',
+  'accounts',
+  'operations',
+  'service',
+  'access',
+  'content',
+  'documents',
+  'reports',
+  'simulator',
 ];
 
 function usePermissionCatalog(): PermissionView[] {
@@ -47,7 +58,11 @@ export function RoleList() {
         </span>
       ),
     },
-    { field: 'description', width: 'minmax(0,2.4fr)', render: (r) => <span className="muted">{r.description ?? ''}</span> },
+    {
+      field: 'description',
+      width: 'minmax(0,2.4fr)',
+      render: (r) => <span className="muted">{r.description ?? ''}</span>,
+    },
     {
       field: 'permissionsCount',
       width: '150px',
@@ -56,7 +71,9 @@ export function RoleList() {
           <span className="bar">
             <i style={{ width: `${Math.round((r.permissionsCount / total) * 100)}%` }} />
           </span>
-          <span className="num">{t('access.roles.permissionsOf', { count: r.permissionsCount, total: catalog.length })}</span>
+          <span className="num">
+            {t('access.roles.permissionsOf', { count: r.permissionsCount, total: catalog.length })}
+          </span>
         </span>
       ),
     },
@@ -212,10 +229,14 @@ export function RoleEditor({ id }: { id?: string }) {
             <span className="hint" aria-live="polite">
               {t('access.roles.pending')}{' '}
               {added.length > 0 && (
-                <b style={{ color: 'var(--accent)' }}>{t('access.roles.added', { list: added.map(labelOf).join(', ') })}</b>
+                <b style={{ color: 'var(--accent)' }}>
+                  {t('access.roles.added', { list: added.map(labelOf).join(', ') })}
+                </b>
               )}{' '}
               {removed.length > 0 && (
-                <b style={{ color: 'var(--danger)' }}>{t('access.roles.removed', { list: removed.map(labelOf).join(', ') })}</b>
+                <b style={{ color: 'var(--danger)' }}>
+                  {t('access.roles.removed', { list: removed.map(labelOf).join(', ') })}
+                </b>
               )}
             </span>
           )}
@@ -240,11 +261,15 @@ export function RoleEditor({ id }: { id?: string }) {
         <section className="card" style={{ padding: '12px 0 6px' }}>
           <div className="section-head" style={{ padding: '0 16px 8px' }}>
             <h2 style={{ margin: 0, fontSize: 17 }}>{t('access.roles.matrix')}</h2>
-            <span className="hint">{t('access.roles.matrixHint', { count: selected.size, total: catalog.length })}</span>
+            <span className="hint">
+              {t('access.roles.matrixHint', { count: selected.size, total: catalog.length })}
+            </span>
           </div>
           {modules.map(([module, perms]) => {
             const on = perms.filter((p) => selected.has(p.code)).length;
-            const moduleName = t.has(`access.permissionModules.${module}`) ? t.dynamic(`access.permissionModules.${module}`) : module;
+            const moduleName = t.has(`access.permissionModules.${module}`)
+              ? t.dynamic(`access.permissionModules.${module}`)
+              : module;
             return (
               <div key={module} className="matrix-row">
                 <label className="matrix-module">
@@ -257,7 +282,13 @@ export function RoleEditor({ id }: { id?: string }) {
                     ref={(el) => {
                       if (el) el.indeterminate = on > 0 && on < perms.length;
                     }}
-                    onChange={(e) => toggle(perms.map((p) => p.code), e.target.checked)}
+                    // Zaznaczenie modułu dodaje tylko uprawnienia zlecającego (ADR 0085); odznaczenie zdejmuje wszystkie.
+                    onChange={(e) =>
+                      toggle(
+                        perms.filter((p) => !e.target.checked || can(p.code)).map((p) => p.code),
+                        e.target.checked,
+                      )
+                    }
                   />
                   <span>
                     {moduleName}
@@ -267,13 +298,22 @@ export function RoleEditor({ id }: { id?: string }) {
                 <span className="pill-row">
                   {perms.map((p) => {
                     const isOn = selected.has(p.code);
+                    const grantable = isOn || can(p.code);
                     const cls = `perm${isOn ? ' on' : ''}${isOn && !original.has(p.code) && record ? ' added' : ''}${!isOn && original.has(p.code) ? ' removed' : ''}`;
                     return (
-                      <label key={p.code} className={cls} title={`${p.description} (${p.code})`}>
+                      <label
+                        key={p.code}
+                        className={cls}
+                        title={
+                          grantable
+                            ? `${p.description} (${p.code})`
+                            : `${p.description} (${p.code}). ${t('access.roles.notGrantable')}`
+                        }
+                      >
                         <input
                           type="checkbox"
                           checked={isOn}
-                          disabled={!canManage}
+                          disabled={!canManage || !grantable}
                           onChange={(e) => toggle([p.code], e.target.checked)}
                         />
                         {permissionLabel(p.code, p.description)}
@@ -297,7 +337,12 @@ export function RoleEditor({ id }: { id?: string }) {
               <span className="label">
                 {t('resource.roles.fields.description')} <span className="opt">{t('common.optional')}</span>
               </span>
-              <textarea className="input" value={description} disabled={!canManage} onChange={(e) => setDescription(e.target.value)} />
+              <textarea
+                className="input"
+                value={description}
+                disabled={!canManage}
+                onChange={(e) => setDescription(e.target.value)}
+              />
             </label>
           </section>
           {record && record.staffCount > 0 && dirty && (
@@ -326,7 +371,9 @@ export function RoleEditor({ id }: { id?: string }) {
               )}
             </section>
           )}
-          {record && <HistoryCard path={`/admin/roles/${record.id}/history`} resourceName="roles" revision={record.version} />}
+          {record && (
+            <HistoryCard path={`/admin/roles/${record.id}/history`} resourceName="roles" revision={record.version} />
+          )}
           {record && canManage && !record.isSystem && record.staffCount === 0 && (
             <section className="card side-card">
               <h2>{t('access.roles.removeSection')}</h2>

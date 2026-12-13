@@ -90,6 +90,11 @@ export interface SessionView {
 
 export interface StaffDetails extends StaffListItem {
   sessions: SessionView[];
+  /**
+   * Uprawnienia z ról operatora (także zaproszonego i nieaktywnego). Konto z uprawnieniem, którego zlecający nie ma,
+   * zmienia tylko operator o co najmniej takich uprawnieniach (ADR 0085).
+   */
+  permissions: string[];
 }
 
 /** Wylogowanie wszędzie, reset TOTP, ponowne zaproszenie: operacje na koncie z wersją rekordu. */
@@ -149,13 +154,14 @@ export interface RoleListItem {
   description: string | null;
   isSystem: boolean;
   permissionsCount: number;
+  /** Kody uprawnień roli: panel wyłącza role spoza uprawnień zlecającego (ADR 0085). */
+  permissions: string[];
   staffCount: number;
   updatedAt: string;
   version: number;
 }
 
 export interface RoleDetails extends RoleListItem {
-  permissions: string[];
   staff: Array<{ id: string; name: string; status: StaffStatus }>;
 }
 

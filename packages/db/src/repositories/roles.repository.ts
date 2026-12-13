@@ -36,14 +36,22 @@ const touch = { version: sql`${roles.version} + 1`, updatedAt: sql`now()` };
 export class DrizzleRoleRepository implements RoleRepository {
   constructor(private readonly db: DbExecutor) {}
 
-  list(query: ListQuery): Promise<ListResponse<RoleListItem>> {
-    return runListQuery<RoleField, RoleListItem>(this.db, rolesResource, listSource, query);
+  /** Lista ról z kodami uprawnień (ról jest kilka do kilkunastu, więc jedno dodatkowe zapytanie, ADR 0085). */
+  async list(query: ListQuery): Promise<ListResponse<RoleListItem>> {
+    const page = await runListQuery<RoleField, Omit<RoleListItem, 'permissions'>>(
+      this.db,
+      rolesResource,
+      listSource,
+      query,
+    );
+    const map = await this.permissionMap();
+    return { ...page, items: page.items.map((r) => ({ ...r, permissions: (map.get(r.id) ?? []).sort() })) };
   }
 
-  async details(id: string): Promise<(RoleListItem & { permissions: Permission[] }) | null> {
+  async details(id: string): Promise<RoleListItem | null> {
     const [row] = await this.db.select(listSource.columns).from(vRolesOverview).where(eq(vRolesOverview.id, id));
     if (!row) return null;
-    return { ...(row as unknown as RoleListItem), permissions: await this.permissionsOf(id) };
+    return { ...(row as unknown as Omit<RoleListItem, 'permissions'>), permissions: await this.permissionsOf(id) };
   }
 
   /** Operatorzy z rolą (także zaproszeni i nieaktywni) do karty roli. */
@@ -110,11 +118,7 @@ export class DrizzleRoleRepository implements RoleRepository {
     }
   }
 
-  async update(
-    id: string,
-    version: number,
-    changes: { name?: string; description?: string | null },
-  ): Promise<boolean> {
+  async update(id: string, version: number, changes: { name?: string; description?: string | null }): Promise<boolean> {
     const set = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
     try {
       const rows = await this.db
@@ -162,6 +166,35 @@ export class DrizzleRoleRepository implements RoleRepository {
 
   async delete(id: string): Promise<void> {
     await this.db.delete(roles).where(eq(roles.id, id));
+  }
+
+  /** Suma uprawnień podanych ról (sprawdzenie przydziału w granicach uprawnień zlecającego, ADR 0085). */
+  async permissionsOfRoles(roleIds: readonly string[]): Promise<Permission[]> {
+    if (roleIds.length === 0) return [];
+    const rows = await this.db
+      .selectDistinct({ code: rolePermissions.permissionCode })
+      .from(rolePermissions)
+      .where(inArray(rolePermissions.roleId, [...roleIds]));
+    return rows
+      .map((r) => r.code)
+      .filter(isPermission)
+      .sort();
+  }
+
+  /**
+   * Uprawnienia z ról operatora także przy koncie nieaktywnym albo zaproszonym (`v_staff_permissions` pomija
+   * nieaktywnych): zakres konta, na którym zlecający działa (ADR 0085).
+   */
+  async permissionsOfStaff(staffId: string): Promise<Permission[]> {
+    const rows = await this.db
+      .selectDistinct({ code: rolePermissions.permissionCode })
+      .from(staffRoles)
+      .innerJoin(rolePermissions, eq(rolePermissions.roleId, staffRoles.roleId))
+      .where(eq(staffRoles.staffId, staffId));
+    return rows
+      .map((r) => r.code)
+      .filter(isPermission)
+      .sort();
   }
 
   private async permissionsOf(id: string): Promise<Permission[]> {
