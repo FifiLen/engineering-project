@@ -107,12 +107,14 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "API_PORT=3005",
-        "DATABASE_URL=postgres://hulajnogi:hulajnogi@localhost:5433/hulajnogi_history",
         "MQTT_ENABLED=false",
         "MQTT_CLIENT_ID=hulajnogi-api-history",
         "JOBS_ENABLED=true",
         "PANEL_URL=http://localhost:3007",
         "SITE_REVALIDATE_URL=",
+        "node",
+        "infra/scripts/with-db.mjs",
+        "hulajnogi_history",
         "node",
         "apps/api/dist/main.js"
       ],
@@ -172,10 +174,12 @@
       "runtimeArgs": [
         "PATH=/Users/filiplendel/.nvm/versions/node/v24.22.2/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
         "API_PORT=3011",
-        "DATABASE_URL=postgres://hulajnogi:hulajnogi@localhost:5433/hulajnogi_load",
         "LOG_LEVEL=warn",
         "MQTT_CLIENT_ID=hulajnogi-api-load",
         "PANEL_URL=http://localhost:3002",
+        "node",
+        "infra/scripts/with-db.mjs",
+        "hulajnogi_load",
         "node",
         "apps/api/dist/main.js"
       ],

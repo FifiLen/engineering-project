@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { asStaff, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_access_api_${randomUUID().slice(0, 8)}`;
@@ -81,6 +81,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: url.toString(),
+        API_DATABASE_URL: appDatabaseUrl(url.toString()),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         PANEL_URL: 'http://panel.test',

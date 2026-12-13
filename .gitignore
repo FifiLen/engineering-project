@@ -6,6 +6,8 @@ dist/
 *.log
 .env
 .env.local
+# Konfiguracja z sekretami z `.env` (pnpm infra:secrets, ADR 0083)
+infra/.generated/
 coverage/
 infra/osrm/data/
 infra/osrm/foot/

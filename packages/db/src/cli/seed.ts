@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { hash } from '@node-rs/argon2';
 import { Pool } from 'pg';
 import { missingCoordinates, readPlaces } from '../places.js';
 import { loadSeedMedia, loadStarterTemplates, type SeedFileStorage } from '../seed-assets.js';
 import type { SeedContentFiles } from '../seed-content.js';
+import { inviteExistingStaff } from '../bootstrap.js';
 import { seedDatabase } from '../seed.js';
-import { databaseUrl, requireEnv } from './env.js';
+import { databaseUrl, refuseInProduction, requireEnv } from './env.js';
 
 /** Treść deweloperska dokumentu z `seed/documents` (bez komentarza HTML z nagłówka pliku). */
 function doc(slug: string): string {
@@ -19,7 +19,7 @@ function doc(slug: string): string {
 
 /**
  * Grafiki i szablony startowe trafiają do SeaweedFS przez bramę S3 (ADR 0024), tak jak pliki wysyłane do API,
- * więc seed wymaga `pnpm infra:up`. Klucze i adres jak domyślne w konfiguracji API (`infra/seaweedfs/s3.json`).
+ * więc seed wymaga `pnpm infra:up`. Klucze z `.env` jak w API (`pnpm infra:secrets`, ADR 0083).
  * `FILE_STORAGE=memory` pomija grafiki i szablony (treści powstają bez nich).
  */
 function contentFiles(): { files: SeedContentFiles; close: () => void } | null {
@@ -30,8 +30,8 @@ function contentFiles(): { files: SeedContentFiles; close: () => void } | null {
     region: process.env.S3_REGION ?? 'us-east-1',
     forcePathStyle: true,
     credentials: {
-      accessKeyId: process.env.S3_ACCESS_KEY ?? 'hulajnogi',
-      secretAccessKey: process.env.S3_SECRET_KEY ?? 'hulajnogi-dev-secret',
+      accessKeyId: requireEnv('S3_ACCESS_KEY'),
+      secretAccessKey: requireEnv('S3_SECRET_KEY'),
     },
   });
   const storage: SeedFileStorage = {
@@ -54,6 +54,7 @@ function contentFiles(): { files: SeedContentFiles; close: () => void } | null {
 }
 
 async function main() {
+  refuseInProduction('pnpm db:seed');
   const places = readPlaces();
   const missing = missingCoordinates(places);
   if (missing.length) {
@@ -61,8 +62,7 @@ async function main() {
     process.exit(1);
   }
   const pool = new Pool({ connectionString: databaseUrl() });
-  // Wszyscy operatorzy deweloperscy mają to samo hasło; TOTP konfigurują przy pierwszym logowaniu.
-  const passwordHash = await hash(requireEnv('SEED_ADMIN_PASSWORD', 'zmien-mnie'));
+  const panelUrl = requireEnv('PANEL_URL', 'http://localhost:3000');
   const files = contentFiles();
   if (!files) console.log('FILE_STORAGE=memory: dane startowe bez grafik i szablonów wydruków.');
   try {
@@ -75,11 +75,11 @@ async function main() {
       admin: {
         email: requireEnv('SEED_ADMIN_EMAIL', 'admin@hulajnogi.local'),
         name: 'Administrator',
-        passwordHash,
       },
+      // Operatorzy deweloperscy bez wspólnego hasła: każde konto dostaje własny link aktywacji (ADR 0084).
       staff: [
-        { email: 'dyspozytor@hulajnogi.local', name: 'Marta Wiśniewska', role: 'Dyspozytor', passwordHash },
-        { email: 'serwisant@hulajnogi.local', name: 'Tomasz Nowak', role: 'Serwisant', passwordHash },
+        { email: 'dyspozytor@hulajnogi.local', name: 'Marta Wiśniewska', role: 'Dyspozytor' },
+        { email: 'serwisant@hulajnogi.local', name: 'Tomasz Nowak', role: 'Serwisant' },
       ],
       documents: [
         {
@@ -116,6 +116,14 @@ async function main() {
     console.log(
       `Dane startowe gotowe: ${summary.zones} stref, ${summary.scootersTotal} hulajnóg (nowych: ${summary.scootersCreated}).`,
     );
+    // Link aktywacji tylko raz, przy utworzeniu konta; nowy link dla konta bez hasła daje db:staff:create.
+    for (const member of summary.staffCreated.filter((m) => m.invited)) {
+      const invitation = await inviteExistingStaff(pool, member.email);
+      console.log(
+        `\nKonto ${member.email} (${member.name}): link aktywacji ważny do ${invitation.expiresAt.toISOString()}\n` +
+          `${panelUrl}/admin/aktywacja?token=${invitation.token}`,
+      );
+    }
   } finally {
     files?.close();
     await pool.end();

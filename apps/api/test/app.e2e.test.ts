@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
+import { appDatabaseUrl } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_api_${randomUUID().slice(0, 8)}`;
@@ -35,7 +36,7 @@ describe.skipIf(!adminUrl)('API', () => {
     await seedDatabase(pool, { places, fleetSize: 3, admin: { email: 'a@test.local', name: 'A', passwordHash: 'x' } });
     await pool.end();
 
-    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), MQTT_ENABLED: 'false', JOBS_ENABLED: 'false' }), { logger: false });
+    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), API_DATABASE_URL: appDatabaseUrl(url), MQTT_ENABLED: 'false', JOBS_ENABLED: 'false' }), { logger: false });
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
   });

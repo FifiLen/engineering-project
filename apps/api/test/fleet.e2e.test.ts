@@ -13,7 +13,7 @@ import { CommandsService } from '../src/fleet/commands.service.js';
 import { JOBS, JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { asStaff, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_fleet_api_${randomUUID().slice(0, 8)}`;
@@ -73,6 +73,7 @@ describe.skipIf(!adminUrl)('API: flota, telemetria, komendy', () => {
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: url.toString(),
+        API_DATABASE_URL: appDatabaseUrl(url.toString()),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         TELEMETRY_FLUSH_MS: '10000',

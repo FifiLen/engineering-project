@@ -45,3 +45,19 @@ export async function inviteAdministrator(
     return { staffId, token, expiresAt, created: !existing };
   });
 }
+
+/**
+ * Zaproszenie istniejącego konta bez hasła (operatorzy deweloperscy z `pnpm db:seed`, ADR 0084): ta sama droga co
+ * `db:staff:create`, bez zmiany ról. Poprzednie otwarte zaproszenie traci ważność jak przy ponownym zaproszeniu.
+ */
+export async function inviteExistingStaff(pool: Pool, email: string, now = new Date()) {
+  return createDb(pool).transaction(async (tx) => {
+    const existing = await new DrizzleStaffRepository(tx).findAuthByEmail(normalizeEmail(email));
+    if (!existing) throw new DomainError('NOT_FOUND', { entity: 'staff', id: email });
+    ensureCanInvite(existing);
+    const token = generateToken();
+    const expiresAt = invitationExpiresAt(now);
+    await new DrizzleInvitationRepository(tx).create(existing.id, hashToken(token), expiresAt, null, now);
+    return { staffId: existing.id, token, expiresAt };
+  });
+}

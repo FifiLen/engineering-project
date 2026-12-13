@@ -14,9 +14,22 @@ loadRootEnv(join(import.meta.dirname, '..', '..', '..', '..', '.env'));
 export function requireEnv(name: string, fallback?: string): string {
   const value = process.env[name] ?? fallback;
   if (!value) {
-    throw new Error(`Brak zmiennej środowiskowej ${name}. Skopiuj .env.example do .env.`);
+    throw new Error(`Brak zmiennej środowiskowej ${name}. Uruchom pnpm infra:secrets (tworzy i uzupełnia .env).`);
   }
   return value;
 }
 
-export const databaseUrl = () => requireEnv('DATABASE_URL', 'postgres://hulajnogi:hulajnogi@localhost:5432/hulajnogi');
+export const databaseUrl = () => requireEnv('DATABASE_URL');
+
+/** Tryb domyślnie produkcyjny jak w API (ADR 0084); `.env` z `.env.example` ma `NODE_ENV=development`. */
+export const nodeEnv = () => process.env.NODE_ENV || 'production';
+
+/** Polecenia z danymi deweloperskimi (seed, generator historii) nie działają w produkcji (ADR 0084). */
+export function refuseInProduction(command: string): void {
+  if (nodeEnv() !== 'production') return;
+  console.error(
+    `${command} nie działa przy NODE_ENV=production (domyślnie, gdy zmienna jest pusta). ` +
+      'W środowisku deweloperskim ustaw NODE_ENV=development w .env.',
+  );
+  process.exit(1);
+}

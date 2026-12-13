@@ -324,6 +324,7 @@
     "LIST_EXPORT_BUSY": "Trwa już {limit} eksportów list. Spróbuj ponownie za chwilę.",
     "INVITATION_ALREADY_OPEN": "Inne zaproszenie tego operatora zostało właśnie wysłane. Odśwież listę.",
     "STATUS_HISTORY_APPEND_ONLY": "Historii stanów nie można zmieniać ani usuwać; zapisuje ją system.",
+    "AUDIT_LOG_APPEND_ONLY": "Dziennika audytu nie można zmieniać ani usuwać.",
     "TASK_ALREADY_OPEN": "Ta hulajnoga ma już otwarte zadanie tego rodzaju.",
     "AUTO_TICKET_ALREADY_OPEN": "Ta hulajnoga ma już otwarte zgłoszenie automatyczne tego rodzaju.",
     "PART_QUANTITY_INVALID": "Liczba części musi być dodatnią liczbą całkowitą.",

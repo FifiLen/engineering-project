@@ -1,14 +1,17 @@
 name: hulajnogi
 
+# Każdy port tylko na pętli zwrotnej (ADR 0083): z sieci widać najwyżej API. Sekrety z `.env` uzupełnia
+# `pnpm infra:secrets` (woła je `pnpm infra:up`); brak wartości zatrzymuje start z komunikatem.
 services:
   postgres:
     image: postgis/postgis:16-3.4
     environment:
       POSTGRES_USER: hulajnogi
-      POSTGRES_PASSWORD: hulajnogi
+      # Tylko przy pierwszym starcie wolumenu; później hasło ról ustawia `pnpm infra:secrets`.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?uruchom pnpm infra:secrets}
       POSTGRES_DB: hulajnogi
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -20,8 +23,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2
     ports:
-      - '1883:1883'
-      - '9001:9001'
+      - '127.0.0.1:1883:1883'
     volumes:
       - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - mosquitto-data:/mosquitto/data
@@ -33,9 +35,10 @@ services:
       mini -dir=/data -bucket=hulajnogi -s3.config=/etc/seaweedfs/s3.json
       -admin.ui=false -s3.port.iceberg=0
     ports:
-      - '8333:8333'
+      - '127.0.0.1:8333:8333'
     volumes:
-      - ./seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+      # Tożsamość API bez akcji Admin, z kluczy w `.env` (`pnpm infra:secrets`).
+      - ./.generated/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
       - seaweedfs-data:/data
 
   # Jednorazowe przygotowanie danych tras: pobranie wycinka OSM województwa śląskiego
@@ -69,7 +72,7 @@ services:
         condition: service_completed_successfully
     command: osrm-routed --algorithm mld /osrm/data/slaskie-latest.osrm
     ports:
-      - '${OSRM_PORT:-5000}:5000'
+      - '127.0.0.1:${OSRM_PORT:-5000}:5000'
     volumes:
       - ./osrm:/osrm
 
@@ -90,7 +93,7 @@ services:
         condition: service_completed_successfully
     command: osrm-routed --algorithm mld /osrm/foot/slaskie-latest.osrm
     ports:
-      - '${OSRM_FOOT_PORT:-5002}:5000'
+      - '127.0.0.1:${OSRM_FOOT_PORT:-5002}:5000'
     volumes:
       - ./osrm:/osrm
 

@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { Pool } from 'pg';
 import { checkHistory } from '../history/checks.js';
 import { generateHistory, HistoryRefusedError } from '../history/generator.js';
-import { databaseUrl } from './env.js';
+import { databaseUrl, nodeEnv } from './env.js';
 
 /**
  * Dane historyczne do demonstracji (ADR 0075), tylko na świeżej bazie po migracjach i danych startowych:
@@ -32,7 +32,7 @@ async function main() {
       days,
       ridesPerDay,
       seed,
-      nodeEnv: process.env.NODE_ENV,
+      nodeEnv: nodeEnv(),
       onDay: ({ day, index, total, rides }) => {
         if (index % 10 === 9 || index === total - 1)
           console.log(`  doba ${index + 1}/${total} (${day}): ${rides} przejazdów`);

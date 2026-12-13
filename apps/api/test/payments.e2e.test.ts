@@ -15,7 +15,7 @@ import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
 import { FakePaymentProvider } from '../src/payments/provider/fake-payment-provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/provider/payment-provider.js';
-import { asStaff, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_payments_api_${randomUUID().slice(0, 8)}`;
@@ -51,6 +51,7 @@ describe('wyliczenia płatności w kontrakcie API są zgodne z packages/core', (
 
 describe('konfiguracja operatora płatności (ADR 0050)', () => {
   const stripe = {
+    NODE_ENV: 'development',
     PAYMENT_PROVIDER: 'stripe',
     STRIPE_SECRET_KEY: 'sk_test_x',
     STRIPE_PUBLISHABLE_KEY: 'pk_test_x',
@@ -201,6 +202,7 @@ describe.skipIf(!adminUrl)('API: płatności (atrapa operatora)', () => {
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: url.toString(),
+        API_DATABASE_URL: appDatabaseUrl(url.toString()),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         TELEMETRY_FLUSH_MS: '10000',

@@ -13,7 +13,7 @@ import { CommandsService } from '../src/fleet/commands.service.js';
 import { PlaceSearch } from '../src/geo/place-search.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { asStaff, staffToken, fundWallet } from './helpers.js';
+import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_zones_api_${randomUUID().slice(0, 8)}`;
@@ -142,6 +142,7 @@ describe.skipIf(!adminUrl)('API: strefy', () => {
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: url.toString(),
+        API_DATABASE_URL: appDatabaseUrl(url.toString()),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         TELEMETRY_FLUSH_MS: '10000',

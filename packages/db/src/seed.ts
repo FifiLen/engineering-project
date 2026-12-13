@@ -117,7 +117,11 @@ export interface SeedStaff {
   name: string;
   /** Nazwa roli systemowej z migracji 0002 (Administrator, Dyspozytor, Serwisant). */
   role: string;
-  passwordHash: string;
+  /**
+   * Bez skrótu konto powstaje jako zaproszone (ADR 0084): hasło i TOTP ustawia osoba z linku aktywacji, który
+   * wypisuje `pnpm db:seed`. Skrót podają tylko testy, które zakładają sesje bez logowania.
+   */
+  passwordHash?: string;
 }
 
 /** Dokument z wersjami (ADR 0027); dane startowe zakładają wersję 1 jako obowiązującą. */
@@ -132,7 +136,7 @@ export interface SeedDocument {
 export interface SeedOptions {
   places: PlacesFile;
   fleetSize: number;
-  admin: { email: string; name: string; passwordHash: string };
+  admin: { email: string; name: string; passwordHash?: string };
   /** Dodatkowi operatorzy deweloperscy (demo ról i uprawnień). */
   staff?: readonly SeedStaff[];
   documents?: readonly SeedDocument[];
@@ -151,6 +155,8 @@ export interface SeedSummary {
   zones: number;
   scootersCreated: number;
   scootersTotal: number;
+  /** Operatorzy utworzeni w tym uruchomieniu (adres, imię i nazwisko, czy czekają na aktywację). */
+  staffCreated: { email: string; name: string; invited: boolean }[];
 }
 
 const VARIANTS = ['GRAFIT', 'GRAFIT', 'BETON', 'KOBALT'] as const;
@@ -223,11 +229,16 @@ export async function seedDatabase(pool: Pool, options: SeedOptions): Promise<Se
       ],
     );
 
-    await client.query(
-      `INSERT INTO staff (email, name, password_hash) VALUES ($1, $2, $3)
-       ON CONFLICT (email) DO NOTHING`,
-      [admin.email, admin.name, admin.passwordHash],
-    );
+    // Istniejące konto zostaje bez zmian (hasło, TOTP, stan); nowe bez skrótu czeka na zaproszenie (ADR 0084).
+    const staffCreated: SeedSummary['staffCreated'] = [];
+    const insertStaff = async (email: string, name: string, passwordHash: string | undefined) => {
+      const inserted = await client.query(
+        `INSERT INTO staff (email, name, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING RETURNING id`,
+        [email, name, passwordHash ?? null],
+      );
+      if (inserted.rowCount) staffCreated.push({ email, name, invited: !passwordHash });
+    };
+    await insertStaff(admin.email, admin.name, admin.passwordHash);
     // Rola systemowa Administrator powstaje w migracji 0002 (ADR 0028).
     await client.query(
       `INSERT INTO staff_roles (staff_id, role_id)
@@ -237,10 +248,7 @@ export async function seedDatabase(pool: Pool, options: SeedOptions): Promise<Se
     );
 
     for (const member of options.staff ?? []) {
-      await client.query(
-        `INSERT INTO staff (email, name, password_hash) VALUES ($1, $2, $3) ON CONFLICT (email) DO NOTHING`,
-        [member.email, member.name, member.passwordHash],
-      );
+      await insertStaff(member.email, member.name, member.passwordHash);
       await client.query(
         `INSERT INTO staff_roles (staff_id, role_id)
          SELECT s.id, r.id FROM staff s, roles r WHERE s.email = $1 AND r.name = $2
@@ -316,6 +324,7 @@ export async function seedDatabase(pool: Pool, options: SeedOptions): Promise<Se
       zones: Number(zones.rows[0]!.count),
       scootersCreated: created,
       scootersTotal: Number(total.rows[0]!.count),
+      staffCreated,
     };
   } catch (error) {
     await client.query('ROLLBACK');

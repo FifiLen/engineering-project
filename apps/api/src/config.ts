@@ -9,9 +9,30 @@ const booleanFlag = z
 const optional = <T extends z.ZodType>(schema: T) => z.preprocess((v) => (v === '' ? undefined : v), schema.optional());
 
 const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  /**
+   * Tryb domyślnie produkcyjny (ADR 0084): wartości deweloperskie działają tylko przy jawnym `development` albo
+   * `test` (`.env.example` ma `NODE_ENV=development`).
+   */
+  NODE_ENV: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.enum(['development', 'test', 'production']).default('production'),
+  ),
+  /** Baza właściciela schematu: migracje, seed, CLI i testy. API łączy się przez `API_DATABASE_URL` (ADR 0083). */
   DATABASE_URL: z.url().default('postgres://hulajnogi:hulajnogi@localhost:5432/hulajnogi'),
+  /**
+   * Połączenie API z rolą aplikacji bez superużytkownika (ADR 0083). Puste: `DATABASE_URL` z kontem `APP_DB_USER`
+   * i hasłem `APP_DB_PASSWORD` (ta sama baza, więc konfiguracje z inną bazą w `DATABASE_URL` działają bez zmian);
+   * bez hasła roli API łączy się kontem z `DATABASE_URL` (w produkcji superużytkownik zatrzymuje start).
+   */
+  API_DATABASE_URL: optional(z.url()),
+  APP_DB_USER: z.string().min(1).default('hulajnogi_app'),
+  APP_DB_PASSWORD: optional(z.string().min(1)),
   API_PORT: z.coerce.number().int().positive().default(3001),
+  /**
+   * Adres nasłuchu (ADR 0083, 0084): domyślnie tylko pętla zwrotna. Telefon w sieci lokalnej (development build
+   * na urządzeniu) wymaga świadomego `0.0.0.0`.
+   */
+  API_HOST: z.string().min(1).default('127.0.0.1'),
   /**
    * Poziom logów Fastify (pino) i NestJS. Pomiary wydajności (ADR 0077) uruchamiają API z `warn`, bo log każdego
    * żądania na standardowe wyjście zniekształca czasy; przy `warn` nie ma też kodu SMS w logu.
@@ -20,6 +41,8 @@ const envSchema = z.object({
   /** Adresy panelu i strony dopuszczone przez CORS (po przecinku); w trybie deweloperskim każdy localhost. */
   CORS_ORIGINS: z.string().default(''),
   MQTT_URL: z.string().default('mqtt://localhost:1883'),
+  /** Sekret, z którego powstają hasła kont brokera (ADR 0078); w produkcji wymagany. */
+  MQTT_SECRET: optional(z.string().min(32)),
   /** Jedna instancja backendu ma stały identyfikator, żeby po restarcie wznowić swoją sesję w brokerze. */
   MQTT_CLIENT_ID: z.string().min(1).default('hulajnogi-api'),
   /** Testy API działają bez brokera: wiadomości podaje test, a publikacje są tylko zapisywane. */
@@ -79,6 +102,11 @@ const envSchema = z.object({
    * po skonfigurowaniu projektu EAS przez autora. Token dostępu Expo jest opcjonalny.
    */
   PUSH_PROVIDER: z.enum(['fake', 'expo']).default('fake'),
+  /**
+   * Bramka SMS (ADR 0084, S13): jedyna to `log` (kod w logu API przy `development`). Produkcja nie wystartuje, dopóki
+   * projekt nie ma prawdziwej bramki.
+   */
+  SMS_PROVIDER: z.enum(['log']).default('log'),
   EXPO_ACCESS_TOKEN: optional(z.string().min(1)),
   /**
    * Sterowanie symulatorem z panelu (ADR 0059): domyślnie tylko przy `NODE_ENV=development`; przy `false` punkty
@@ -105,19 +133,27 @@ const envSchema = z.object({
 });
 
 /**
- * Wartości tylko dla środowiska deweloperskiego i testów. W produkcji brak sekretu zatrzymuje start,
- * żeby tokeny nie były podpisane kluczem znanym z repozytorium.
+ * Wartości tylko dla `development` i `test` (ADR 0084). W produkcji brak sekretu albo sekret równy jednej z nich
+ * zatrzymuje start, żeby tokeny nie były podpisane kluczem znanym z repozytorium.
  */
 const DEV_JWT_SECRET = 'dev-only-jwt-secret-not-for-production-use';
 const DEV_TOTP_KEY = Buffer.alloc(32, 7).toString('base64');
-/** Klucze SeaweedFS z `infra/seaweedfs/s3.json` (tylko lokalny magazyn deweloperski). */
+/** Dawne klucze SeaweedFS z repozytorium (przed ADR 0083); dziś klucze generuje `pnpm infra:secrets`. */
 const DEV_S3_KEYS = { access: 'hulajnogi', secret: 'hulajnogi-dev-secret' };
 
 type ParsedEnv = z.infer<typeof envSchema>;
 export type AppConfig = Omit<
   ParsedEnv,
-  'JWT_SECRET' | 'TOTP_ENCRYPTION_KEY' | 'S3_ACCESS_KEY' | 'S3_SECRET_KEY' | 'SIMULATOR_CONTROL_ENABLED'
+  | 'JWT_SECRET'
+  | 'TOTP_ENCRYPTION_KEY'
+  | 'S3_ACCESS_KEY'
+  | 'S3_SECRET_KEY'
+  | 'SIMULATOR_CONTROL_ENABLED'
+  | 'API_DATABASE_URL'
+  | 'APP_DB_PASSWORD'
 > & {
+  /** Adres, którym łączy się API (rola aplikacji, ADR 0083). */
+  API_DATABASE_URL: string;
   SIMULATOR_CONTROL_ENABLED: boolean;
   JWT_SECRET: string;
   TOTP_ENCRYPTION_KEY: string;
@@ -135,32 +171,27 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, unknown> = pr
   // z.preprocess traci typ wyniku; po walidacji to napis albo brak wartości.
   const jwtSecret = data.JWT_SECRET as string | undefined;
   const totpKey = data.TOTP_ENCRYPTION_KEY as string | undefined;
-  if (data.NODE_ENV === 'production' && (!jwtSecret || !totpKey)) {
-    throw new Error('Nieprawidłowa konfiguracja: w produkcji wymagane są JWT_SECRET i TOTP_ENCRYPTION_KEY');
-  }
+  const s3Access = data.S3_ACCESS_KEY as string | undefined;
+  const s3Secret = data.S3_SECRET_KEY as string | undefined;
   checkPaymentConfig(data);
   if (data.SITE_REVALIDATE_URL && !data.SITE_REVALIDATE_SECRET) {
     throw new Error(
       'Nieprawidłowa konfiguracja: SITE_REVALIDATE_URL wymaga SITE_REVALIDATE_SECRET (co najmniej 32 znaki)',
     );
   }
-  const s3Access = data.S3_ACCESS_KEY as string | undefined;
-  const s3Secret = data.S3_SECRET_KEY as string | undefined;
-  if (data.NODE_ENV === 'production') {
-    if (data.DOCUMENT_RENDERER === 'fake') {
-      throw new Error('Nieprawidłowa konfiguracja: atrapa silnika dokumentów nie działa w produkcji');
-    }
-    if (data.FILE_STORAGE === 'memory') {
-      throw new Error('Nieprawidłowa konfiguracja: magazyn plików w pamięci nie działa w produkcji');
-    }
-    if (!s3Access || !s3Secret) {
-      throw new Error('Nieprawidłowa konfiguracja: w produkcji wymagane są S3_ACCESS_KEY i S3_SECRET_KEY');
-    }
-  }
+  if (data.NODE_ENV === 'production') checkProductionConfig(data);
   const simulatorControl = data.SIMULATOR_CONTROL_ENABLED as boolean | undefined;
+  const { APP_DB_PASSWORD: appDbPassword, ...rest } = data;
   return {
-    ...data,
+    ...rest,
+    API_DATABASE_URL: apiDatabaseUrl(
+      data.DATABASE_URL,
+      data.API_DATABASE_URL as string | undefined,
+      data.APP_DB_USER,
+      appDbPassword as string | undefined,
+    ),
     SIMULATOR_CONTROL_ENABLED: simulatorControl ?? data.NODE_ENV === 'development',
+    // W produkcji wartości są sprawdzone wyżej; zastępcze działają tylko w `development` i `test`.
     JWT_SECRET: jwtSecret ?? DEV_JWT_SECRET,
     TOTP_ENCRYPTION_KEY: totpKey ?? DEV_TOTP_KEY,
     S3_ACCESS_KEY: s3Access ?? DEV_S3_KEYS.access,
@@ -169,8 +200,56 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, unknown> = pr
 }
 
 /**
+ * Produkcja (ADR 0084): każdy sekret ustawiony i różny od wartości deweloperskich, bez atrap i bez bramki SMS
+ * do logu. Komunikat wymienia wszystkie problemy naraz.
+ */
+function checkProductionConfig(data: ParsedEnv): void {
+  const problems: string[] = [];
+  const secret = (name: string, value: unknown, devValues: string[]) => {
+    if (typeof value !== 'string' || value === '') problems.push(`brak ${name}`);
+    else if (devValues.includes(value)) problems.push(`${name} ma wartość deweloperską z repozytorium`);
+  };
+  secret('JWT_SECRET', data.JWT_SECRET, [DEV_JWT_SECRET]);
+  secret('TOTP_ENCRYPTION_KEY', data.TOTP_ENCRYPTION_KEY, [DEV_TOTP_KEY]);
+  secret('S3_ACCESS_KEY', data.S3_ACCESS_KEY, [DEV_S3_KEYS.access]);
+  secret('S3_SECRET_KEY', data.S3_SECRET_KEY, [DEV_S3_KEYS.secret]);
+  secret('MQTT_SECRET', data.MQTT_SECRET, []);
+  if (data.JWT_SECRET && data.JWT_SECRET === data.TOTP_ENCRYPTION_KEY) {
+    problems.push('JWT_SECRET i TOTP_ENCRYPTION_KEY muszą być różne');
+  }
+  if (data.SMS_PROVIDER === 'log') problems.push('SMS_PROVIDER=log wypisuje kody do logu; potrzebna bramka SMS');
+  if (data.PUSH_PROVIDER === 'fake') problems.push('atrapa powiadomień push (PUSH_PROVIDER=fake)');
+  if (data.PAYMENT_PROVIDER === 'fake') problems.push('atrapa operatora płatności (PAYMENT_PROVIDER=fake)');
+  if (data.DOCUMENT_RENDERER === 'fake') problems.push('atrapa silnika dokumentów (DOCUMENT_RENDERER=fake)');
+  if (data.FILE_STORAGE === 'memory') problems.push('magazyn plików w pamięci (FILE_STORAGE=memory)');
+  if (problems.length > 0) {
+    throw new Error(`Nieprawidłowa konfiguracja produkcyjna:\n- ${problems.join('\n- ')}`);
+  }
+}
+
+/**
+ * Wartości deweloperskie w użyciu (ADR 0084): API wypisuje je przy starcie jako ostrzeżenie. Po `pnpm infra:secrets`
+ * lista jest pusta, poza bramkami deweloperskimi, które w produkcji zatrzymują start.
+ */
+export function devValuesInUse(config: AppConfig): string[] {
+  const found: string[] = [];
+  if (config.JWT_SECRET === DEV_JWT_SECRET) found.push('JWT_SECRET: klucz deweloperski z repozytorium');
+  if (config.TOTP_ENCRYPTION_KEY === DEV_TOTP_KEY) found.push('TOTP_ENCRYPTION_KEY: klucz deweloperski z repozytorium');
+  if (config.S3_ACCESS_KEY === DEV_S3_KEYS.access || config.S3_SECRET_KEY === DEV_S3_KEYS.secret) {
+    found.push('S3_ACCESS_KEY, S3_SECRET_KEY: klucze deweloperskie z repozytorium');
+  }
+  if (!config.MQTT_SECRET) found.push('MQTT_SECRET: brak');
+  if (config.API_DATABASE_URL === config.DATABASE_URL)
+    found.push('APP_DB_PASSWORD: brak, API łączy się kontem z DATABASE_URL');
+  if (config.SMS_PROVIDER === 'log') found.push('SMS_PROVIDER=log: kody logowania w logu API');
+  if (config.PUSH_PROVIDER === 'fake') found.push('PUSH_PROVIDER=fake: powiadomienia tylko w logu');
+  if (config.PAYMENT_PROVIDER === 'fake') found.push('PAYMENT_PROVIDER=fake: atrapa operatora płatności');
+  return found;
+}
+
+/**
  * Projekt nie obsługuje prawdziwych pieniędzy (ADR 0050): klucz `live` zatrzymuje start. Stripe wymaga
- * wszystkich trzech kluczy testowych, a atrapa nie działa w produkcji (ADR 0051).
+ * wszystkich trzech kluczy testowych; atrapę w produkcji odrzuca `checkProductionConfig` (ADR 0051).
  */
 function checkPaymentConfig(data: ParsedEnv): void {
   const keys = [data.STRIPE_SECRET_KEY, data.STRIPE_PUBLISHABLE_KEY].filter(Boolean) as string[];
@@ -185,9 +264,19 @@ function checkPaymentConfig(data: ParsedEnv): void {
       throw new Error('Nieprawidłowa konfiguracja: PAYMENT_PROVIDER=stripe wymaga STRIPE_WEBHOOK_SECRET (whsec_)');
     }
   }
-  if (data.PAYMENT_PROVIDER === 'fake' && data.NODE_ENV === 'production') {
-    throw new Error('Nieprawidłowa konfiguracja: atrapa operatora płatności nie działa w produkcji');
-  }
+}
+
+/**
+ * Adres API do bazy (ADR 0083): jawny `API_DATABASE_URL` albo `DATABASE_URL` z kontem roli aplikacji, gdy jest jej
+ * hasło. Nazwa bazy, host i parametry zostają z `DATABASE_URL`.
+ */
+export function apiDatabaseUrl(databaseUrl: string, explicit?: string, user?: string, password?: string): string {
+  if (explicit) return explicit;
+  if (!user || !password) return databaseUrl;
+  const url = new URL(databaseUrl);
+  url.username = encodeURIComponent(user);
+  url.password = encodeURIComponent(password);
+  return url.toString();
 }
 
 export const CONFIG = Symbol('CONFIG');

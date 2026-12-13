@@ -14,7 +14,7 @@ import { CommandsService } from '../src/fleet/commands.service.js';
 import { JobsService } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { asStaff, fundWallet, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 // Syntetyczne współrzędne testowe: jedna strefa parkowania; 50,01 leży poza nią, w obszarze działania.
 const places: PlacesFile = {
@@ -67,6 +67,7 @@ export async function operationsContext(prefix: string, fleetSize: number, env: 
     loadConfig({
       NODE_ENV: 'test',
       DATABASE_URL: url.toString(),
+      API_DATABASE_URL: appDatabaseUrl(url.toString()),
       MQTT_ENABLED: 'false',
       JOBS_ENABLED: 'false',
       TELEMETRY_FLUSH_MS: '10000',

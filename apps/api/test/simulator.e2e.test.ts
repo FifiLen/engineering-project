@@ -5,7 +5,7 @@ import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { FleetGateway } from '../src/realtime/fleet.gateway.js';
-import { asStaff, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 import { operationsContext, type OperationsContext } from './operations-helpers.js';
 
 describe('konfiguracja sterowania symulatorem (ADR 0059)', () => {
@@ -180,6 +180,7 @@ describe.skipIf(!process.env.DATABASE_URL)('API: symulator z panelu', () => {
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: ctx.databaseUrl,
+        API_DATABASE_URL: appDatabaseUrl(ctx.databaseUrl),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         FILE_STORAGE: 'memory',

@@ -15,7 +15,7 @@ import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { FakePaymentProvider } from '../src/payments/provider/fake-payment-provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/provider/payment-provider.js';
 import { TelemetryService } from '../src/telemetry/telemetry.service.js';
-import { asStaff, fundWallet, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, fundWallet, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_rental_rules_api_${randomUUID().slice(0, 8)}`;
@@ -202,6 +202,7 @@ describe.skipIf(!adminUrl)('API: przejazd bez łączności, bateria i odholowani
       loadConfig({
         NODE_ENV: 'test',
         DATABASE_URL: url.toString(),
+        API_DATABASE_URL: appDatabaseUrl(url.toString()),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
         TELEMETRY_FLUSH_MS: '10000',

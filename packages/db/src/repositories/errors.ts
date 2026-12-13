@@ -96,6 +96,8 @@ const DATABASE_RULES = [
   'TEMPLATE_IS_DEFAULT',
   'STATUS_HISTORY_APPEND_ONLY',
   'REPORT_INVALID_GRANULARITY',
+  // Rola aplikacji (migracja 0015, ADR 0083): dziennik audytu tylko do dopisywania.
+  'AUDIT_LOG_APPEND_ONLY',
 ] as const;
 
 /** Szczegół błędu z bazy (`DETAIL`) w odpowiedzi API: kod strefy albo kwota do zwrotu. */

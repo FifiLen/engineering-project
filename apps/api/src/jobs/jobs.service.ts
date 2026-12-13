@@ -176,7 +176,13 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
 
   async onApplicationBootstrap(): Promise<void> {
     if (!this.config.JOBS_ENABLED) return;
-    const boss = new PgBoss({ connectionString: this.config.DATABASE_URL, schema: 'pgboss', max: 4 });
+    const boss = new PgBoss({
+      connectionString: this.config.API_DATABASE_URL,
+      schema: 'pgboss',
+      // Schemat zakłada migracja 0015 dla roli aplikacji; CREATE SCHEMA wymaga prawa CREATE na bazie (ADR 0083).
+      createSchema: false,
+      max: 4,
+    });
     boss.on('error', (error: Error) => this.logger.error(`pg-boss: ${error.message}`));
     await boss.start();
     for (const name of Object.values(JOBS)) {

@@ -4,6 +4,12 @@
 
 Docker Compose uruchamia: PostgreSQL z PostGIS, Mosquitto, SeaweedFS (magazyn zgodny z S3), OSRM (wycinek województwa śląskiego z Geofabrik), od iteracji 7 Gotenberg. Backend, aplikacja webowa i symulator działają lokalnie w trybie deweloperskim. Aplikacja mobilna działa w Expo na telefonie lub emulatorze.
 
+Od iteracji 9 ([ADR 0083](../adr/0083-infrastruktura-lokalna-i-rola-bazy.md), [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md)):
+- każdy port kontenera i API (`API_HOST`) słucha tylko na `127.0.0.1`, a broker nie ma nasłuchu WebSocket 9001; development build na telefonie w sieci wymaga świadomego `API_HOST=0.0.0.0`;
+- sekrety są tylko w `.env` poza repozytorium: `pnpm infra:secrets` (woła je `pnpm infra:up`) uzupełnia puste wartości losowymi, zapisuje tożsamość API dla SeaweedFS bez akcji `Admin` do `infra/.generated/` i ustawia hasła ról bazy w działającym kontenerze;
+- API łączy się z bazą rolą `hulajnogi_app` bez superużytkownika, a migracje, seed i narzędzia rolą właściciela schematu; w produkcji superużytkownik zatrzymuje start API;
+- bez `NODE_ENV` API i polecenia bazy działają jak w produkcji: brak sekretu, wartość deweloperska, atrapa albo `SMS_PROVIDER=log` zatrzymują start.
+
 Gotenberg ([ADR 0066](../adr/0066-silnik-dokumentow-gotenberg-i-zadania.md)):
 - obraz budowany z `infra/gotenberg/Dockerfile` na `gotenberg/gotenberg:9.5.1` (przypięty skrótem `sha256`) z czcionką Inter 4.1 (`infra/gotenberg/fonts/inter/`); pierwszy `pnpm infra:up` buduje warstwę czcionek;
 - port tylko na pętli zwrotnej: `127.0.0.1:${GOTENBERG_PORT:-3010}` → 3000 w kontenerze, bo API w środowisku deweloperskim działa poza Compose (`GOTENBERG_URL=http://localhost:3010`);

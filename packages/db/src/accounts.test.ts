@@ -14,7 +14,7 @@ import {
 } from '@hulajnogi/shared';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { inviteAdministrator } from './bootstrap.js';
+import { inviteAdministrator, inviteExistingStaff } from './bootstrap.js';
 import { createDb, type Database } from './client.js';
 import { runMigrations } from './migrator.js';
 import { DrizzleAuditLogRepository } from './repositories/audit.repository.js';
@@ -464,5 +464,37 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
       report_definition: 6,
     });
     expect((await audit.details(list.items[0]!.id))!.data).toEqual({ invitationToken: '[REDACTED]' });
+  });
+
+  it('seed bez haseł (ADR 0084): nowe konto czeka na zaproszenie, istniejące zostaje bez zmian', async () => {
+    const places = {
+      city: 'Test',
+      note: '',
+      serviceArea: { code: 'AREA-TEST', name: 'Obszar', centerPlace: 'P-01', radiusM: 1000 },
+      places: [
+        { code: 'P-01', name: 'Centrum', query: '', type: 'PARKING' as const, radiusM: 100, lat: 50, lon: 18.5 },
+      ],
+    };
+    const summary = await seedDatabase(pool, {
+      places,
+      fleetSize: 1,
+      admin: { email: 'a@test.local', name: 'Piotr Mazur' },
+      staff: [{ email: 'serwis.seed@test.local', name: 'Tomasz Nowak', role: 'Serwisant' }],
+    });
+    expect(summary.staffCreated).toEqual([{ email: 'serwis.seed@test.local', name: 'Tomasz Nowak', invited: true }]);
+    const { rows } = await pool.query<{ email: string; hashed: boolean }>(
+      `SELECT email, password_hash IS NOT NULL AS hashed FROM staff WHERE email IN ('a@test.local', 'serwis.seed@test.local')
+       ORDER BY email`,
+    );
+    expect(rows).toEqual([
+      { email: 'a@test.local', hashed: true },
+      { email: 'serwis.seed@test.local', hashed: false },
+    ]);
+    const invitation = await inviteExistingStaff(pool, 'Serwis.Seed@test.local');
+    const found = (await new DrizzleInvitationRepository(db).findByTokenHash(hashToken(invitation.token)))!;
+    expect(found).toMatchObject({ staffEmail: 'serwis.seed@test.local', invitedByName: null });
+    await expect(inviteExistingStaff(pool, 'a@test.local')).rejects.toThrow(
+      expect.objectContaining({ code: 'STAFF_ALREADY_ACTIVATED' }),
+    );
   });
 });

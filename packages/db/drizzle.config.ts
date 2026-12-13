@@ -13,7 +13,7 @@ export default defineConfig({
   dialect: 'postgresql',
   out: './src/schema',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgres://hulajnogi:hulajnogi@localhost:5432/hulajnogi',
+    url: process.env.DATABASE_URL ?? 'postgres://hulajnogi@localhost:5432/hulajnogi',
   },
   schemaFilter: ['public'],
   tablesFilter: ['!schema_migrations', '!spatial_ref_sys', '!telemetry_*'],

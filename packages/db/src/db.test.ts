@@ -93,6 +93,7 @@ describe.skipIf(!adminUrl)('baza danych', () => {
       '0012_iteration7_fixes.sql',
       '0013_reports.sql',
       '0014_iteration8_fixes.sql',
+      '0015_app_role.sql',
     ]);
     const second = await runMigrations(pool);
     expect(second.applied).toEqual([]);
@@ -139,9 +140,14 @@ describe.skipIf(!adminUrl)('baza danych', () => {
   it('zakłada dane startowe idempotentnie', async () => {
     const options = { places, fleetSize: 12, admin: { email: 'a@test.local', name: 'A', passwordHash: 'x' } };
     const first = await seedDatabase(pool, options);
-    expect(first).toEqual({ zones: 4, scootersCreated: 12, scootersTotal: 12 });
+    expect(first).toEqual({
+      zones: 4,
+      scootersCreated: 12,
+      scootersTotal: 12,
+      staffCreated: [{ email: 'a@test.local', name: 'A', invited: false }],
+    });
     const second = await seedDatabase(pool, options);
-    expect(second).toEqual({ zones: 4, scootersCreated: 0, scootersTotal: 12 });
+    expect(second).toEqual({ zones: 4, scootersCreated: 0, scootersTotal: 12, staffCreated: [] });
   });
 
   it('znajduje strefy dla punktu w centrum (ST_Contains)', async () => {

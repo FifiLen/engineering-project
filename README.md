@@ -24,17 +24,26 @@ Projekt inżynierski: aplikacja mobilna, panel operatora, backend i symulator fl
 ## Pierwsze uruchomienie
 
 ```bash
-cp .env.example .env
 pnpm install
-pnpm infra:up          # pierwsze uruchomienie pobiera wycinek OSM woj. śląskiego i przygotowuje trasy (kilka minut)
-pnpm db:migrate        # schemat bazy
-pnpm db:seed           # strefy Rybnika, cennik, flota, konto operatora
+pnpm infra:up          # tworzy .env z sekretami; pierwsze uruchomienie pobiera wycinek OSM i przygotowuje trasy (kilka minut)
+pnpm db:migrate        # schemat bazy i rola aplikacji hulajnogi_app
+pnpm db:seed           # strefy Rybnika, cennik, flota, konta operatorów z linkami aktywacji
 pnpm dev               # api :3001 (dokumentacja: /docs), web :3000, symulator
 ```
 
 Aplikacja mobilna działa osobno: `pnpm --filter @hulajnogi/mobile dev`.
 
 Plik `.env` czytają skrypty infrastruktury, API, symulator i polecenia bazy. Zmienne ustawione w powłoce mają pierwszeństwo przed plikiem.
+
+### Sekrety, tryb i konta (ADR 0083, 0084)
+
+- `pnpm infra:up` woła najpierw `pnpm infra:secrets`. Skrypt tworzy `.env` z `.env.example` i uzupełnia puste sekrety losowymi wartościami: hasła bazy, klucze S3, `MQTT_SECRET`, `JWT_SECRET`, `TOTP_ENCRYPTION_KEY`, `SITE_REVALIDATE_SECRET`. Ustawionych wartości nie zmienia. Konfigurację SeaweedFS zapisuje do `infra/.generated/` (poza repozytorium), a hasła ról bazy ustawia w działającym kontenerze.
+- Wszystkie usługi z Docker Compose słuchają tylko na `127.0.0.1`. API też (`API_HOST`). Development build na telefonie w tej samej sieci wymaga `API_HOST=0.0.0.0`, co wystawia API wszystkim w tej sieci.
+- Bez `NODE_ENV` API, symulator i polecenia bazy działają jak w produkcji: wymagają sekretów i odrzucają atrapy. `.env.example` ma `NODE_ENV=development`. W tym trybie API wypisuje przy starcie listę wartości deweloperskich w użyciu.
+- API łączy się z bazą rolą `hulajnogi_app` bez superużytkownika (`APP_DB_PASSWORD`). Migracje, seed i narzędzia używają `DATABASE_URL` właściciela schematu.
+- `pnpm db:seed` zakłada konta operatorów bez hasła i wypisuje link aktywacji każdego nowego konta (`PANEL_URL`). Hasło i TOTP ustawia osoba, która otworzy link. Nowy link dla konta bez hasła: `pnpm db:staff:create --email <e-mail> --name "<imię i nazwisko>"`.
+- Zmiana `TOTP_ENCRYPTION_KEY` wymaga przeszyfrowania sekretów TOTP: `pnpm db:totp:rekey` (domyślnie z klucza deweloperskiego).
+- Inna baza tego samego klastra bez wpisywania hasła: `pnpm db:with <baza> <polecenie>`, np. `pnpm db:with hulajnogi_history pnpm db:migrate`.
 
 ### Zajęte porty
 
@@ -43,12 +52,12 @@ Plik `.env` czytają skrypty infrastruktury, API, symulator i polecenia bazy. Zm
 | PostgreSQL | 5432 | `POSTGRES_PORT` i port w `DATABASE_URL` |
 | OSRM | 5000 | `OSRM_PORT` i `OSRM_URL` (na macOS port 5000 zajmuje Odbiornik AirPlay) |
 | OSRM pieszo | 5002 | `OSRM_FOOT_PORT` i `OSRM_FOOT_URL` (trasa do hulajnogi, [ADR 0048](docs/adr/0048-trasy-dla-klienta-z-osrm.md)) |
-| Mosquitto | 1883, 9001 (WebSocket) | |
+| Mosquitto | 1883 | |
 | SeaweedFS (S3) | 8333 | `S3_ENDPOINT` |
 | Next.js (web) | 3000 | zmienna powłoki `WEB_PORT`, np. `WEB_PORT=3002 pnpm dev` |
 | API | 3001 | `API_PORT` |
 
-Jeżeli inny projekt używa już portu 5432, ustaw `POSTGRES_PORT=5433` i `DATABASE_URL=postgres://hulajnogi:hulajnogi@localhost:5433/hulajnogi`, a potem uruchom `pnpm infra:up` ponownie.
+Porty są dostępne tylko z komputera (`127.0.0.1`). Jeżeli inny projekt używa już portu 5432, ustaw `POSTGRES_PORT=5433` i ten sam port w `DATABASE_URL`, a potem uruchom `pnpm infra:up` ponownie.
 
 ## Sprawdzenie
 
@@ -60,7 +69,7 @@ curl "http://localhost:3001/admin/scooters?facets=fleetStatus&pageSize=3"
 
 Punkt na Rynku zwraca strefę parkowania `P-01`, strefę wolnej jazdy `S-01`, obszar działania i `"canPark": true`. Lista floty po uruchomieniu symulatora ma 40 hulajnóg online.
 
-Panel operatora: `http://localhost:3000/admin` (mapa floty na żywo, flota, modele hulajnóg). Logowanie operatorów powstaje w iteracji 2, do tego czasu panel i API uruchamiamy tylko lokalnie. Pełny scenariusz demo: [iteracja 1](docs/iteracje/iteracja-01-symulator-telemetria.md#scenariusz-demo).
+Panel operatora: `http://localhost:3000/admin` (mapa floty na żywo, flota, modele hulajnóg). Pierwsze logowanie: link aktywacji z `pnpm db:seed`, potem hasło i TOTP. Pełny scenariusz demo: [iteracja 1](docs/iteracje/iteracja-01-symulator-telemetria.md#scenariusz-demo).
 
 ### Symulator floty
 
@@ -76,11 +85,15 @@ Awarie do demo: `pnpm --filter @hulajnogi/simulator control offline 0142` rozł�
 | `pnpm lint`, `pnpm typecheck` | ESLint i kontrola typów w całym repozytorium |
 | `pnpm test` | Testy; testy bazy i API wymagają `DATABASE_URL` i są bez niej pomijane |
 | `pnpm build` | Build wszystkich pakietów |
-| `pnpm infra:up`, `pnpm infra:down` | Start i zatrzymanie kontenerów |
+| `pnpm infra:up`, `pnpm infra:down` | Start (z `infra:secrets`) i zatrzymanie kontenerów |
+| `pnpm infra:secrets` | `.env` z sekretami, konfiguracja SeaweedFS w `infra/.generated/`, hasła ról bazy |
 | `pnpm db:migrate` | Migracje SQL z `packages/db/migrations` |
 | `pnpm db:pull` | Regeneracja schematu Drizzle z bazy, po każdej nowej migracji ([ADR 0021](docs/adr/0021-migracje-sql-schemat-drizzle-z-bazy.md)) |
 | `pnpm db:places [--force]` | Współrzędne miejsc z OpenStreetMap (Nominatim) do `packages/db/seed/rybnik-places.json`; sprawdź wypisane adresy |
-| `pnpm db:seed` | Dane startowe |
+| `pnpm db:seed` | Dane startowe i linki aktywacji nowych kont operatorów (nie działa przy `NODE_ENV=production`) |
+| `pnpm db:staff:create --email … --name "…"` | Zaproszenie administratora albo nowy link dla konta bez hasła |
+| `pnpm db:totp:rekey [--from <klucz>]` | Przeszyfrowanie sekretów TOTP po zmianie `TOTP_ENCRYPTION_KEY` |
+| `pnpm db:with <baza> <polecenie>` | Polecenie z `DATABASE_URL` wskazującym inną bazę klastra |
 
 ## Testy
 

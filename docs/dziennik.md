@@ -2247,3 +2247,75 @@ Krok 5 planu. Autor zdecydował (D1): **poprawiamy wszystkie ustalenia wysokie i
 - **Decyzja autora (13 grudnia 2026, pytanie z planszy zgłoszenia z przejazdu):** pilna usterka zgłoszona w trakcie jazdy (hamulce, koło, kierownica) **nie** pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian. Zgłoszenie nie kończy przejazdu, a rada brzmi „zatrzymaj się, zejdź, poprowadź do strefy parkowania; po wypadku 112”.
 
 **Następny krok:** krok 6, poprawki według kolejności z planu, zaczynając od grup 1–2 (ADR 0083, 0084).
+
+## Iteracja 9: grupy 1–2 poprawek, infrastruktura, rola bazy i konfiguracja (13 grudnia 2026)
+
+Krok 6 planu, grupy 1 i 2 ([ADR 0083](adr/0083-infrastruktura-lokalna-i-rola-bazy.md), [ADR 0084](adr/0084-konfiguracja-domyslnie-zamknieta.md)). Poprawia S1, S3, S4, S13 i S16 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Porty:** każdy port w `infra/docker-compose.yml` ma adres `127.0.0.1:`, a nasłuch WebSocket brokera na 9001 zniknął (także z `mosquitto.conf`). API słucha na `API_HOST`, domyślnie `127.0.0.1`.
+- **`pnpm infra:secrets`** (`infra/scripts/secrets.mjs`, bez zależności, woła je `pnpm infra:up` przed i po `docker compose up`):
+  - tworzy `.env` z `.env.example`;
+  - uzupełnia puste sekrety losowymi wartościami;
+  - wpisuje hasło właściciela do `DATABASE_URL`;
+  - zapisuje tożsamość API dla SeaweedFS bez akcji `Admin` do `infra/.generated/seaweedfs/s3.json` (akcje ograniczone do zasobnika `hulajnogi`), a `infra/seaweedfs/s3.json` zniknął z repozytorium;
+  - ustawia hasła ról `hulajnogi` i `hulajnogi_app` przez `psql` w kontenerze, z wartościami na standardowym wejściu;
+  - Compose wymaga `POSTGRES_PASSWORD` (`${POSTGRES_PASSWORD:?…}`).
+- **Migracja 0015:**
+  - rola `hulajnogi_app` z uprawnieniami z ADR 0083 i domyślnymi uprawnieniami dla kolejnych migracji, bez dostępu do `schema_migrations`;
+  - `audit_log`, `wallet_ledger` i `telemetry` tylko do odczytu i dopisywania, `scooter_status_history` tylko do odczytu;
+  - `SECURITY DEFINER` z przypiętym `search_path` dla dwóch procedur partycji telemetrii i wyzwalacza historii stanów;
+  - wyzwalacze `AUDIT_LOG_APPEND_ONLY` na `UPDATE`, `DELETE` i `TRUNCATE` dziennika audytu;
+  - schemat `pgboss` z obiektami przekazany roli aplikacji.
+- **API na roli aplikacji:**
+  - pula i pg-boss (`createSchema: false`) łączą się przez `API_DATABASE_URL`;
+  - przy starcie API sprawdza `is_superuser`: w produkcji superużytkownik zatrzymuje start, w trybie deweloperskim jest ostrzeżenie;
+  - testy API przekazują aplikacji `appDatabaseUrl(...)` (`options=-c role=hulajnogi_app`), więc wszystkie 309 testów API działa na uprawnieniach roli.
+- **Konfiguracja domyślnie zamknięta:**
+  - `NODE_ENV` domyślnie `production`;
+  - w produkcji start zatrzymuje każdy z problemów, a komunikat wymienia wszystkie naraz: brak sekretu albo wartość deweloperska (JWT, TOTP, S3), brak `MQTT_SECRET`, ten sam klucz JWT i TOTP, `SMS_PROVIDER=log`, `PUSH_PROVIDER=fake`, atrapy płatności, plików i dokumentów;
+  - w trybie deweloperskim API wypisuje przy starcie listę wartości deweloperskich w użyciu (`devValuesInUse`);
+  - nowa zmienna `SMS_PROVIDER` ma jedną wartość, `log`.
+- **Konta startowe:**
+  - `pnpm db:seed` zakłada operatorów bez hasła i wypisuje link aktywacji każdego nowego konta (`inviteExistingStaff`, ta sama droga co `db:staff:create`); istniejące konta zostają bez zmian;
+  - `SEED_ADMIN_PASSWORD` zniknął;
+  - seed i generator historii odmawiają przy `NODE_ENV=production`, także gdy zmienna jest pusta;
+  - klucze S3 seed bierze z `.env`, bez wartości z repozytorium.
+- **Nowe polecenia:**
+  - `pnpm db:totp:rekey [--from <klucz>]` przeszyfrowuje sekrety TOTP nowym `TOTP_ENCRYPTION_KEY`, domyślnie z klucza deweloperskiego (tylko poza produkcją); sekret, który nowy klucz już otwiera, pomija;
+  - `pnpm db:with <baza> <polecenie>` uruchamia polecenie z `DATABASE_URL` innej bazy klastra; używają go konfiguracje `api-history` i `api-load` zamiast adresu z hasłem.
+- **Testy:**
+  - `packages/db/src/app-role.test.ts`: brak superużytkownika, zmiany schematu i dostępu do stanu migracji, tylko dopisywanie do dziennika i księgi, wyzwalacz dziennika także dla właściciela, procedury partycji przez rolę aplikacji, schemat `pgboss`;
+  - `apps/api/test/config.test.ts`: tryb produkcyjny bez `NODE_ENV`, wartości deweloperskie, adres roli aplikacji;
+  - test seeda bez haseł w `accounts.test.ts`.
+  - Razem 989 testów przechodzi (shared 162, core 333, simulator 54, db 131, api 309); lint i typecheck przechodzą.
+
+**Uściślenia przy wdrożeniu** (decyzje ADR bez zmian, szczegóły wykonania):
+- **Adres API do bazy:** API wyprowadza swój adres z `DATABASE_URL`, zmieniając tylko konto na `APP_DB_USER` z `APP_DB_PASSWORD`. Jawny `API_DATABASE_URL` jest opcjonalny. Osobny adres w `.env` wskazywałby złą bazę w konfiguracjach, które podmieniają `DATABASE_URL` (`api-history`, `api-load`).
+- **Wartości z repozytorium:** `infra:secrets` traktuje znane wartości deweloperskie jak puste i zastępuje je: hasło `hulajnogi`, klucze S3 i klucz JWT. Bez tego `.env` autora zostałby przy kluczach S3 z repozytorium.
+- **Starszy `.env` bez `NODE_ENV`:** dostaje `NODE_ENV=development`, bo inaczej po zmianie trybu domyślnego API nie wystartuje lokalnie.
+- **`db:staff:create` działa w produkcji.** ADR 0084 wymienia je wśród poleceń, które odmawiają, ale to jedyna droga do pierwszego administratora. Nie używa danych deweloperskich ani haseł. Odmawiają seed i generator historii.
+- **Wyzwalacz dziennika audytu** obejmuje też `TRUNCATE`, którego wyzwalacz wierszowy nie widzi.
+- **Rola przed migracją:** `infra:secrets` tworzy rolę aplikacji, jeśli jej nie ma, żeby od razu dostała hasło. Migracja 0015 wtedy ją pomija.
+- **Symulator** nie ma dziś wartości zależnych od trybu. Hasło brokera z `MQTT_SECRET` (grupa 3, ADR 0078) będzie wymagane niezależnie od `NODE_ENV`.
+- **Sprawdzenie superużytkownika:** gdy baza jest niedostępna przy starcie, w trybie deweloperskim kończy się ostrzeżeniem, a nie błędem, bo generowanie OpenAPI startuje aplikację bez bazy.
+
+**Sprawdzone na komputerze autora**
+- **`pnpm infra:up`:** uzupełnił `.env` i ustawił hasła ról. Kontenery wstały ponownie z portami tylko na `127.0.0.1` (PostgreSQL 5433, Mosquitto 1883, SeaweedFS 8333, OSRM 5001 i 5002, Gotenberg 3010). Port 9001 zniknął.
+- **Migracja 0015 i przeszyfrowanie TOTP** na `hulajnogi`, `hulajnogi_history` i `hulajnogi_load` (`pnpm db:with …`): w dwóch pierwszych przeszyfrowany jeden sekret TOTP, w trzeciej żadnego. Klucz TOTP i JWT są nowe, więc zalogowane sesje panelu i aplikacji trzeba odnowić. Przed kolejnym pomiarem trzeba ponowić `pnpm db:with hulajnogi_load pnpm load:prepare`, bo tokeny kont pomiarowych podpisał stary `JWT_SECRET`.
+- **`api-local` na roli aplikacji:**
+  - w bazie 6 połączeń `hulajnogi_app` i żadnego superużytkownika;
+  - pg-boss uruchomił kolejkę w przejętym schemacie, a partycje telemetrii powstały przez `SECURITY DEFINER`;
+  - `/health` zwraca `ok` z bazą i silnikiem dokumentów, a log pokazuje `Server listening at http://127.0.0.1:3001`;
+  - ostrzeżenie startowe wymienia tylko atrapy SMS, push i płatności.
+- **SeaweedFS z nowymi kluczami:** zapis, odczyt, nagłówek, lista i usunięcie przechodzą. Utworzenie zasobnika daje `AccessDenied`, a stare klucze z repozytorium `InvalidAccessKeyId`.
+- **`pnpm db:seed` na świeżej bazie** wypisał trzy linki aktywacji: administrator, dyspozytor, serwisant. Przy `NODE_ENV=production` odmawia.
+
+**Scenariusz demo**
+1. `docker ps`: porty tylko na `127.0.0.1`. Z innego komputera w sieci połączenie z 5433 albo 1883 się nie udaje.
+2. `docker compose exec postgres psql -U hulajnogi -d hulajnogi -c "UPDATE audit_log SET action='x'"` kończy się `AUDIT_LOG_APPEND_ONLY`.
+3. Jako rola aplikacji (`psql … "options=-c role=hulajnogi_app"`): `DROP TABLE users` i `DELETE FROM wallet_ledger` kończą się „permission denied”.
+4. `NODE_ENV= node apps/api/dist/main.js` (pusty tryb, czyli produkcja): start kończy się listą problemów konfiguracji.
+5. `pnpm db:seed` na nowej bazie wypisuje linki aktywacji zamiast wspólnego hasła.
+
+**Następny krok:** grupy 3–9 (bezpieczeństwo), zaczynając od grupy 3: uwierzytelnianie i ACL brokera MQTT (ADR 0078).

@@ -11,7 +11,7 @@ import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { totpCode } from '../src/auth/crypto/totp.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { asStaff, staffToken } from './helpers.js';
+import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_auth_api_${randomUUID().slice(0, 8)}`;
@@ -62,7 +62,7 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
         { slug: 'polityka-prywatnosci', name: 'Polityka', consentType: 'PRIVACY', title: 'Polityka', bodyMd: 'Treść' },
       ],
     });
-    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), MQTT_ENABLED: 'false', JOBS_ENABLED: 'false' }), {
+    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), API_DATABASE_URL: appDatabaseUrl(url), MQTT_ENABLED: 'false', JOBS_ENABLED: 'false' }), {
       logger: false,
     });
     await app.listen({ port: 0, host: '127.0.0.1' });

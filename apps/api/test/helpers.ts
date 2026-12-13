@@ -10,6 +10,16 @@ import type { JwtCodec } from '../src/auth/crypto/jwt.js';
  * z bazy (ADR 0035), więc testy modułów panelu nie muszą przechodzić całego logowania z TOTP; sam
  * przepływ logowania sprawdza `auth.e2e.test.ts`.
  */
+/**
+ * Adres bazy testowej dla API z rolą aplikacji (ADR 0083): właściciel z `role=hulajnogi_app` w parametrze `options`,
+ * więc testy działają na uprawnieniach aplikacji bez hasła roli, a brak uprawnienia kończy test błędem.
+ */
+export function appDatabaseUrl(databaseUrl: string | URL): string {
+  const url = new URL(databaseUrl.toString());
+  url.searchParams.set('options', '-c role=hulajnogi_app');
+  return url.toString();
+}
+
 export function staffToken(app: NestFastifyApplication, staffId: string): string {
   return app
     .get<JwtCodec>(JWT)

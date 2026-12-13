@@ -7,7 +7,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
-import { fundWallet } from './helpers.js';
+import { appDatabaseUrl, fundWallet } from './helpers.js';
 import { RentalsService } from '../src/rentals/rentals.service.js';
 import { DB } from '../src/database/database.module.js';
 import { JOBS, JobsService, workerOptions } from '../src/jobs/jobs.service.js';
@@ -45,7 +45,7 @@ describe.skipIf(!adminUrl)('API: zadania w tle (pg-boss)', () => {
     await pool.query(
       `UPDATE scooters SET online = true, battery_pct = 80, position = ST_SetSRID(ST_MakePoint(18.5, 50.0), 4326)`,
     );
-    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), MQTT_ENABLED: 'false' }), {
+    app = await createApp(loadConfig({ NODE_ENV: 'test', DATABASE_URL: url.toString(), API_DATABASE_URL: appDatabaseUrl(url), MQTT_ENABLED: 'false' }), {
       logger: false,
     });
     await app.init();
