@@ -15,11 +15,29 @@ import {
   RETURN_BLOCKERS,
   type RentalState,
 } from '@hulajnogi/core';
+import {
+  parseListQuery,
+  receiptsResource,
+  rentalEventsResource,
+  rentalsResource,
+  scooterCommandsResource,
+  scooterStatusHistoryResource,
+  type ListQuery,
+  type ResourceDefinition,
+} from '@hulajnogi/shared';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from './client.js';
 import { migrationsDir, runMigrations } from './migrator.js';
 import type { PlacesFile } from './places.js';
+import { runListQuery } from './admin/list-query.js';
+import {
+  rentalEventListSource,
+  scooterCommandListSource,
+  statusHistoryListSource,
+} from './repositories/admin-lists.repository.js';
+import { DrizzlePaymentRepository } from './repositories/payments.repository.js';
+import { DrizzleRentalRepository } from './repositories/rentals.repository.js';
 import { DrizzleZoneRepository } from './repositories/zones.repository.js';
 import { rethrowDatabaseRule } from './repositories/errors.js';
 import { DEV_NOTIFICATION_TEMPLATES, DEV_SPARE_PARTS, DEV_TARIFF, seedDatabase } from './seed.js';
@@ -98,6 +116,7 @@ describe.skipIf(!adminUrl)('baza danych', () => {
       '0017_otp_issue.sql',
       '0018_security_events.sql',
       '0019_report_performance.sql',
+      '0020_rest_performance.sql',
     ]);
     const second = await runMigrations(pool);
     expect(second.applied).toEqual([]);
@@ -872,6 +891,9 @@ describe.skipIf(!adminUrl)('baza danych', () => {
     );
     const nearby = await pool.query<{ id: string }>(`SELECT id FROM fn_nearest_scooters(18.5, 50.0, 3000, 100, 0)`);
     expect(nearby.rows.map((r) => r.id)).not.toContain(id);
+    // Strefy sprawdzane po sortowaniu (0020): limit wypełniają kolejne najbliższe hulajnogi poza strefą zakazu.
+    const firstTwo = await pool.query<{ id: string }>(`SELECT id FROM fn_nearest_scooters(18.5, 50.0, 3000, 2, 0)`);
+    expect(firstTwo.rows.map((r) => r.id)).toEqual(nearby.rows.slice(0, 2).map((r) => r.id));
     const near = await new DrizzleZoneRepository(createDb(pool)).near({ lat, lon }, 10);
     expect(near.filter((n) => n.inside).map((n) => n.zone.code)).toContain('Z-91');
     await pool.query(`DELETE FROM zones WHERE code = 'Z-91'`);
@@ -1961,5 +1983,120 @@ describe.skipIf(!adminUrl)('baza danych', () => {
     await pool.query(`UPDATE files SET status = 'DELETED', deleted_at = now() WHERE id = $1`, [file.rows[0]!.id]);
     const files = await pool.query(`SELECT status, attached FROM v_file_list WHERE id = $1`, [file.rows[0]!.id]);
     expect(files.rows[0]).toEqual({ status: 'DELETED', attached: false });
+  });
+
+  it('lista przejazdów: licznik z samej tabeli zgadza się z widokiem, z filtrami i wyszukiwaniem (0020)', async () => {
+    const rentals = new DrizzleRentalRepository(createDb(pool));
+    const since = new Date(Date.now() - 3_600_000).toISOString();
+    const cases: [string, string, unknown[]][] = [
+      ['', 'true', []],
+      [`startedAt.gte=${since}&sort=-startedAt`, 'started_at >= $1', [since]],
+      ['state=ENDED,EXPIRED', "state IN ('ENDED', 'EXPIRED')", []],
+      // Wyszukiwanie obejmuje pola klienta z widoku, więc licznik idzie po widoku.
+      ['q=Ola', "user_name ILIKE '%Ola%' OR user_phone ILIKE '%Ola%'", []],
+    ];
+    for (const [qs, where, params] of cases) {
+      const parsed = parseListQuery(rentalsResource, new URLSearchParams(qs));
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+      const list = await rentals.list({ ...parsed.query, pageSize: 1 });
+      const view = await pool.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM v_rental_details WHERE ${where}`,
+        params,
+      );
+      expect({ qs, total: list.total }).toEqual({ qs, total: view.rows[0]!.n });
+    }
+    expect((await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM rentals`)).rows[0]!.n).toBeGreaterThan(3);
+  });
+
+  it('listy komend, zdarzeń, historii stanów i paragonów: licznik z tabeli zgadza się z widokiem (0020)', async () => {
+    const db = createDb(pool);
+    const parse = (def: ResourceDefinition, qs: string): ListQuery => {
+      const parsed = parseListQuery(def, new URLSearchParams(qs));
+      if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+      return { ...parsed.query, pageSize: 1 };
+    };
+    const viewCount = async (view: string, where = 'true') =>
+      (await pool.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${view} WHERE ${where}`)).rows[0]!.n;
+    const day = new Date(Date.now() - 86_400_000);
+    const cases: [string, () => Promise<{ total: number }>, string, string][] = [
+      [
+        'komendy',
+        () => runListQuery(db, scooterCommandsResource, scooterCommandListSource, parse(scooterCommandsResource, '')),
+        'v_scooter_command_list',
+        'true',
+      ],
+      [
+        'komendy SENT',
+        () =>
+          runListQuery(
+            db,
+            scooterCommandsResource,
+            scooterCommandListSource,
+            parse(scooterCommandsResource, 'status=SENT'),
+          ),
+        'v_scooter_command_list',
+        "status = 'SENT'",
+      ],
+      [
+        'zdarzenia',
+        () => runListQuery(db, rentalEventsResource, rentalEventListSource, parse(rentalEventsResource, '')),
+        'v_rental_event_list',
+        'true',
+      ],
+      [
+        'zdarzenia zmiany stanu',
+        () =>
+          runListQuery(
+            db,
+            rentalEventsResource,
+            rentalEventListSource,
+            parse(rentalEventsResource, 'type=STATE_CHANGED'),
+          ),
+        'v_rental_event_list',
+        "type = 'STATE_CHANGED'",
+      ],
+      [
+        'historia',
+        () =>
+          runListQuery(
+            db,
+            scooterStatusHistoryResource,
+            statusHistoryListSource(),
+            parse(scooterStatusHistoryResource, ''),
+          ),
+        'v_scooter_status_history',
+        'true',
+      ],
+      [
+        'historia z okresem',
+        () =>
+          runListQuery(
+            db,
+            scooterStatusHistoryResource,
+            statusHistoryListSource({ from: day, to: new Date() }),
+            parse(scooterStatusHistoryResource, 'online=true'),
+          ),
+        'v_scooter_status_history',
+        `online AND valid_from < now() AND (valid_to IS NULL OR valid_to > '${day.toISOString()}')`,
+      ],
+      [
+        'paragony',
+        () => new DrizzlePaymentRepository(db).listReceipts(parse(receiptsResource, '')),
+        'v_receipt_list',
+        'true',
+      ],
+      [
+        'paragony sprzedaży',
+        () => new DrizzlePaymentRepository(db).listReceipts(parse(receiptsResource, 'kind=SALE')),
+        'v_receipt_list',
+        "kind = 'SALE'",
+      ],
+    ];
+    for (const [name, list, view, where] of cases) {
+      const total = (await list()).total;
+      expect({ name, total }).toEqual({ name, total: await viewCount(view, where) });
+    }
+    expect(await viewCount('v_scooter_status_history')).toBeGreaterThan(0);
+    expect(await viewCount('v_rental_event_list')).toBeGreaterThan(0);
   });
 });

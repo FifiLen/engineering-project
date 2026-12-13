@@ -2726,3 +2726,72 @@ Krok 6 planu, grupa 10. Pomiar z 27 listopada: podgląd za 366 dni `users` 7,5 s
 2. `pnpm db:with hulajnogi_load pnpm load:run reports` (przy `api-load` i `simulator-load`), zestawienie `pnpm load:report`.
 
 **Następny krok:** grupa 11, punkty REST ponad celem Q6 (pulpit, przejazdy w panelu, portfel, `nearby`, strefy): plany zapytań i indeksy.
+
+## Iteracja 9: grupa 11 poprawek, punkty REST w celu Q6 (13 grudnia 2026)
+
+Krok 6 planu, grupa 11. Pomiar Q6 z 13 grudnia (po grupach 5 i 6): p95 427 ms łącznie przy celu 300 ms, najwolniejsze pulpit (598 ms), portfel (536 ms) i lista przejazdów w panelu (526 ms).
+
+**Profilowanie**
+- **Bez obciążenia** wszystkie punkty mieszanki odpowiadały w 2–70 ms (sonda po kolei tymi samymi kontami). Pod obciążeniem nawet `GET /rentals/current` (2 ms) czekał około 90 ms, więc czas szedł na kolejkę, nie na pracę punktu.
+- **API nie było wąskim gardłem:** średnio 39% jednego rdzenia.
+- **Pula połączeń też nie:** próba z pulą 20 zamiast 10 dała ten sam wynik (p95 564 ms w przebiegu 60 s).
+- **Baza tak:** kontener PostgreSQL zużywał 772% CPU, czyli wszystkie 8 rdzeni.
+- **Rozkład czasu bazy** z dziennika zapytań (`log_min_duration_statement = 0` dla roli aplikacji tylko na bazie pomiarowej, na czas próby):
+  - lista przejazdów w panelu: 57% (strona 30%, licznik 27%);
+  - lista hulajnóg ze swoim licznikiem: 20%;
+  - `nearby`: 8%;
+  - pulpit: 6%.
+- **Przyczyny:**
+  - **Lista przejazdów:** sortuje `started_at desc nulls last, id asc` (puste na końcu i klucz rozstrzygający, ADR 0031). Indeksy przejazdów miały porządek `DESC` (puste na początku) bez `id`. Baza wyliczała więc `v_rental_details` (płatność, portfel, rozliczenie, problem) dla wszystkich pasujących przejazdów i dopiero sortowała. Licznik szedł po tym samym widoku z kilkunastoma złączeniami. Domyślny widok listy (`-createdAt`, bez filtra) trwał na bazie pomiarowej 2,3 s, licznik 0,9 s.
+  - **Lista hulajnóg:** `rentals_30d` w `v_fleet_status` przeglądał indeksem `ended_at` wszystkie zakończenia z 30 dni dla każdej hulajnogi na stronie (1,1 ms na wiersz).
+  - **Próg baterii:** planista wciągał `(SELECT fn_low_battery_threshold())` z `v_fleet_list` do wyrażenia każdego wiersza, więc cennik był czytany 501 razy (stan floty 6 ms zamiast 1,8 ms). Dotyczy listy, licznika, mapy floty i pulpitu.
+  - **`nearby`:** `fn_nearest_scooters` sprawdzał strefy zakazu i obszar działania dla każdej hulajnogi w promieniu (Rynek: około 370), choć potrzeba 50 najbliższych.
+
+**Co powstało**
+- **Migracja 0020:**
+  - indeksy przejazdów w porządku listy `(created_at|started_at DESC NULLS LAST, id)` i `(scooter_id, ended_at)`;
+  - `v_fleet_list` z barierą `OFFSET 0` przy progu baterii (te same kolumny);
+  - `fn_nearest_scooters`: kandydaci w `MATERIALIZED` posortowani po odległości, sprawdzenie stref tylko do wypełnienia limitu (5,1 → 2,0 ms).
+- **`ListSource.count`:** lżejsze źródło licznika w mechanizmie list. Licznik idzie po tabeli głównej widoku, gdy każde pole filtra i wyszukiwania ma tam kolumnę; inaczej po widoku. Dla przejazdów to tabela `rentals`: złączenia `v_rental_details` są po kluczach obcych `NOT NULL` albo zwracają najwyżej jeden wiersz (sprawdzone w katalogu bazy).
+- **Pozostałe listy:** sonda domyślnego widoku każdej z 47 list panelu na bazie pomiarowej wskazała jeszcze cztery listy z tym samym problemem:
+  - historia stanów 51 s (przyczyna ze złączeń bocznych liczona dla 394 tys. przedziałów, w stronie i w liczniku);
+  - paragony 1,8 s (plus licznik korekt bez indeksu: 21 ms na wiersz);
+  - zdarzenia przejazdów 0,6 s;
+  - komendy 0,4 s.
+
+  Dostały indeksy w porządku listy (paragony też indeks `corrects_receipt_id`) i licznik z tabeli. Teraz każda z nich trwa około 0,15 s, a najwolniejszy domyślny widok listy to strefy (0,21 s).
+- **Zgodność wyników:**
+  - nowe `v_fleet_list` i `fn_nearest_scooters` porównane ze starymi `EXCEPT ALL` w jednej migawce `REPEATABLE READ` (501 hulajnóg, cztery punkty i promienie): 0 różnic;
+  - testy bazy porównują licznik listy z `count(*)` widoku dla przejazdów (z filtrami i wyszukiwaniem) oraz komend, zdarzeń, historii stanów z okresem i paragonów;
+  - test stref sprawdza, że limit `fn_nearest_scooters` wypełniają dalsze hulajnogi, gdy najbliższa stoi w strefie zakazu.
+- **Pomiar a limit żądań:** po przyspieszeniu pętla autocannon bez przerw wysyła około 15 żądań/s na konto, ponad limit 600 na minutę (ADR 0079). Odpowiedzi `429` w próbie były natychmiastowe i zaniżyłyby wynik. Kontrola Q6 wymaga zera `429`, więc `api-load` ma `RATE_LIMIT_PER_MIN=12000`, jak wcześniej `RATE_LIMIT_AUTH_PER_MIN=1000` dla Q9. Ogranicznik dalej liczy każde żądanie.
+
+**Pomiar** (`load:run q6 --runs 3`, 50 połączeń przez 3 min, tło Q5 z 500 hulajnogami, wyniki `docs/obrona/pomiary/2026-12-13-q6-*.json`):
+
+| | przed | po (3 przebiegi) |
+|---|---|---|
+| p95 wszystkich żądań | 427 ms | 114–118 ms |
+| żądań na sekundę | 241 | 759–773 |
+| `GET /admin/dashboard/summary` p95 | 598 ms | 154–160 ms |
+| `GET /me/wallet` p95 | 536 ms | 141–149 ms |
+| `GET /admin/rentals` p95 | 526 ms | 74–75 ms |
+| `GET /scooters/nearby` p95 | 405 ms | 98–103 ms |
+| `GET /zones` p95 | 382 ms | 97–103 ms |
+
+Q6 zaliczony 3/3, bez `5xx`, `429` i błędów połączeń. API zużywa średnio 60% rdzenia. Pamięć API urosła w pierwszym przebiegu z 371 do 608 MB i dalej stała (sterta przy trzykrotnie większym ruchu).
+
+**Uściślenia przy wdrożeniu**
+- **Bez ADR, bez pamięci podręcznej:** plan dopuszczał pamięć podręczną pulpitu, ale nie była potrzebna. Indeksy i licznik nie zmieniają kontraktu.
+- **Zostawione indeksy:** stare indeksy `rentals_created_idx` i `rentals_started_idx` zostają. Używają ich raporty i zadania, a zysk z ich usunięcia przy małej liczbie zapisów przejazdów jest pomijalny.
+- **Tabela `scooters`:** jest mocno rozdęta przez telemetrię (4705 martwych wierszy na 501 żywych). Aktualizacje nie są HOT, bo zmieniają kolumny z indeksami (`position`, `last_seen_at`). Autovacuum nadąża, więc to zostaje bez zmian.
+- **Szybkie filtry list:** liczniki (`facets`) historii stanów po przyczynie dalej liczą widok dla wszystkich przedziałów. Panel pyta o historię tylko z filtrem hulajnogi (karta), więc to nie jest ścieżka użytkownika.
+- **Ponowne wykonanie migracji:** migracja 0020 była w trakcie pracy wykonana na bazach `hulajnogi` i `hulajnogi_load` w krótszej wersji. Przed zatwierdzeniem usunąłem jej indeksy i wpis w `schema_migrations` i wykonałem ją ponownie (także na `hulajnogi_history`).
+- **Sprzątanie po pomiarze:** dziennik zapytań bazy pomiarowej wrócił do ustawień domyślnych.
+
+**Testy:** pełny przebieg 1055 testów (shared 165, core 344, simulator 54, db 136, api 356), lint i typecheck przechodzą. Schemat Drizzle z `db:pull` przeniesiony ręcznie (osiem indeksów i `v_fleet_list`): pełny wynik przestawiał kolejność pliku i mieszał klasy operatorów w indeksach wielokolumnowych.
+
+**Scenariusz demo**
+1. Panel → Przejazdy, domyślny widok na bazie z historią: lista od razu, także na ostatniej stronie.
+2. `pnpm db:with hulajnogi_load pnpm load:run q6` przy `api-load` i `simulator-load`, zestawienie `pnpm load:report`.
+
+**Następny krok:** grupa 12, kolory, kontrast i test tokenów interfejsu (U1, U9, U25, ADR 0087).

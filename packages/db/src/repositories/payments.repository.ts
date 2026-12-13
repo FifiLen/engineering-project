@@ -46,6 +46,7 @@ import { sql } from 'drizzle-orm';
 import { runListQuery, type ListSource } from '../admin/list-query.js';
 import type { DbExecutor } from '../client.js';
 import {
+  receipts,
   vPaymentList,
   vPaymentMethods,
   vPaymentWebhookEvents,
@@ -169,6 +170,26 @@ const receiptsSource: ListSource<Fields<typeof receiptsResource>> = {
     correctsReceiptId: vReceiptList.correctsReceiptId,
     correctsNumber: vReceiptList.correctsNumber,
     corrections: vReceiptList.corrections,
+  },
+  // Złączenia `v_receipt_list` są po kluczu głównym albo zwracają jeden wiersz (suma VAT), więc licznik bez filtrów
+  // po polach z innych tabel idzie po samej tabeli paragonów (grupa 11 iteracji 9).
+  count: {
+    from: receipts,
+    columns: {
+      id: receipts.id,
+      number: receipts.number,
+      kind: receipts.kind,
+      issuedAt: receipts.issuedAt,
+      userId: receipts.userId,
+      buyerName: receipts.buyerName,
+      buyerPhone: receipts.buyerPhone,
+      rentalId: receipts.rentalId,
+      paymentId: receipts.paymentId,
+      refundId: receipts.refundId,
+      paymentSource: receipts.paymentSource,
+      totalAmount: receipts.totalAmount,
+      correctsReceiptId: receipts.correctsReceiptId,
+    },
   },
 };
 

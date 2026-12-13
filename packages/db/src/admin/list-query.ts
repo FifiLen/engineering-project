@@ -20,6 +20,12 @@ export interface ListSource<F extends string> {
   id: AnyPgColumn | readonly AnyPgColumn[];
   /** Warunek stały źródła, np. ukrycie rekordów usuniętych. */
   where?: SQL;
+  /**
+   * Lżejsze źródło licznika `total`, gdy widok listy dokłada kolumny złączeniami, które nie zmieniają liczby wierszy
+   * (klucz obcy `NOT NULL`, złączenie z co najwyżej jednym wierszem). Używane tylko wtedy, gdy każde pole filtra
+   * i wyszukiwania ma tu kolumnę; inaczej licznik idzie po `from` (grupa 11 iteracji 9).
+   */
+  count?: { from: PgView | PgTable; columns: Partial<ColumnMap<F>>; where?: SQL };
 }
 
 const escapeLike = (value: string) => value.replace(/[\\%_]/g, (c) => `\\${c}`);
@@ -71,6 +77,18 @@ function normalize<F extends string>(def: ResourceDefinition<F>, row: Record<str
   return row as Record<F, unknown>;
 }
 
+/** Lżejsze źródło licznika, gdy pokrywa wszystkie pola filtrów i wyszukiwania zapytania. */
+function lighterCountSource<F extends string>(
+  def: ResourceDefinition<F>,
+  source: ListSource<F>,
+  query: ListQuery,
+): ListSource<F>['count'] | undefined {
+  const light = source.count;
+  if (!light) return undefined;
+  const needed = [...query.filters.map((f) => f.field as F), ...(query.q ? def.search : [])];
+  return needed.every((name) => light.columns[name] !== undefined) ? light : undefined;
+}
+
 export async function runListQuery<F extends string, T = Record<F, unknown>>(
   db: DbExecutor,
   def: ResourceDefinition<F>,
@@ -79,14 +97,19 @@ export async function runListQuery<F extends string, T = Record<F, unknown>>(
 ): Promise<ListResponse<T>> {
   const fields = def.fields as Record<string, FieldDefinition>;
   const columns = source.columns as Record<string, AnyPgColumn>;
-  const conditions = (skipField?: string): SQL | undefined =>
+  const conditionsFor = (
+    cols: Record<string, AnyPgColumn>,
+    base: SQL | undefined,
+    skipField?: string,
+  ): SQL | undefined =>
     and(
-      source.where,
-      query.q ? searchCondition(def, source.columns, query.q) : undefined,
+      base,
+      query.q ? searchCondition(def, cols as ColumnMap<F>, query.q) : undefined,
       ...query.filters
         .filter((f) => f.field !== skipField)
-        .map((f) => filterCondition(columns[f.field]!, fields[f.field]!, f)),
+        .map((f) => filterCondition(cols[f.field]!, fields[f.field]!, f)),
     );
+  const conditions = (skipField?: string) => conditionsFor(columns, source.where, skipField);
 
   const where = conditions();
   const orderBy = [
@@ -104,13 +127,16 @@ export async function runListQuery<F extends string, T = Record<F, unknown>>(
       .orderBy(...orderBy)
       .limit(query.pageSize)
       .offset(offset);
+  const countSource = lighterCountSource(def, source, query);
   const total = () =>
     query.withTotal === false
       ? Promise.resolve(null)
       : db
           .select({ total: count() })
-          .from(source.from)
-          .where(where)
+          .from(countSource?.from ?? source.from)
+          .where(
+            countSource ? conditionsFor(countSource.columns as Record<string, AnyPgColumn>, countSource.where) : where,
+          )
           .then((r) => r[0]!.total);
   const facet = (name: string) =>
     db

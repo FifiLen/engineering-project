@@ -393,6 +393,8 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 
 **Wynik grupy 10** (13 grudnia 2026): profil podglądu w migawce pokazał, że czas leży w trzech funkcjach SQL, a praca core zajmuje kilka milisekund. Wcześniejsze 0,3 s z psql było zaniżone, bo `count(*)` na wstawionej funkcji SQL pomija nieużyte kolumny. Przyczyną było sformułowanie zapytań, nie obciążenie, więc ADR 0081 nie powstaje. Migracja 0019 i zestawienie po modelach w core: `users` 7,5 → 0,5 s, `fleet_usage` 3,1 → 1,7 s; szczegóły w [dzienniku](../dziennik.md).
 
+**Wynik grupy 11** (13 grudnia 2026): pod obciążeniem Q6 baza zużywała 8 rdzeni kontenera, a większa pula połączeń nie pomogła. Przyczyną były plany zapytań. Lista przejazdów w panelu brała 57% czasu bazy: żaden indeks nie pasował do sortowania listy, a licznik szedł po widoku z kilkunastoma złączeniami. Migracja 0020 i licznik z samej tabeli dały p95 115 ms przy 770 żądaniach/s (3/3). Przy okazji domyślne widoki czterech innych list spadły z 0,4–51 s do 0,15 s. Bez ADR, bez pamięci podręcznej pulpitu.
+
 **Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).
 
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).

@@ -189,3 +189,9 @@ Od iteracji 8 ([ADR 0074](../adr/0074-historia-stanow-hulajnogi.md)): `scooter_s
 
 ## 8.21. Dane historyczne
 Od iteracji 8 ([ADR 0075](../adr/0075-dane-historyczne-do-demonstracji.md)): `pnpm db:history` generuje deterministycznie z ziarna 90 dób (ok. 200 przejazdów na dobę z rytmem dobowym i tygodniowym) na świeżej bazie po `SEED_SAMPLE_RENTALS=0 pnpm db:seed`. Wiersze mają jawne czasy, a kwoty, pozycje paragonów i salda liczy core, więc wyzwalacze bazy (ciągłość salda, tylko do dopisywania, geometria, stany) działają bez zmian. Generator nie przechodzi przez API ani procedury `sp_wallet_post` i `sp_issue_receipt`, dlatego na końcu 17 kontroli spójności sprawdza salda, paragony, płatności, zwroty, magazyn i historię stanów. Usunięcie danych to nowa baza.
+
+## 8.22. Wydajność list panelu
+Od iteracji 9 (grupa 11 poprawek, migracja 0020). Mechanizm list ([ADR 0031](../adr/0031-wzorzec-widoku-tabeli-w-panelu.md)) sortuje `pole desc nulls last` z kluczem `id` na końcu i liczy `total` tym samym warunkiem co stronę.
+- **Indeks w porządku listy:** lista na dużej tabeli dostaje indeks zgodny z sortowaniem domyślnym, np. `(created_at DESC NULLS LAST, id)`. Indeks `DESC` bez `NULLS LAST` i bez `id` nie pasuje, więc baza wylicza widok listy dla wszystkich wierszy i dopiero sortuje (przejazdy 2,3 s, historia stanów 51 s na danych z 366 dni). Z pasującym indeksem czyta tylko jedną stronę.
+- **Licznik z tabeli:** `ListSource.count` wskazuje tabelę główną widoku z kolumnami, które ma ona sama. Licznik idzie tamtędy, gdy każde pole filtra i wyszukiwania ma tam kolumnę. Wolno go podać tylko wtedy, gdy złączenia widoku nie zmieniają liczby wierszy: klucz obcy `NOT NULL` albo złączenie z co najwyżej jednym wierszem. Test w `db.test.ts` porównuje licznik listy z `count(*)` widoku.
+- **Liczniki szybkich filtrów** (`facets`) dalej idą po widoku, bo grupują po polach wyliczanych.

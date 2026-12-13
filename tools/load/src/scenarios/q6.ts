@@ -3,6 +3,10 @@
  * 70% punktów klienta i 30% panelu, kolejka 20 żądań w proporcjach mieszanki. Czas każdego żądania mierzymy
  * też osobno (od `setupRequest` do `onResponse`; połączenie ma jedno żądanie w toku), żeby mieć p95 według punktu.
  * Zaliczony przy p95 łącznie i każdego punktu poniżej 300 ms i braku 5xx.
+ *
+ * Pętla autocannon nie ma przerw między żądaniami, więc po przyspieszeniu API (grupa 11 iteracji 9, około 770 żądań/s)
+ * jedno konto wysyła ponad 600 żądań na minutę (`RATE_LIMIT_PER_MIN`). `api-load` ma wyższy limit, żeby szybkie
+ * odpowiedzi `429` nie zaniżały wyniku; ogranicznik dalej liczy każde żądanie, a kontrola wymaga zera `429`.
  */
 import autocannon from 'autocannon';
 import { customerTokens, operatorTokens, staffToken } from '../accounts.js';

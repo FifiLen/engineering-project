@@ -60,6 +60,21 @@ const listSource: ListSource<RentalField> = {
     settlement: vRentalDetails.settlement,
     paidAmount: vRentalDetails.paidAmount,
   },
+  // Złączenia `v_rental_details` nie zmieniają liczby wierszy (klucze obce `NOT NULL`, reszta co najwyżej jeden
+  // wiersz), więc licznik bez filtrów po polach z innych tabel idzie po samej tabeli przejazdów.
+  count: {
+    from: rentals,
+    columns: {
+      id: rentals.id,
+      number: rentals.number,
+      state: rentals.state,
+      userId: rentals.userId,
+      scooterId: rentals.scooterId,
+      createdAt: rentals.createdAt,
+      startedAt: rentals.startedAt,
+      endedAt: rentals.endedAt,
+    },
+  },
 };
 
 /** Lista identyfikatorów do `IN (…)` w zapytaniu z aliasem tabeli (bez kolumny schematu Drizzle). */

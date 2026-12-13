@@ -35,6 +35,9 @@ import { and, eq, gt, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import { runListQuery, type ListSource } from '../admin/list-query.js';
 import type { DbExecutor } from '../client.js';
 import {
+  rentalEvents,
+  scooterCommands,
+  scooterStatusHistory,
   vConsentList,
   vOtpCodeList,
   vPaymentCustomerList,
@@ -105,16 +108,47 @@ export const savedPlaceListSource: ListSource<Fields<typeof savedPlacesResource>
   columns: columns(vSavedPlaceList, keys(savedPlacesResource)),
 };
 
+// Licznik bez filtrów po polach z innych tabel idzie po samej tabeli (grupa 11 iteracji 9): złączenia widoków
+// nie zmieniają liczby wierszy (klucz obcy `NOT NULL` do hulajnogi albo przejazdu, reszta po kluczu głównym).
 export const scooterCommandListSource: ListSource<Fields<typeof scooterCommandsResource>> = {
   from: vScooterCommandList,
   id: vScooterCommandList.id,
   columns: columns(vScooterCommandList, keys(scooterCommandsResource)),
+  count: {
+    from: scooterCommands,
+    columns: {
+      id: scooterCommands.id,
+      scooterId: scooterCommands.scooterId,
+      type: scooterCommands.type,
+      source: scooterCommands.source,
+      zoneId: scooterCommands.zoneId,
+      issuedByStaff: scooterCommands.issuedByStaff,
+      rentalId: scooterCommands.rentalId,
+      status: scooterCommands.status,
+      ackReason: scooterCommands.ackReason,
+      sentAt: scooterCommands.sentAt,
+      ackedAt: scooterCommands.ackedAt,
+      expiresAt: scooterCommands.expiresAt,
+    },
+  },
 };
 
 export const rentalEventListSource: ListSource<Fields<typeof rentalEventsResource>> = {
   from: vRentalEventList,
   id: vRentalEventList.id,
   columns: columns(vRentalEventList, keys(rentalEventsResource)),
+  count: {
+    from: rentalEvents,
+    columns: {
+      id: rentalEvents.id,
+      rentalId: rentalEvents.rentalId,
+      type: rentalEvents.type,
+      fromState: rentalEvents.fromState,
+      toState: rentalEvents.toState,
+      zoneId: rentalEvents.zoneId,
+      createdAt: rentalEvents.createdAt,
+    },
+  },
 };
 
 // Obecność ma klucz (hulajnoga, strefa), a sterowanie strefami jeden wiersz na hulajnogę w przejeździe.
@@ -146,11 +180,29 @@ type HistoryField = Fields<typeof scooterStatusHistoryResource>;
  */
 export function statusHistoryListSource(overlap?: { from: Date; to: Date }): ListSource<HistoryField> {
   const v = vScooterStatusHistory;
+  const h = scooterStatusHistory;
   return {
     from: v,
     id: v.id,
     columns: columns(v, keys(scooterStatusHistoryResource)),
     where: overlap ? and(lt(v.validFrom, overlap.to), or(isNull(v.validTo), gt(v.validTo, overlap.from))) : undefined,
+    // Licznik po samej tabeli z warunkiem widoku (przedziały niepuste): przyczyny w widoku to złączenia boczne
+    // z jednym wierszem, a ich wyliczenie dla 394 tys. przedziałów trwało 51 s (grupa 11 iteracji 9).
+    count: {
+      from: h,
+      columns: {
+        id: h.id,
+        scooterId: h.scooterId,
+        status: h.status,
+        online: h.online,
+        validFrom: h.validFrom,
+        validTo: h.validTo,
+      },
+      where: and(
+        or(isNull(h.validTo), gt(h.validTo, h.validFrom)),
+        overlap ? and(lt(h.validFrom, overlap.to), or(isNull(h.validTo), gt(h.validTo, overlap.from))) : undefined,
+      ),
+    },
   };
 }
 

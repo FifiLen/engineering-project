@@ -515,6 +515,11 @@ export const scooterCommands = pgTable(
       table.sentAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
     index('scooter_commands_sent_idx').using('btree', table.sentAt.desc().nullsFirst().op('timestamptz_ops')),
+    index('scooter_commands_sent_list_idx').using(
+      'btree',
+      table.sentAt.desc().nullsLast().op('timestamptz_ops'),
+      table.id.asc().nullsLast().op('uuid_ops'),
+    ),
     index('scooter_commands_zone_idx')
       .using('btree', table.zoneId.asc().nullsLast().op('uuid_ops'))
       .where(sql`(zone_id IS NOT NULL)`),
@@ -670,6 +675,11 @@ export const rentalEvents = pgTable(
   },
   (table) => [
     index('rental_events_created_idx').using('btree', table.createdAt.desc().nullsFirst().op('timestamptz_ops')),
+    index('rental_events_list_idx').using(
+      'btree',
+      table.createdAt.desc().nullsLast().op('timestamptz_ops'),
+      table.id.desc().nullsLast().op('int8_ops'),
+    ),
     index('rental_events_rental_idx').using(
       'btree',
       table.rentalId.asc().nullsLast().op('timestamptz_ops'),
@@ -805,6 +815,23 @@ export const rentals = pgTable(
     index('rentals_started_idx')
       .using('btree', table.startedAt.asc().nullsLast().op('timestamptz_ops'))
       .where(sql`(started_at IS NOT NULL)`),
+    index('rentals_started_list_idx').using(
+      'btree',
+      table.startedAt.desc().nullsLast().op('timestamptz_ops'),
+      table.id.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('rentals_created_list_idx').using(
+      'btree',
+      table.createdAt.desc().nullsLast().op('timestamptz_ops'),
+      table.id.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('rentals_scooter_ended_idx')
+      .using(
+        'btree',
+        table.scooterId.asc().nullsLast().op('uuid_ops'),
+        table.endedAt.asc().nullsLast().op('timestamptz_ops'),
+      )
+      .where(sql`(ended_at IS NOT NULL)`),
     index('rentals_state_created_idx').using(
       'btree',
       table.state.asc().nullsLast().op('enum_ops'),
@@ -1591,6 +1618,14 @@ export const receipts = pgTable(
   },
   (table) => [
     index('receipts_issued_idx').using('btree', table.issuedAt.asc().nullsLast().op('timestamptz_ops')),
+    index('receipts_issued_list_idx').using(
+      'btree',
+      table.issuedAt.desc().nullsLast().op('timestamptz_ops'),
+      table.id.asc().nullsLast().op('uuid_ops'),
+    ),
+    index('receipts_corrects_idx')
+      .using('btree', table.correctsReceiptId.asc().nullsLast().op('uuid_ops'))
+      .where(sql`(corrects_receipt_id IS NOT NULL)`),
     uniqueIndex('receipts_one_sale_per_rental')
       .using('btree', table.rentalId.asc().nullsLast().op('uuid_ops'))
       .where(sql`((kind = 'SALE'::receipt_kind) AND (rental_id IS NOT NULL))`),
@@ -2326,6 +2361,11 @@ export const scooterStatusHistory = pgTable(
       'btree',
       table.scooterId.asc().nullsLast().op('uuid_ops'),
       table.validFrom.desc().nullsFirst().op('timestamptz_ops'),
+    ),
+    index('scooter_status_history_list_idx').using(
+      'btree',
+      table.validFrom.desc().nullsLast().op('timestamptz_ops'),
+      table.id.asc().nullsLast().op('int8_ops'),
     ),
     foreignKey({
       columns: [table.scooterId],
@@ -3139,7 +3179,7 @@ export const vFleetList = pgView('v_fleet_list', {
   statusReason: scooterStatusReason('status_reason'),
   statusChangedAt: timestamp('status_changed_at', { withTimezone: true, mode: 'date' }),
 }).as(
-  sql`SELECT f.id, f.number, f.serial_number, f.variant, f.status, f.online, f.battery_pct, f."position", f.last_seen_at, f.firmware, f.odometer_m, f.model_id, f.model_code, f.model_name, f.rental_id, f.rental_number, f.rental_state, f.rental_user_id, f.parking_zone_code, f.parking_zone_name, f.open_tickets, f.open_service_tasks, f.rentals_30d, fn_fleet_status(f.status, f.online, f.battery_pct, t.threshold) AS fleet_status, st_y(f."position") AS lat, st_x(f."position") AS lon, m.range_km AS model_range_km, s.version, s.status_reason, s.status_changed_at FROM v_fleet_status f JOIN scooters s ON s.id = f.id JOIN scooter_models m ON m.id = f.model_id CROSS JOIN ( SELECT fn_low_battery_threshold() AS threshold) t`,
+  sql`SELECT f.id, f.number, f.serial_number, f.variant, f.status, f.online, f.battery_pct, f."position", f.last_seen_at, f.firmware, f.odometer_m, f.model_id, f.model_code, f.model_name, f.rental_id, f.rental_number, f.rental_state, f.rental_user_id, f.parking_zone_code, f.parking_zone_name, f.open_tickets, f.open_service_tasks, f.rentals_30d, fn_fleet_status(f.status, f.online, f.battery_pct, t.threshold) AS fleet_status, st_y(f."position") AS lat, st_x(f."position") AS lon, m.range_km AS model_range_km, s.version, s.status_reason, s.status_changed_at FROM v_fleet_status f JOIN scooters s ON s.id = f.id JOIN scooter_models m ON m.id = f.model_id CROSS JOIN ( SELECT fn_low_battery_threshold() AS threshold OFFSET 0) t`,
 );
 
 export const vRentalTimeline = pgView('v_rental_timeline', {
