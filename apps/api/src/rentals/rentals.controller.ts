@@ -38,7 +38,10 @@ export class RentalsController {
   }
 
   @Get('scooters/by-number/:number')
-  @ApiOperation({ summary: 'Hulajnoga po numerze z kodu QR albo wpisanym ręcznie, z przyczyną niedostępności' })
+  @ApiOperation({
+    summary:
+      'Hulajnoga po numerze z kodu QR albo wpisanym ręcznie, z przyczyną niedostępności; położenie zajętej hulajnogi tylko dla jej klienta',
+  })
   byNumber(@CurrentCustomer() customer: CustomerPrincipal, @Param('number', numberParam) number: number) {
     return this.rentals.scooterByNumber(customer.userId, number);
   }

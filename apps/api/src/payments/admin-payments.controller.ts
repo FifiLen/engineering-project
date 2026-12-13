@@ -202,9 +202,12 @@ export class AdminPaymentsController {
 
   @RequirePermission('payments.read')
   @Get('users/:id/wallet')
-  @ApiOkResponse({ description: 'Portfel klienta: saldo, zgodność z księgą, zaległości, karty' })
-  wallet(@Param('id', idParam) id: string) {
-    return this.payments.customerWallet(id);
+  @ApiOkResponse({
+    description:
+      'Portfel klienta: saldo, zgodność z księgą, zaległości, karty; bez users.read karty bez imienia i telefonu',
+  })
+  wallet(@CurrentStaff() staff: StaffPrincipal, @Param('id', idParam) id: string) {
+    return this.payments.customerWallet(staff.staffId, id);
   }
 
   @RequirePermission('wallet.adjust')

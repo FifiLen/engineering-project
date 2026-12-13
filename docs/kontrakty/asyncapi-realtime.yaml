@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Zdarzenia na żywo (Socket.IO)
-  version: 1.8.0
+  version: 1.8.1
   description: |
     Kontrakt zdarzeń Socket.IO między backendem a panelem operatora i aplikacją (ADR 0012).
     Operacje opisane z perspektywy backendu. Typy w kodzie: packages/shared/src/realtime.ts.
@@ -59,6 +59,9 @@ info:
     * 1.8.0 (iteracja 9, ADR 0080): sesja sprawdzana przy połączeniu i subskrypcji, pokój session:{familyId},
       zdarzenie session.ended (pokoje staff:{id}, user:{id} i session:{familyId}) z powodem rozłączenia:
       token_expired, permissions_changed, session_revoked, account_inactive albo account_blocked.
+    * 1.8.1 (iteracja 9, S11): rentals.changed bez users.read ma userName i userPhone równe null, jak
+      GET /admin/rentals; pełny wiersz idzie do wewnętrznego pokoju rentals:customer-data, do którego gniazdo
+      z users.read dołącza przy rentals.subscribe. Kształt ładunku bez zmian.
 
 servers:
   lokalny:
@@ -80,7 +83,10 @@ channels:
 
   rentals:
     address: rentals
-    description: Pokój panelu ze zmianami przejazdów (lista, szczegóły, oś czasu)
+    description: >-
+      Pokój panelu ze zmianami przejazdów (lista, szczegóły, oś czasu). Bez users.read wiersz przychodzi bez danych
+      klienta (userName, userPhone = null); z users.read gniazdo jest też w pokoju rentals:customer-data i dostaje
+      pełny wiersz, jeden raz (od 1.8.1, S11).
     messages:
       subscribe:
         $ref: '#/components/messages/RentalsSubscribe'
@@ -417,7 +423,9 @@ components:
     RentalsChanged:
       name: rentals.changed
       payload:
-        description: RentalListItem z packages/shared/src/admin/rentals.ts (te same pola co GET /admin/rentals)
+        description: >-
+          RentalListItem z packages/shared/src/admin/rentals.ts (te same pola co GET /admin/rentals, także maskowanie
+          danych klienta bez users.read)
         type: object
         required: [id, number, state, hasProblem, scooterNumber, pendingCommand]
         properties:

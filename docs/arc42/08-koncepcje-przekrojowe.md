@@ -18,6 +18,10 @@ Użytkownicy logują się kodem SMS i dostają krótki token dostępowy (15 min)
 - **Koniec sesji od razu:** wylogowanie, „Unieważnij sesje”, unieważnienie z listy, reset TOTP, nowy e-mail, dezaktywacja i ponowne użycie tokenu odświeżającego wołają po zatwierdzeniu `SessionRevocations.ended`. Usługa czyści pamięć w instancji i rozłącza gniazda. Inne instancje widzą zmianę najpóźniej po 10 s, a ich gniazda rozłącza zegar tokenu.
 - **Klient:** token REST bez zmian (pytanie 5 planu iteracji 9); sesję klienta sprawdza tylko bramka Socket.IO przy połączeniu.
 
+**Dane klienta i położenie (od iteracji 9, poprawki S9, S10, S11, S24):**
+- **Położenie hulajnogi dla klienta:** `GET /scooters/by-number/{numer}` podaje `lat`/`lon` zajętej hulajnogi (`RESERVED`, `IN_USE`) tylko klientowi z jej rezerwacją albo przejazdem (`customerSeesScooterPosition` w core). Numer jest na naklejce, a numery są kolejne, więc inaczej dałoby się śledzić cudzy przejazd.
+- **Bez `users.read`** w panelu nie ma imienia, nazwiska ani telefonu klienta także w analizie wpływu strefy (`GET /admin/zones/{id}`, `POST /admin/zones/impact`), w karcie portfela (`GET /admin/users/{id}/wallet`, karty) i w wyniku zwrotu salda. Tak samo działa zdarzenie `rentals.changed`: pełny wiersz trafia tylko do pokoju `rentals:customer-data`, do którego gniazdo z `users.read` dołącza przy subskrypcji przejazdów.
+
 **Aktor systemu w dzienniku audytu (od iteracji 6, [ADR 0055](../adr/0055-zgloszenia-i-proces-serwisowy.md)):** zmiany bez operatora zapisuje system z `actor = SYSTEM` i `staff_id = NULL` (`CHECK ((actor = 'STAFF') = (staff_id IS NOT NULL))`). Tak zapisują się:
 - zgłoszenia automatyczne i ich automatyczne zamknięcie;
 - automatyczne `MAINTENANCE` po przejeździe (wyzwalacz `scooters_status`, wpis `scooter.sent_to_service`);
@@ -66,6 +70,7 @@ Od iteracji 8 ([kontrakt Socket.IO 1.7.0](../kontrakty/asyncapi-realtime.yaml)) 
 
 Od iteracji 9 ([kontrakt Socket.IO 1.8.0](../kontrakty/asyncapi-realtime.yaml), [ADR 0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)):
 - **Połączenie i subskrypcja:** połączenie wymaga aktywnej sesji z tokenu (operator także aktywnego konta), a subskrypcja pokoju sprawdza sesję jak REST i czeka na wynik uwierzytelnienia gniazda;
+- **Dane klienta w `rentals.changed`** (kontrakt 1.8.1, S11): bez `users.read` wiersz przychodzi z `userName` i `userPhone` równymi `null`, a gniazdo z `users.read` jest też w pokoju `rentals:customer-data` i dostaje pełny wiersz jeden raz (`except`);
 - **Pokój sesji:** gniazdo dołącza do `session:{familyId}`, więc unieważnienie jednej sesji rozłącza tylko jej gniazda;
 - **Rozłączanie:** serwer rozłącza gniazdo po `exp` tokenu (`token_expired`), po końcu sesji (`session_revoked`), dezaktywacji (`account_inactive`), zmianie ról albo odebraniu uprawnienia roli (`permissions_changed`) i blokadzie klienta (`account_blocked`). Powód przychodzi w `session.ended` tuż przed rozłączeniem;
 - **Klienci:** panel obsługuje rozłączenie w jednym miejscu dla każdego gniazda (`followServerDisconnects` w `apps/web/lib/realtime.ts`, także mapa floty). Aplikacja po rozłączeniu odświeża token jak dotąd, a po końcu sesji odświeżenie się nie udaje.

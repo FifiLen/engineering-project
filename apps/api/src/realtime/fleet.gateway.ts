@@ -1,5 +1,6 @@
 import {
   FLEET_ROOM,
+  RENTALS_CUSTOMER_DATA_ROOM,
   RENTALS_ROOM,
   SERVICE_ROOM,
   SIMULATOR_ROOM,
@@ -14,6 +15,8 @@ import {
   type DocumentReady,
   type FleetMapScooter,
   type NotificationView,
+  personalFields,
+  rentalsResource,
   type RentalListItem,
   type RentalView,
   type ReportReady,
@@ -42,6 +45,7 @@ import type { JwtCodec, TokenClaims, TokenType } from '../auth/crypto/jwt.js';
 import { type SessionEnd, SessionRevocations } from '../auth/session-revocations.service.js';
 import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
 import { CONFIG, type AppConfig } from '../config.js';
+import { withoutCustomerData } from '../common/list-masking.js';
 import { DB } from '../database/database.module.js';
 
 interface SocketData {
@@ -50,6 +54,8 @@ interface SocketData {
   /** `sid` z tokenu operatora: subskrypcja pokoju sprawdza sesję jak REST (ADR 0080). */
   sessionId?: string;
 }
+
+const RENTAL_PERSONAL_FIELDS = personalFields(rentalsResource) as (keyof RentalListItem & string)[];
 
 function tryVerify(jwt: JwtCodec, token: string, type: TokenType, now: Date): TokenClaims | null {
   try {
@@ -163,8 +169,13 @@ export class FleetGateway implements OnGatewayConnection {
   }
 
   @SubscribeMessage('rentals.subscribe')
-  subscribeRentals(@ConnectedSocket() socket: ClientSocket): Promise<SubscribeAck> {
-    return this.joinStaffRoom(socket, RENTALS_ROOM, 'rentals.read');
+  async subscribeRentals(@ConnectedSocket() socket: ClientSocket): Promise<SubscribeAck> {
+    const ack = await this.joinStaffRoom(socket, RENTALS_ROOM, 'rentals.read');
+    // Dane klienta w zdarzeniu tylko z `users.read`, jak w REST (S11); zmiana ról rozłącza gniazdo (ADR 0080).
+    if (ack.ok && (await this.permissions.get(socket.data.staffId!)).permissions.has('users.read')) {
+      await socket.join(RENTALS_CUSTOMER_DATA_ROOM);
+    }
+    return ack;
   }
 
   @SubscribeMessage('tickets.subscribe')
@@ -206,8 +217,13 @@ export class FleetGateway implements OnGatewayConnection {
     this.server?.to(FLEET_ROOM).emit('fleet.command', command);
   }
 
+  /** Pełny wiersz do operatorów z `users.read`, reszcie pokoju `rentals` bez danych klienta (S11). */
   rentalChanged(rental: RentalListItem): void {
-    this.server?.to(RENTALS_ROOM).emit('rentals.changed', rental);
+    this.server?.to(RENTALS_CUSTOMER_DATA_ROOM).emit('rentals.changed', rental);
+    this.server
+      ?.to(RENTALS_ROOM)
+      .except(RENTALS_CUSTOMER_DATA_ROOM)
+      .emit('rentals.changed', withoutCustomerData(rental, RENTAL_PERSONAL_FIELDS));
   }
 
   /** Zmiana stref dla wszystkich połączonych (panel, aplikacja); dane pobiera się przez REST. */

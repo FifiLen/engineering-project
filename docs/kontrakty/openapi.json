@@ -7623,7 +7623,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Portfel klienta: saldo, zgodność z księgą, zaległości, karty"
+            "description": "Portfel klienta: saldo, zgodność z księgą, zaległości, karty; bez users.read karty bez imienia i telefonu"
           }
         },
         "tags": [
@@ -8229,7 +8229,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Strefa z geometrią, wielokątem do edycji i przejazdami w trakcie w strefie"
+            "description": "Strefa z geometrią, wielokątem do edycji i przejazdami w trakcie w strefie; bez users.read userName = null"
           }
         },
         "tags": [
@@ -8301,7 +8301,7 @@
             "description": ""
           }
         },
-        "summary": "Przejazdy w trakcie w obecnej i proponowanej geometrii strefy (pytanie 7)",
+        "summary": "Przejazdy w trakcie w obecnej i proponowanej geometrii strefy (pytanie 7); bez users.read userName = null",
         "tags": [
           "panel: strefy"
         ]
@@ -8425,7 +8425,7 @@
             "description": ""
           }
         },
-        "summary": "Przejazdy w trakcie w proponowanej geometrii nowej strefy (ostrzeżenie przed zapisem)",
+        "summary": "Przejazdy w trakcie w proponowanej geometrii nowej strefy (ostrzeżenie przed zapisem); bez users.read userName = null",
         "tags": [
           "panel: strefy"
         ]
@@ -9555,7 +9555,7 @@
             "description": ""
           }
         },
-        "summary": "Hulajnoga po numerze z kodu QR albo wpisanym ręcznie, z przyczyną niedostępności",
+        "summary": "Hulajnoga po numerze z kodu QR albo wpisanym ręcznie, z przyczyną niedostępności; położenie zajętej hulajnogi tylko dla jej klienta",
         "tags": [
           "aplikacja: wypożyczenie"
         ]

@@ -17,6 +17,7 @@ import {
   rentalCommandOutcome,
   reservationExpiresAt,
   unavailableReason,
+  customerSeesScooterPosition,
   type OpenRental,
   type RentableScooter,
   type RentalRequest,
@@ -70,6 +71,16 @@ describe('dostępność hulajnogi', () => {
     expect(unavailableReason({ ...scooter, batteryPct: 14 }, tariff)).toBe('LOW_BATTERY');
     expect(unavailableReason({ ...scooter, batteryPct: 15 }, tariff)).toBeNull();
     expect(unavailableReason({ ...scooter, batteryPct: null }, tariff)).toBe('LOW_BATTERY');
+  });
+
+  it('położenie zajętej hulajnogi widzi tylko klient z jej przejazdem albo rezerwacją (S9)', () => {
+    for (const status of ['RESERVED', 'IN_USE'] as const) {
+      expect(customerSeesScooterPosition({ status }, false)).toBe(false);
+      expect(customerSeesScooterPosition({ status }, true)).toBe(true);
+    }
+    for (const status of ['AVAILABLE', 'MAINTENANCE', 'RETIRED'] as const) {
+      expect(customerSeesScooterPosition({ status }, false)).toBe(true);
+    }
   });
 });
 

@@ -51,9 +51,12 @@ export class AdminZonesController {
 
   @RequirePermission('zones.read')
   @Get(':id')
-  @ApiOkResponse({ description: 'Strefa z geometrią, wielokątem do edycji i przejazdami w trakcie w strefie' })
-  details(@Param('id', idParam) id: string) {
-    return this.zones.details(id);
+  @ApiOkResponse({
+    description:
+      'Strefa z geometrią, wielokątem do edycji i przejazdami w trakcie w strefie; bez users.read userName = null',
+  })
+  details(@CurrentStaff() staff: StaffPrincipal, @Param('id', idParam) id: string) {
+    return this.zones.details(id, staff.staffId);
   }
 
   @RequirePermission('zones.write')
@@ -66,17 +69,27 @@ export class AdminZonesController {
   @RequirePermission('zones.read')
   @Post('impact')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Przejazdy w trakcie w proponowanej geometrii nowej strefy (ostrzeżenie przed zapisem)' })
-  impactNew(@Body(new ZodPipe(zoneImpactSchema)) body: ZoneImpactRequest) {
-    return this.zones.impact(null, body.polygon);
+  @ApiOperation({
+    summary:
+      'Przejazdy w trakcie w proponowanej geometrii nowej strefy (ostrzeżenie przed zapisem); bez users.read userName = null',
+  })
+  impactNew(@CurrentStaff() staff: StaffPrincipal, @Body(new ZodPipe(zoneImpactSchema)) body: ZoneImpactRequest) {
+    return this.zones.impact(staff.staffId, null, body.polygon);
   }
 
   @RequirePermission('zones.read')
   @Post(':id/impact')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Przejazdy w trakcie w obecnej i proponowanej geometrii strefy (pytanie 7)' })
-  impact(@Param('id', idParam) id: string, @Body(new ZodPipe(zoneImpactSchema)) body: ZoneImpactRequest) {
-    return this.zones.impact(id, body.polygon);
+  @ApiOperation({
+    summary:
+      'Przejazdy w trakcie w obecnej i proponowanej geometrii strefy (pytanie 7); bez users.read userName = null',
+  })
+  impact(
+    @CurrentStaff() staff: StaffPrincipal,
+    @Param('id', idParam) id: string,
+    @Body(new ZodPipe(zoneImpactSchema)) body: ZoneImpactRequest,
+  ) {
+    return this.zones.impact(staff.staffId, id, body.polygon);
   }
 
   @RequirePermission('zones.write')

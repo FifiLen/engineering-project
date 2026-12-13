@@ -99,6 +99,15 @@ export function unavailableReason(
   return null;
 }
 
+/**
+ * Czy klient widzi położenie hulajnogi po numerze (S9): zajęta (`RESERVED`, `IN_USE`) pokazuje cudzy przejazd, więc
+ * jej położenie widzi tylko ten, kto ją zarezerwował albo nią jedzie. Numer jest na naklejce, a numery są kolejne.
+ * Położenie wolnej albo czekającej na serwis hulajnogi nie mówi nic o osobie.
+ */
+export function customerSeesScooterPosition(scooter: Pick<RentableScooter, 'status'>, ownsOpenRental: boolean): boolean {
+  return ownsOpenRental || (scooter.status !== 'RESERVED' && scooter.status !== 'IN_USE');
+}
+
 function ensureRentable(scooter: RentableScooter, tariff: RentalTariff): void {
   const reason = unavailableReason(scooter, tariff);
   if (reason) throw new DomainError('SCOOTER_UNAVAILABLE', { reason, scooterNumber: scooter.number });

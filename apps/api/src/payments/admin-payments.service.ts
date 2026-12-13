@@ -139,15 +139,22 @@ export class AdminPaymentsService {
     return seesCustomers ? receipt : { ...receipt, buyer: { ...receipt.buyer, name: null, phone: null } };
   }
 
-  /** Portfel na karcie klienta (makieta `klient-portfel`). */
-  async customerWallet(userId: string): Promise<CustomerWalletAdmin> {
+  /**
+   * Portfel na karcie klienta (makieta `klient-portfel`). Punkt wymaga `payments.read`, a karty niosą imię i telefon
+   * klienta, więc bez `users.read` są `null` (S24), jak na liście kart.
+   */
+  async customerWallet(staffId: string, userId: string): Promise<CustomerWalletAdmin> {
     if (!(await new DrizzleCustomerRepository(this.db).findById(userId))) throw notFound('user', userId);
     const repo = this.repo;
-    const [summary, cached, paymentMethods] = await Promise.all([
+    const [summary, cached, methods, seesCustomers] = await Promise.all([
       this.payments.summary(userId),
       repo.cachedBalance(userId),
       repo.userPaymentMethods(userId),
+      this.seesCustomers(staffId),
     ]);
+    const paymentMethods = seesCustomers
+      ? methods
+      : methods.map((m) => withoutCustomerData(m, ['userName', 'userPhone']));
     return {
       userId,
       balance: summary.balance,
@@ -242,7 +249,7 @@ export class AdminPaymentsService {
       });
     });
     await this.payments.notifyWallet(userId);
-    return this.customerWallet(userId);
+    return this.customerWallet(staffId, userId);
   }
 
   /**
@@ -281,11 +288,12 @@ export class AdminPaymentsService {
     });
     for (const id of refundIds) await this.payments.executeProviderRefund(id);
     await this.payments.notifyWallet(userId);
-    return {
-      refunds: await this.repo.refundItems({ ids: refundIds }),
-      remainder,
-      wallet: await this.customerWallet(userId),
-    };
+    const [refunds, wallet, seesCustomers] = await Promise.all([
+      this.repo.refundItems({ ids: refundIds }),
+      this.customerWallet(staffId, userId),
+      this.seesCustomers(staffId),
+    ]);
+    return { refunds: seesCustomers ? refunds : refunds.map(refundWithoutCustomer), remainder, wallet };
   }
 }
 

@@ -19,6 +19,8 @@ import type {
 } from '@hulajnogi/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { AuditedTransaction } from '../audit/audited-transaction.js';
+import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
+import { withoutCustomerData } from '../common/list-masking.js';
 import { DB } from '../database/database.module.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { ZoneTracker } from './zone-tracker.service.js';
@@ -52,18 +54,20 @@ export class AdminZonesService {
     private readonly transaction: AuditedTransaction,
     private readonly gateway: FleetGateway,
     private readonly tracker: ZoneTracker,
+    private readonly permissions: StaffPermissionsService,
   ) {}
 
   list(query: ListQuery, db: DbExecutor = this.db): Promise<ListResponse<ZoneListItem>> {
     return new DrizzleZoneRepository(db).list(query);
   }
 
-  async details(id: string): Promise<ZoneDetails> {
+  /** `staffId`: bez `users.read` przejazdy w strefie są bez imienia i nazwiska klienta (S10). */
+  async details(id: string, staffId: string): Promise<ZoneDetails> {
     const zones = new DrizzleZoneRepository(this.db);
     const [item, geometry, rentals, endedRentals] = await Promise.all([
       zones.listItem(id),
       zones.geometry(id),
-      zones.impact(id, null),
+      this.impact(staffId, id, null),
       zones.endedRentals(id),
     ]);
     if (!item || !geometry) throw notFound('zone', id);
@@ -77,9 +81,16 @@ export class AdminZonesService {
     };
   }
 
-  /** Przejazdy w trakcie w obecnej geometrii strefy i w proponowanej (ostrzeżenie przed zapisem). */
-  impact(id: string | null, polygon: ZonePolygon | null): Promise<ZoneImpactRental[]> {
-    return new DrizzleZoneRepository(this.db).impact(id, polygon);
+  /**
+   * Przejazdy w trakcie w obecnej geometrii strefy i w proponowanej (ostrzeżenie przed zapisem). Wielokąt może objąć
+   * całe miasto, więc bez `users.read` (rola Serwisant ma `zones.read`) imię i nazwisko klienta jest `null` (S10).
+   */
+  async impact(staffId: string, id: string | null, polygon: ZonePolygon | null): Promise<ZoneImpactRental[]> {
+    const [rentals, access] = await Promise.all([
+      new DrizzleZoneRepository(this.db).impact(id, polygon),
+      this.permissions.get(staffId),
+    ]);
+    return access.permissions.has('users.read') ? rentals : rentals.map((r) => withoutCustomerData(r, ['userName']));
   }
 
   async create(staffId: string, input: ZoneInput): Promise<ZoneDetails> {
@@ -96,7 +107,7 @@ export class AdminZonesService {
       return created;
     });
     await this.changed(id);
-    return this.details(id);
+    return this.details(id, staffId);
   }
 
   async update(staffId: string, id: string, { version, ...input }: ZoneUpdate): Promise<ZoneDetails> {
@@ -122,7 +133,7 @@ export class AdminZonesService {
       });
     });
     await this.changed(id);
-    return this.details(id);
+    return this.details(id, staffId);
   }
 
   async setActive(staffId: string, id: string, version: number, active: boolean): Promise<ZoneDetails> {
@@ -143,7 +154,7 @@ export class AdminZonesService {
       });
     });
     await this.changed(id);
-    return this.details(id);
+    return this.details(id, staffId);
   }
 
   /** Usunięcie tylko nieużytej strefy (`sp_delete_zone`); użytą się dezaktywuje. */

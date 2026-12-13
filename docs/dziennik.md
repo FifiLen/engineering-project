@@ -2547,3 +2547,29 @@ Krok 6 planu, grupa 6 według [ADR 0080](adr/0080-sesja-operatora-przy-kazdym-za
 3. `pnpm --filter @hulajnogi/api exec vitest run test/staff-session.e2e.test.ts`.
 
 **Następny krok:** grupa 7, maskowanie i położenie w REST i Socket.IO (S9, S10, S11, S24).
+
+## Iteracja 9: grupa 7 poprawek, dane klienta i położenie (13 grudnia 2026)
+
+Krok 6 planu, grupa 7 (bez ADR, zgodnie z ADR 0068, 0073 i 0076). Poprawia S9, S10, S11 i S24 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **S9, położenie zajętej hulajnogi:** `GET /scooters/by-number/{numer}` zwraca `lat`/`lon = null` dla hulajnogi `RESERVED` albo `IN_USE`, chyba że pyta klient z jej rezerwacją albo przejazdem. Reguła `customerSeesScooterPosition` jest w core. Aplikacja już obsługiwała brak położenia (odległość się nie pokazuje). Limit zapytań z grupy 5 (600 na minutę na klienta) ogranicza przeglądanie kolejnych numerów.
+- **S10, analiza wpływu strefy:** `GET /admin/zones/{id}`, `POST /admin/zones/impact` i `POST /admin/zones/{id}/impact` bez `users.read` mają `userName = null` (`withoutCustomerData`). Panel pokazuje wtedy etykietę zastępczą, jak na liście przejazdów.
+- **S11, `rentals.changed`:** gniazdo z `rentals.read` i `users.read` dołącza przy `rentals.subscribe` także do pokoju `rentals:customer-data` i dostaje pełny wiersz. Reszta pokoju `rentals` dostaje wiersz bez `userName` i `userPhone` (`except`, więc bez podwójnego zdarzenia). Pola osobowe pochodzą z definicji zasobu `rentals`, jak w REST. Zmianę ról obsługuje już rozłączenie z grupy 6. Kontrakt Socket.IO 1.8.1, bez zmiany kształtu ładunku.
+- **S24, portfel klienta:** `GET /admin/users/{id}/wallet` (`payments.read`) bez `users.read` zwraca karty bez imienia i telefonu. Korekta salda zwraca ten sam widok, a zwrot salda także zwroty bez danych klienta.
+- **Testy:**
+  - `customer-data.e2e.test.ts` (4 testy) z rolą `zones.read`, `rentals.read` i `payments.read` bez `users.read`: położenie w cudzym przejeździe i cudzej rezerwacji, analiza strefy i szczegóły strefy, oba warianty `rentals.changed` przez prawdziwe gniazda (każde dostaje jedno zdarzenie), portfel z kartą;
+  - core: `customerSeesScooterPosition`.
+  - razem 1029 testów przechodzi (shared 165, core 339, simulator 54, db 133, api 338); lint i typecheck przechodzą.
+- **Poprawka testu z grupy 5:** pierwszy pełny przebieg zakończył się nieobsłużonym błędem z `http-security.e2e.test.ts` przy sprzątaniu, choć wszystkie testy przeszły. `DROP DATABASE … WITH (FORCE)` zerwał połączenie puli, które jeszcze się zamykało, a w tym pliku brakowało `pool.on('error', …)`, które mają pozostałe testy.
+
+**Uściślenia przy wdrożeniu:**
+- **Osobny pokój zamiast filtrowania w pętli:** przegląd proponował wersję bez danych albo osobny pokój. Pokój pozwala wysłać zdarzenie dwoma wywołaniami bez przeglądania gniazd i działa tak samo z adapterem z magazynem wspólnym (ADR 0033).
+- **Położenie hulajnogi w serwisie** (`MAINTENANCE`, `RETIRED`) zostaje widoczne. Nie wiąże się z żadną osobą, a aplikacja pokazuje przy niej odległość od klienta.
+
+**Scenariusz demo**
+1. W aplikacji web dwa konta: A rozpoczyna przejazd hulajnogą 1, B wpisuje numer 1 („Wpisz numer”). B widzi „W użyciu” bez odległości, a A przy tej samej hulajnodze widzi odległość.
+2. Rola niestandardowa z `zones.read`, `rentals.read` i `payments.read`: w edytorze stref ostrzeżenie o przejazdach pokazuje „Klient bez imienia”, a portfel klienta karty bez imienia.
+3. `pnpm --filter @hulajnogi/api exec vitest run test/customer-data.e2e.test.ts`.
+
+**Następny krok:** grupa 8, przydział ról w granicach własnych uprawnień (S12, [ADR 0085](adr/0085-przydzial-rol-w-granicach-uprawnien.md)).

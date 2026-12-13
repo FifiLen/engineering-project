@@ -37,6 +37,8 @@ describe.skipIf(!adminUrl)('API: limity żądań, nagłówki i pochodzenie (ADR 
     const url = new URL(adminUrl!);
     url.pathname = `/${dbName}`;
     pool = new Pool({ connectionString: url.toString() });
+    // `DROP DATABASE … WITH (FORCE)` w `afterAll` może zerwać połączenie, które jeszcze się zamyka.
+    pool.on('error', () => undefined);
     await runMigrations(pool);
     await seedDatabase(pool, { places, fleetSize: 1, admin: { email: 'a@test.local', name: 'A', passwordHash: 'x' } });
     app = await createApp(

@@ -19,6 +19,11 @@ import type { AutoTicketKind, TicketSource, TicketStatus } from './tickets.js';
 export const FLEET_ROOM = 'fleet';
 /** Pokój panelu ze zmianami przejazdów (lista, szczegóły); wymaga `rentals.read` (ADR 0036). */
 export const RENTALS_ROOM = 'rentals';
+/**
+ * Część pokoju `rentals` z danymi klienta (S11): gniazdo z `users.read` dołącza do obu pokoi przy `rentals.subscribe`.
+ * Serwer wysyła pełny wiersz tu, a do reszty pokoju `rentals` wiersz bez imienia, nazwiska i telefonu, jak REST.
+ */
+export const RENTALS_CUSTOMER_DATA_ROOM = 'rentals:customer-data';
 /** Pokój panelu ze zmianami zgłoszeń; wymaga `tickets.read` (ADR 0055). */
 export const TICKETS_ROOM = 'tickets';
 /** Pokój panelu ze zmianami zadań serwisowych; wymaga `service.read`. */

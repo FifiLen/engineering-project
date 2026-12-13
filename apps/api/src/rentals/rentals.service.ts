@@ -35,6 +35,7 @@ import {
   RentalStateMachine,
   reservationExpiresAt,
   unavailableReason,
+  customerSeesScooterPosition,
   zoneCommandZone,
   zoneControlCommands,
   type CommandType,
@@ -188,14 +189,15 @@ export class RentalsService implements OnModuleInit {
     const tariff = own?.scooterId === scooter.id ? await repo.tariff(own.tariffId) : await this.requireTariff(repo);
     const reservedByMe = own?.scooterId === scooter.id && own.state === 'RESERVED';
     const reason = reservedByMe ? null : unavailableReason(scooter, tariff);
+    const visible = customerSeesScooterPosition(scooter, own?.scooterId === scooter.id);
     return {
       id: scooter.id,
       number: scooter.number,
       variant: scooter.variant,
       batteryPct: scooter.batteryPct,
       rangeKm: estimateRangeKm(scooter.batteryPct, scooter.modelRangeKm),
-      lat: scooter.lat,
-      lon: scooter.lon,
+      lat: visible ? scooter.lat : null,
+      lon: visible ? scooter.lon : null,
       available: reason === null,
       unavailableReason: reason,
       reservedByMe,
