@@ -24,6 +24,7 @@ import { DB } from '../database/database.module.js';
 import { safeJson } from '../fleet/commands.service.js';
 import { MqttService } from '../mqtt/mqtt.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Publikacja na brokerze bez odpowiedzi (broker niedostępny) nie blokuje żądania panelu dłużej niż 5 s. */
 const PUBLISH_TIMEOUT_MS = 5000;
@@ -172,7 +173,7 @@ export class SimulatorService implements OnModuleInit {
       await Promise.race([this.mqtt.publish(simulatorTopics.control, message), timeout]);
     } catch (error) {
       // Wpis w dzienniku zostaje: polecenie mogło dotrzeć później (QoS 1), a wynik i tak pokaże panel.
-      this.logger.warn(`Nie opublikowano polecenia symulatora: ${(error as Error).message}`);
+      this.logger.warn(`Nie opublikowano polecenia symulatora: ${safeMessage(error)}`);
       throw new DomainError('SIMULATOR_UNAVAILABLE');
     } finally {
       clearTimeout(timer);

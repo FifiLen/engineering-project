@@ -144,10 +144,18 @@ export class DrizzleStaffRepository implements StaffRepository {
   }
 
   async setPendingTotp(id: string, secretEnc: string): Promise<void> {
+    await this.db.update(staff).set({ totpSecretEnc: secretEnc, totpConfirmedAt: null }).where(eq(staff.id, id));
+  }
+
+  /**
+   * Ten sam sekret w nowym formacie szyfrogramu (ADR 0086): warunkowo na starej wartości, więc równoległy reset TOTP
+   * albo nowa konfiguracja nie zostaną nadpisane. Bez zmiany wersji rekordu (to nie zmiana danych konta).
+   */
+  async upgradeTotpSecret(id: string, previous: string, secretEnc: string): Promise<void> {
     await this.db
       .update(staff)
-      .set({ totpSecretEnc: secretEnc, totpConfirmedAt: null })
-      .where(eq(staff.id, id));
+      .set({ totpSecretEnc: secretEnc })
+      .where(and(eq(staff.id, id), eq(staff.totpSecretEnc, previous)));
   }
 
   async confirmTotp(id: string, now: Date, totpStep: number): Promise<void> {
@@ -191,7 +199,10 @@ export class DrizzleStaffRepository implements StaffRepository {
   }
 
   private async replaceRoles(id: string, roleIds: readonly string[], assignedBy: string): Promise<string[]> {
-    const before = await this.db.select({ roleId: staffRoles.roleId }).from(staffRoles).where(eq(staffRoles.staffId, id));
+    const before = await this.db
+      .select({ roleId: staffRoles.roleId })
+      .from(staffRoles)
+      .where(eq(staffRoles.staffId, id));
     const previous = before.map((r) => r.roleId);
     const toRemove = previous.filter((r) => !roleIds.includes(r));
     const toAdd = roleIds.filter((r) => !previous.includes(r));
@@ -208,7 +219,11 @@ export class DrizzleStaffRepository implements StaffRepository {
     const rows = await this.db
       .select({ id: vStaffOverview.id, active: vStaffOverview.active, roleIds: vStaffOverview.roleIds })
       .from(vStaffOverview);
-    return rows.map((r) => ({ id: r.id!, active: r.active === true, roleIds: (r.roleIds as unknown as string[]) ?? [] }));
+    return rows.map((r) => ({
+      id: r.id!,
+      active: r.active === true,
+      roleIds: (r.roleIds as unknown as string[]) ?? [],
+    }));
   }
 
   async permissions(id: string): Promise<Permission[]> {
@@ -216,7 +231,10 @@ export class DrizzleStaffRepository implements StaffRepository {
       .select({ code: vStaffPermissions.permissionCode })
       .from(vStaffPermissions)
       .where(eq(vStaffPermissions.staffId, id));
-    return rows.map((r) => r.code!).filter(isPermission).sort();
+    return rows
+      .map((r) => r.code!)
+      .filter(isPermission)
+      .sort();
   }
 }
 
@@ -254,7 +272,12 @@ export class DrizzleInvitationRepository implements InvitationRepository {
       await this.db
         .update(staffInvitations)
         .set({ replacedBy: row!.id })
-        .where(inArray(staffInvitations.id, replaced.map((r) => r.id)));
+        .where(
+          inArray(
+            staffInvitations.id,
+            replaced.map((r) => r.id),
+          ),
+        );
     }
     return row!;
   }
@@ -299,9 +322,7 @@ export class DrizzleInvitationRepository implements InvitationRepository {
     const rows = await this.db
       .update(staffInvitations)
       .set({ acceptedAt: now })
-      .where(
-        and(eq(staffInvitations.id, id), isNull(staffInvitations.acceptedAt), isNull(staffInvitations.revokedAt)),
-      )
+      .where(and(eq(staffInvitations.id, id), isNull(staffInvitations.acceptedAt), isNull(staffInvitations.revokedAt)))
       .returning({ id: staffInvitations.id });
     return rows.length > 0;
   }

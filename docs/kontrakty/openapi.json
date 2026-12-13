@@ -139,49 +139,31 @@
         ]
       }
     },
-    "/admin/auth/invitations/{token}": {
-      "get": {
-        "operationId": "StaffAuthController_invitation",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+    "/admin/auth/invitations/accept": {
+      "post": {
+        "operationId": "StaffAuthController_acceptInvitation",
+        "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "Dane zaproszenia do ekranu aktywacji konta",
+        "summary": "Hasło z zaproszenia (token w treści); dalej konfiguracja TOTP z tokenem drugiego kroku",
         "tags": [
           "panel: logowanie"
         ]
       }
     },
-    "/admin/auth/invitations/{token}/accept": {
+    "/admin/auth/invitations/inspect": {
       "post": {
-        "operationId": "StaffAuthController_acceptInvitation",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "operationId": "StaffAuthController_invitation",
+        "parameters": [],
         "responses": {
           "200": {
             "description": ""
           }
         },
-        "summary": "Hasło z zaproszenia; dalej konfiguracja TOTP z tokenem drugiego kroku",
+        "summary": "Dane zaproszenia do ekranu aktywacji konta (token w treści żądania)",
         "tags": [
           "panel: logowanie"
         ]

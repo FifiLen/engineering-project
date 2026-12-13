@@ -39,6 +39,7 @@ import { reportFooterHtml, reportHtml } from './report-html.js';
 import { reportSnapshot } from './report-snapshot.js';
 import { reportRunView } from './report-views.js';
 import { pdfPageCount } from './pdf-pages.js';
+import { errorLogLine, safeMessage } from '../common/log-redaction.js';
 
 /** Kody błędów silnika dokumentów (ADR 0066), które zamieniamy na kody uruchomienia raportu. */
 const RENDER_CODES = new Set(['RENDER_TIMEOUT', 'RENDERER_UNAVAILABLE', 'RENDER_FAILED']);
@@ -108,8 +109,8 @@ export class ReportGeneratorService implements OnModuleInit {
         if (!(await runs.requeue(runId, token))) return;
         throw error;
       }
-      if (!(error instanceof DomainError)) this.logger.error(`Raport ${runId}: ${(error as Error).stack}`);
-      const detail = error instanceof DomainError ? JSON.stringify(error.details ?? {}) : (error as Error).message;
+      if (!(error instanceof DomainError)) this.logger.error(`Raport ${runId}: ${errorLogLine(error)}`);
+      const detail = error instanceof DomainError ? JSON.stringify(error.details ?? {}) : safeMessage(error);
       if (!(await runs.fail(runId, token, code, detail, dataAsOf))) return;
     }
     await this.emitReady(runId);
@@ -121,7 +122,7 @@ export class ReportGeneratorService implements OnModuleInit {
       await new DrizzleFileRepository(this.db).markDeleted(fileId);
       await this.storage.delete(storageKey);
     } catch (error) {
-      this.logger.warn(`Nie usunięto pliku odrzuconego raportu ${fileId}: ${(error as Error).message}`);
+      this.logger.warn(`Nie usunięto pliku odrzuconego raportu ${fileId}: ${safeMessage(error)}`);
     }
   }
 
@@ -255,7 +256,7 @@ export class ReportGeneratorService implements OnModuleInit {
           if (key) await this.storage.delete(key).catch(() => undefined);
           removed += 1;
         } catch (error) {
-          this.logger.warn(`Nie usunięto pliku raportu ${run.id}: ${(error as Error).message}`);
+          this.logger.warn(`Nie usunięto pliku raportu ${run.id}: ${safeMessage(error)}`);
         }
       }
       deleted += removed;

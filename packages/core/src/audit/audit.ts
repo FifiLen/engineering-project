@@ -40,10 +40,53 @@ export function diffForAudit(before: object, after: object): Record<string, Fiel
   return changes;
 }
 
-/** Dane wpisu bez sekretów: dane wejściowe akcji (np. notatka blokady) przechodzą przez ten sam filtr. */
+/**
+ * Dane wpisu bez sekretów: dane wejściowe akcji (np. notatka blokady) przechodzą przez ten sam filtr, na każdym
+ * poziomie obiektów i tablic (ADR 0086, S29).
+ */
 export function redactSecrets(data: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, SECRET_FIELD.test(k) ? REDACTED : normalize(v)]));
+  return redactObject(data);
 }
+
+function redactObject(data: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(data).map(([k, v]) => [k, SECRET_FIELD.test(k) ? REDACTED : redactValue(v)]),
+  );
+}
+
+function redactValue(value: unknown): unknown {
+  if (value instanceof Date) return value.toISOString();
+  if (Array.isArray(value)) return value.map(redactValue);
+  if (value !== null && typeof value === 'object') return redactObject(value as Record<string, unknown>);
+  return value ?? null;
+}
+
+/**
+ * Zdarzenia bezpieczeństwa w dzienniku audytu (ADR 0086, S15). Ta sama lista jest w `fn_audit_is_security`
+ * (migracja 0018, kolumna `security` widoku `v_audit_log`); zgodność pilnuje test bazy.
+ */
+export const SECURITY_AUDIT_ACTIONS = [
+  'staff.sign_in_failed',
+  'staff.locked',
+  'staff.signed_out',
+  'staff.session_extended',
+  'session.reuse_detected',
+  'customer.otp_exhausted',
+] as const;
+export type SecurityAuditAction = (typeof SECURITY_AUDIT_ACTIONS)[number];
+
+/** Okno i próg grupy „Zdarzenia bezpieczeństwa” w „Wymaga uwagi” na pulpicie (`audit.read`). */
+export const SECURITY_EVENTS_WINDOW_HOURS = 24;
+export const SECURITY_EVENTS_ATTENTION_THRESHOLD = 20;
+
+/** Grupa pojawia się w „Wymaga uwagi” dopiero, gdy liczba zdarzeń z okna przekroczy próg. */
+export const securityEventsNeedAttention = (count: number): boolean => count > SECURITY_EVENTS_ATTENTION_THRESHOLD;
+
+/**
+ * Numer telefonu w zdarzeniu bezpieczeństwa: tylko trzy ostatnie cyfry (jak `phone_last3` listy kodów SMS), bo wpis
+ * o nieudanej próbie nie może wyliczać kont.
+ */
+export const phoneLast3 = (phone: string): string => phone.slice(-3);
 
 export function auditEntry(entry: AuditEntry): AuditEntry {
   if (!AUDIT_ACTION_PATTERN.test(entry.action)) throw new Error(`Niepoprawna akcja audytu: ${entry.action}`);

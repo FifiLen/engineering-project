@@ -6,6 +6,7 @@ import { CONFIG, type AppConfig } from '../config.js';
 import { DB } from '../database/database.module.js';
 import { JOBS, JobsService } from '../jobs/jobs.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /**
  * Tagi cache strony (ADR 0065): `content` dla treści, aktualności, dokumentów, modeli i danych firmy, `tariff` dla
@@ -85,7 +86,7 @@ export class ContentPublisher implements OnModuleInit {
       body: JSON.stringify({ tags: [tag] }),
       signal: AbortSignal.timeout(SITE_REVALIDATE_TIMEOUT_MS),
     }).catch((error: unknown) => {
-      this.logger.warn(`Odświeżenie strony (${tag}) nie powiodło się: ${(error as Error).message}`);
+      this.logger.warn(`Odświeżenie strony (${tag}) nie powiodło się: ${safeMessage(error)}`);
       throw error;
     });
     if (!response.ok) {

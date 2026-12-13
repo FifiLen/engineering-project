@@ -8,6 +8,7 @@ import {
 } from '@hulajnogi/core';
 import { Logger } from '@nestjs/common';
 import { fillDocx } from './docx-engine.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Port silnika dokumentów z core (ADR 0066) i stan silnika dla `GET /health`. */
 export interface DocumentEngine extends DocumentRenderer {
@@ -81,8 +82,8 @@ export class GotenbergRenderer implements DocumentEngine {
     } catch (error) {
       const name = (error as { name?: string }).name;
       if (name === 'TimeoutError' || name === 'AbortError') throw renderError({ kind: 'timeout' });
-      this.logger.warn(`Gotenberg niedostępny (${opts.trace}): ${(error as Error).message}`);
-      throw renderError({ kind: 'network' }, (error as Error).message);
+      this.logger.warn(`Gotenberg niedostępny (${opts.trace}): ${safeMessage(error)}`);
+      throw renderError({ kind: 'network' }, safeMessage(error));
     }
     if (!response.ok) {
       const detail = await response.text().catch(() => '');

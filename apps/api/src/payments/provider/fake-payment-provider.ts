@@ -12,6 +12,7 @@ import type {
   ProviderSetup,
 } from './payment-provider.js';
 import { signWebhook, verifyWebhookSignature } from './webhook-signature.js';
+import { safeMessage } from '../../common/log-redaction.js';
 
 /** Czas na potwierdzenie BLIK-u w banku (dokumentacja Stripe); kod `999999` go przekracza. */
 const BLIK_TIMEOUT_MS = 60_000;
@@ -427,7 +428,7 @@ export class FakePaymentProvider implements PaymentProvider {
       if (!response.ok) this.logger.warn(`Webhook atrapy odrzucony: ${response.status}`);
     } catch (error) {
       // Bez dostarczenia płatność rozstrzygnie sprawdzenie statusu po 2 min (ADR 0050).
-      this.logger.warn(`Nie wysłano webhooka atrapy: ${(error as Error).message}`);
+      this.logger.warn(`Nie wysłano webhooka atrapy: ${safeMessage(error)}`);
     }
   }
 

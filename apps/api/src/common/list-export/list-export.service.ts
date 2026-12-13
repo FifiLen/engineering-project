@@ -35,6 +35,7 @@ import { AuditedTransaction } from '../../audit/audited-transaction.js';
 import { DB } from '../../database/database.module.js';
 import { ApiError } from '../api-error.js';
 import { createSpreadsheetWriter } from '../spreadsheet/exceljs-writer.js';
+import { safeMessage } from '../log-redaction.js';
 
 /** Funkcja listy zasobu z wykonawcą zapytań: ta sama co w `GET` listy, ale w transakcji eksportu. */
 export type ExportListFn<T> = (db: DbExecutor, query: ListQuery) => Promise<ListResponse<T>>;
@@ -159,7 +160,7 @@ export class ListExportService {
       // Przed wysłaniem nagłówków błąd idzie przez filtr wyjątków ({ code, message, details }); później zostaje
       // tylko przerwanie odpowiedzi, a klient dostaje niepełny plik jako błąd sieci.
       if (!stream) throw error;
-      this.logger.error(`Eksport ${job.resource} przerwany: ${(error as Error).message}`);
+      this.logger.error(`Eksport ${job.resource} przerwany: ${safeMessage(error)}`);
       (stream as PassThrough).destroy(error as Error);
     }
   }

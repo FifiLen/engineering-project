@@ -1,6 +1,8 @@
 import { DomainError, sessionRevoked, unauthenticated } from '@hulajnogi/core';
 import { type CanActivate, type ExecutionContext, Inject, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { FastifyRequest } from 'fastify';
+import { routePattern } from '../common/log-redaction.js';
 import { ACCESS_KEY, type Access, type AuthenticatedRequest } from './decorators.js';
 import { JWT } from './auth.tokens.js';
 import type { JwtCodec } from './crypto/jwt.js';
@@ -41,13 +43,28 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     // Socket.IO uwierzytelnia bramka przy połączeniu.
     if (context.getType() !== 'http') return true;
+    const request = context.switchToHttp().getRequest<AuthenticatedRequest & FastifyRequest>();
+    try {
+      return await this.check(context, request);
+    } catch (error) {
+      // Odmowy 401 i 403 do logu `warn` (ADR 0086, S15): trasa jako wzorzec, operator i uprawnienie, bez tokenu
+      // i treści żądania. Zostają widoczne przy `LOG_LEVEL=warn`.
+      if (error instanceof DomainError) {
+        const why = error.details?.permission ?? error.details?.reason ?? '';
+        const who = request.principal?.kind === 'staff' ? ` staff=${request.principal.staffId}` : '';
+        this.logger.warn(`${error.code} ${request.method} ${routePattern(request)}${who} ${String(why)}`.trimEnd());
+      }
+      throw error;
+    }
+  }
+
+  private async check(context: ExecutionContext, request: AuthenticatedRequest & FastifyRequest): Promise<boolean> {
     const access = this.reflector.getAllAndOverride<Access | undefined>(ACCESS_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
-    const request = context.switchToHttp().getRequest<AuthenticatedRequest & { url?: string }>();
     if (!access) {
-      this.logger.error(`Punkt bez deklaracji dostępu: ${request.url ?? '?'}`);
+      this.logger.error(`Punkt bez deklaracji dostępu: ${routePattern(request)}`);
       throw new DomainError('PERMISSION_NOT_DECLARED');
     }
     if (access.kind === 'public') return true;
@@ -68,10 +85,11 @@ export class AuthGuard implements CanActivate {
       this.staffPermissions.session(claims.sub, claims.sid, now.getTime()),
       this.staffPermissions.get(claims.sub, now.getTime()),
     ]);
+    // Operator znany przed sprawdzeniem uprawnień, więc wpis o odmowie 403 ma jego identyfikator.
+    request.principal = { kind: 'staff', staffId: claims.sub, sessionId: claims.sid! };
     if (!session.active) throw sessionRevoked();
     if (!state.active) throw unauthenticated('STAFF_INACTIVE');
     for (const permission of access.kind === 'staff' ? access.permissions : []) state.permissions.require(permission);
-    request.principal = { kind: 'staff', staffId: claims.sub, sessionId: claims.sid! };
     return true;
   }
 }

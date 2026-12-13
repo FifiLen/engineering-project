@@ -349,7 +349,7 @@ describe.skipIf(!adminUrl)('API: nowe listy i polecenia z domknięcia macierzy o
 
     const resent = await ctx.staff.admin({ method: 'POST', url: `/admin/staff-invitations/${first!.id}/resend` });
     expect(resent.statusCode).toBe(200);
-    expect(resent.json<shared.StaffInvitationResult>().invitationUrl).toMatch(/aktywacja\?token=/);
+    expect(resent.json<shared.StaffInvitationResult>().invitationUrl).toMatch(/aktywacja#token=/);
     const after = await items<shared.StaffInvitationListItem>(
       ctx.staff.admin,
       `/admin/staff-invitations?staffId=${staffId}&sort=-createdAt`,

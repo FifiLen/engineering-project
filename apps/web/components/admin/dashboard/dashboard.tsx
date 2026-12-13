@@ -14,6 +14,7 @@ import {
   type AttentionCriticalBattery,
   type AttentionFailedPayment,
   type AttentionOfflineRental,
+  type AttentionSecurityEvent,
   type AttentionUrgentTicket,
   type DashboardAttention,
   type DashboardSummary,
@@ -22,7 +23,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api, errorMessage } from '../../../lib/api';
-import { startOfToday, t } from '../../../lib/i18n';
+import { formatTime, startOfToday, t } from '../../../lib/i18n';
+import { actionLabel } from '../history-card';
 import { useStaffFeed } from '../../../lib/realtime';
 import { useSession } from '../../../lib/session';
 import { Banner } from '../access/common';
@@ -38,6 +40,7 @@ import {
   PlusIcon,
   SearchIcon,
   ServiceIcon,
+  ShieldIcon,
   WifiOffIcon,
 } from '../icons';
 import { ageLabel, categoryLabel, taskNumber, ticketNumber, TICKETS_BASE } from '../service/service-format';
@@ -140,7 +143,14 @@ export function DashboardPage() {
   if (!allowed) return null;
 
   const groups = data
-    ? [data.offlineInRental, data.criticalBattery, data.urgentTickets, data.failedPayments].filter((g) => g !== null)
+    ? [
+        data.offlineInRental,
+        data.criticalBattery,
+        data.urgentTickets,
+        data.failedPayments,
+        // Zdarzenia bezpieczeństwa tylko ponad progiem (ADR 0086): pojedyncza pomyłka w haśle nie jest sprawą.
+        data.securityEvents?.needsAttention ? data.securityEvents : null,
+      ].filter((g) => g !== null)
     : [];
   const total = groups.reduce((sum, g) => sum + g.count, 0);
 
@@ -264,6 +274,7 @@ function AttentionGroups({
         {data?.criticalBattery && <BatteryGroup group={data.criticalBattery} pct={data.criticalBatteryPct} />}
         {data?.urgentTickets && <TicketsGroup group={data.urgentTickets} now={now} />}
         {data?.failedPayments && <PaymentsGroup group={data.failedPayments} />}
+        {data?.securityEvents?.needsAttention && <SecurityGroup group={data.securityEvents} />}
         {data && groups.length === 0 && (
           <section className="att empty">
             <span className="small">{t('dashboard.noGroups')}</span>
@@ -449,6 +460,35 @@ function paymentDetail(p: AttentionFailedPayment): string {
       ? t.dynamic(`dashboard.payments.failure.${p.failureCode}`)
       : t('dashboard.payments.declined');
   return `${subject} · ${reason}`;
+}
+
+/** Zdarzenia bezpieczeństwa z ostatniej doby (`audit.read`, ADR 0086): link do dziennika z filtrem. */
+function SecurityGroup({ group }: { group: NonNullable<DashboardAttention['securityEvents']> }) {
+  const href = `/admin/dziennik?security=true&createdAt.gte=${encodeURIComponent(group.since)}`;
+  const detail = (e: AttentionSecurityEvent) =>
+    [e.staffName ?? t('audit.system'), e.ip ? t('dashboard.security.ip', { ip: e.ip }) : null]
+      .filter(Boolean)
+      .join(' · ');
+  return (
+    <Group
+      icon={<ShieldIcon size={18} />}
+      tone="danger"
+      title={t('dashboard.security.title')}
+      count={group.count}
+      note={t('dashboard.security.note', { hours: group.windowHours, threshold: group.threshold })}
+      link={{ href, label: t('dashboard.security.link') }}
+    >
+      {group.items.map((e) => (
+        <Item
+          key={e.auditId}
+          href={`/admin/dziennik/${e.auditId}`}
+          title={actionLabel(e.action)}
+          detail={detail(e)}
+          value={formatTime(e.createdAt)}
+        />
+      ))}
+    </Group>
+  );
 }
 
 function PaymentsGroup({ group }: { group: NonNullable<DashboardAttention['failedPayments']> }) {

@@ -7,6 +7,7 @@ import {
   type PushReceipt,
   type PushTicket,
 } from './push-gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Część klienta `expo-server-sdk`, której używa bramka; testy podstawiają atrapę bez sieci. */
 export type ExpoClient = Pick<
@@ -89,7 +90,7 @@ export class ExpoPushGateway implements PushGateway {
         result = await this.withRetry(() => this.client.getPushNotificationReceiptsAsync(chunk));
       } catch (error) {
         // Potwierdzenia są dostępne przez dobę; brak odpowiedzi nie zmienia stanu powiadomienia.
-        this.logger.warn(`Nie pobrano potwierdzeń: ${(error as Error).message}`);
+        this.logger.warn(`Nie pobrano potwierdzeń: ${safeMessage(error)}`);
         continue;
       }
       for (const [id, receipt] of Object.entries(result)) receipts.set(id, toReceipt(receipt));
@@ -111,7 +112,7 @@ export class ExpoPushGateway implements PushGateway {
       } catch (error) {
         if (attempt >= this.retry.attempts || !isRetryable(error)) throw error;
         const delay = this.retry.baseDelayMs * 2 ** (attempt - 1);
-        this.logger.warn(`Expo Push: ${(error as Error).message}; ponowienie za ${delay} ms`);
+        this.logger.warn(`Expo Push: ${safeMessage(error)}; ponowienie za ${delay} ms`);
         await this.sleep(delay);
       }
     }

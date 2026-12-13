@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { diffForAudit, auditEntry, REDACTED, systemAuditEntry } from '../audit/audit.js';
+import {
+  diffForAudit,
+  auditEntry,
+  phoneLast3,
+  REDACTED,
+  redactSecrets,
+  securityEventsNeedAttention,
+  SECURITY_EVENTS_ATTENTION_THRESHOLD,
+  systemAuditEntry,
+} from '../audit/audit.js';
 import { PERMISSIONS, StaffPermissions, type Permission } from './permissions.js';
 import {
   countRoleManagers,
@@ -93,6 +102,31 @@ describe('dziennik audytu', () => {
       data: { reason: 'URGENT_TICKET', token: REDACTED },
     });
     expect(() => systemAuditEntry({ ...entry, action: 'Auto Close' })).toThrow();
+  });
+});
+
+describe('dane wpisu bez sekretów i zdarzenia bezpieczeństwa (ADR 0086)', () => {
+  it('redactSecrets ukrywa sekret na każdym poziomie obiektów i tablic', () => {
+    const at = new Date('2026-12-13T10:00:00Z');
+    expect(
+      redactSecrets({
+        note: 'blokada',
+        refreshToken: 'abc',
+        provider: { response: { clientSecret: 'pi_secret', status: 'ok' } },
+        attempts: [{ codeHash: 'h', at }],
+      }),
+    ).toEqual({
+      note: 'blokada',
+      refreshToken: REDACTED,
+      provider: { response: { clientSecret: REDACTED, status: 'ok' } },
+      attempts: [{ codeHash: REDACTED, at: '2026-12-13T10:00:00.000Z' }],
+    });
+  });
+
+  it('próg grupy pulpitu i trzy ostatnie cyfry numeru', () => {
+    expect(securityEventsNeedAttention(SECURITY_EVENTS_ATTENTION_THRESHOLD)).toBe(false);
+    expect(securityEventsNeedAttention(SECURITY_EVENTS_ATTENTION_THRESHOLD + 1)).toBe(true);
+    expect(phoneLast3('+48500100123')).toBe('123');
   });
 });
 

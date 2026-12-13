@@ -30,6 +30,7 @@ import { CONFIG, type AppConfig } from '../config.js';
 import { DB } from '../database/database.module.js';
 import { JOBS, JobsService } from '../jobs/jobs.service.js';
 import { FILE_STORAGE, S3FileStorage, type FileStorage, type StoredObject } from './file-storage.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Plik z wysyłki `multipart/form-data` po odczycie pola `file` (najwyżej limit + 1 bajt). */
 export interface UploadedFile {
@@ -258,7 +259,7 @@ export class FilesService implements OnModuleInit, OnApplicationShutdown {
         await this.deleteObject(claim.claimed);
         deleted += 1;
       } catch (error) {
-        this.logger.warn(`Nie usunięto pliku ${file.id}: ${(error as Error).message}`);
+        this.logger.warn(`Nie usunięto pliku ${file.id}: ${safeMessage(error)}`);
       }
     }
     if (deleted) this.logger.log(`Usunięte pliki: ${deleted}`);
@@ -284,7 +285,7 @@ export class FilesService implements OnModuleInit, OnApplicationShutdown {
     try {
       await this.storage.delete(file.storageKey);
     } catch (error) {
-      this.logger.warn(`Nie usunięto obiektu ${file.storageKey} pliku ${file.id}: ${(error as Error).message}`);
+      this.logger.warn(`Nie usunięto obiektu ${file.storageKey} pliku ${file.id}: ${safeMessage(error)}`);
     }
   }
 

@@ -24,6 +24,7 @@ import { withoutCustomerData } from '../common/list-masking.js';
 import { DB } from '../database/database.module.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { ZoneTracker } from './zone-tracker.service.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 const toDraft = (input: ZoneInput): ZoneDraft => ({
   code: input.code,
@@ -180,7 +181,7 @@ export class AdminZonesService {
     try {
       await this.tracker.reevaluate();
     } catch (error) {
-      this.logger.error(`Ponowna ocena stref po zmianie ${id}: ${(error as Error).message}`);
+      this.logger.error(`Ponowna ocena stref po zmianie ${id}: ${safeMessage(error)}`);
     }
   }
 }

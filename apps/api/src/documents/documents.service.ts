@@ -68,6 +68,7 @@ import { fileLink, readObject, storeFile } from './document-files.js';
 import { loadDocumentSource, type SourceContext } from './document-sources.js';
 import { DOCUMENT_RENDERER, type DocumentEngine } from './renderers.js';
 import { scooterLabelHtml } from './scooter-label.js';
+import { errorLogLine, safeMessage } from '../common/log-redaction.js';
 
 const EXTENSIONS: Record<DocumentFormat, string> = { DOCX: 'docx', PDF: 'pdf' };
 /** Identyfikator wydruku ze stopki (8 znaków szesnastkowych) w wyszukiwaniu listy Wygenerowane. */
@@ -381,8 +382,8 @@ export class DocumentsService implements OnModuleInit {
         await new DrizzleDocumentRepository(this.db).requeue(documentId);
         throw error;
       }
-      if (!(error instanceof DomainError)) this.logger.error(`Wydruk ${documentId}: ${(error as Error).stack}`);
-      const detail = error instanceof DomainError ? JSON.stringify(error.details ?? {}) : (error as Error).message;
+      if (!(error instanceof DomainError)) this.logger.error(`Wydruk ${documentId}: ${errorLogLine(error)}`);
+      const detail = error instanceof DomainError ? JSON.stringify(error.details ?? {}) : safeMessage(error);
       await new DrizzleDocumentRepository(this.db).fail(documentId, code, detail);
     }
     await this.emitReady(documentId);
@@ -517,7 +518,7 @@ export class DocumentsService implements OnModuleInit {
         for (const key of keys) await this.storage.delete(key).catch(() => undefined);
         deleted += 1;
       } catch (error) {
-        this.logger.warn(`Nie usunięto plików wydruku ${doc.id}: ${(error as Error).message}`);
+        this.logger.warn(`Nie usunięto plików wydruku ${doc.id}: ${safeMessage(error)}`);
       }
     }
     return deleted;

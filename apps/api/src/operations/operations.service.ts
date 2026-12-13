@@ -29,6 +29,7 @@ import { DB } from '../database/database.module.js';
 import { CommandsService } from '../fleet/commands.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Skutki transakcji modułu Operacje wykonywane po zatwierdzeniu: zdarzenia Socket.IO i komendy systemu. */
 export class OperationsEffects {
@@ -320,7 +321,7 @@ export class OperationsService {
         });
       } catch (error) {
         // Błąd jednej hulajnogi nie zatrzymuje pozostałych; kolejny odczyt baterii spróbuje ponownie.
-        this.logger.warn(`Powrót do floty po baterii ${scooterId}: ${(error as Error).message}`);
+        this.logger.warn(`Powrót do floty po baterii ${scooterId}: ${safeMessage(error)}`);
       }
     }
     return returned;
@@ -332,7 +333,7 @@ export class OperationsService {
       try {
         await this.commands.sendSystem(command.scooterId, command.type);
       } catch (error) {
-        this.logger.warn(`Nie wysłano komendy ${command.type}: ${(error as Error).message}`);
+        this.logger.warn(`Nie wysłano komendy ${command.type}: ${safeMessage(error)}`);
       }
     }
     if (effects.tickets.size) {

@@ -268,7 +268,8 @@ export class StaffService {
   }
 
   private invitationUrl(token: string): string {
-    return `${this.config.PANEL_URL}/admin/aktywacja?token=${token}`;
+    // Token we fragmencie adresu: przeglądarka go nie wysyła, więc nie trafia do logów strony ani `Referer` (ADR 0086).
+    return `${this.config.PANEL_URL}/admin/aktywacja#token=${token}`;
   }
 }
 

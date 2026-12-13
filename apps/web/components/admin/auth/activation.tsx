@@ -1,7 +1,6 @@
 'use client';
 
 import type { InvitationView, StaffLoginStep } from '@hulajnogi/shared';
-import { useSearchParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, errorMessage } from '../../../lib/api';
 import { formatDateTime, t } from '../../../lib/i18n';
@@ -14,7 +13,12 @@ const MIN_PASSWORD_LENGTH = 12;
 
 /** Aktywacja konta z zaproszenia: hasło (krok 1 z 2), potem konfiguracja TOTP (makieta dostep-aktywacja). */
 export function Activation() {
-  const token = useSearchParams().get('token') ?? '';
+  // Token we fragmencie adresu (`#token=…`): przeglądarka nie wysyła go do serwera, więc nie trafia do logów,
+  // historii serwera ani nagłówka `Referer` (ADR 0086, S14). API dostaje go w treści żądania.
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => {
+    setToken(new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '');
+  }, []);
   const [invitation, setInvitation] = useState<InvitationView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -25,7 +29,8 @@ export function Activation() {
   const [step, setStep] = useState<StaffLoginStep | null>(null);
 
   useEffect(() => {
-    api<InvitationView>(`/admin/auth/invitations/${encodeURIComponent(token)}`)
+    if (token === null) return;
+    api<InvitationView>('/admin/auth/invitations/inspect', { method: 'POST', json: { token } })
       .then((inv) => {
         setInvitation(inv);
         setName(inv.name);
@@ -36,7 +41,10 @@ export function Activation() {
   const local = invitation?.email.split('@')[0]?.toLowerCase() ?? '';
   const requirements = [
     { ok: [...password].length >= MIN_PASSWORD_LENGTH, label: t('admin.auth.reqLength', { min: MIN_PASSWORD_LENGTH }) },
-    { ok: password.length > 0 && !(local.length >= 4 && password.toLowerCase().includes(local)), label: t('admin.auth.reqEmail') },
+    {
+      ok: password.length > 0 && !(local.length >= 4 && password.toLowerCase().includes(local)),
+      label: t('admin.auth.reqEmail'),
+    },
     { ok: password.length > 0 && password === repeat, label: t('admin.auth.reqMatch') },
   ];
 
@@ -46,9 +54,9 @@ export function Activation() {
     setError(null);
     try {
       setStep(
-        await api<StaffLoginStep>(`/admin/auth/invitations/${encodeURIComponent(token)}/accept`, {
+        await api<StaffLoginStep>('/admin/auth/invitations/accept', {
           method: 'POST',
-          json: { name, password },
+          json: { token, name, password },
         }),
       );
     } catch (err) {
@@ -74,7 +82,9 @@ export function Activation() {
         <form onSubmit={(e) => void submit(e)}>
           <AuthSteps current={1} />
           <h1>{t('admin.auth.activationTitle')}</h1>
-          <p className="auth-lead">{t('admin.auth.activationLead', { expiresAt: formatDateTime(invitation.expiresAt) })}</p>
+          <p className="auth-lead">
+            {t('admin.auth.activationLead', { expiresAt: formatDateTime(invitation.expiresAt) })}
+          </p>
           <div className="auth-fields">
             <div className="auth-field readonly">
               <span>{t('admin.auth.email')}</span>
@@ -86,11 +96,22 @@ export function Activation() {
             </label>
             <label className="auth-field">
               <span>{t('admin.auth.newPassword')}</span>
-              <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoFocus
+              />
             </label>
             <label className="auth-field">
               <span>{t('admin.auth.repeatPassword')}</span>
-              <input type="password" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={repeat}
+                onChange={(e) => setRepeat(e.target.value)}
+              />
             </label>
           </div>
           <ul className="auth-reqs" aria-live="polite" style={{ listStyle: 'none', padding: 0, margin: '16px 0 0' }}>
@@ -102,7 +123,11 @@ export function Activation() {
             ))}
           </ul>
           <AuthError message={error} />
-          <button type="submit" className="auth-cta" disabled={busy || name.trim().length < 2 || !requirements.every((r) => r.ok)}>
+          <button
+            type="submit"
+            className="auth-cta"
+            disabled={busy || name.trim().length < 2 || !requirements.every((r) => r.ok)}
+          >
             {t('admin.auth.activationSubmit')}
           </button>
         </form>

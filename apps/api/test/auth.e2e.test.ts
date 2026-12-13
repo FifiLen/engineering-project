@@ -223,27 +223,29 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
 
     it('zaproszenie z terminala: dane zaproszenia, słabe hasło, hasło i konfiguracja TOTP', async () => {
       invitationToken = (await inviteAdministrator(pool, { email, name: 'Nowy Admin' })).token;
-      const view = await app.inject({ method: 'GET', url: `/admin/auth/invitations/${invitationToken}` });
+      // Token w treści, nie w adresie (ADR 0086): stara trasa z tokenem w ścieżce nie istnieje.
+      const view = await app.inject({ method: 'POST', url: '/admin/auth/invitations/inspect', payload: { token: invitationToken } });
       expect(view.json()).toMatchObject({ email, name: 'Nowy Admin', invitedByName: null });
+      expect((await app.inject({ method: 'GET', url: `/admin/auth/invitations/${invitationToken}` })).statusCode).toBe(404);
 
       const weak = await app.inject({
         method: 'POST',
-        url: `/admin/auth/invitations/${invitationToken}/accept`,
-        payload: { name: 'Nowy Admin', password: 'krótkie' },
+        url: '/admin/auth/invitations/accept',
+        payload: { token: invitationToken, name: 'Nowy Admin', password: 'krótkie' },
       });
       expect(weak.statusCode).toBe(400);
       expect(weak.json()).toMatchObject({ code: 'WEAK_PASSWORD', details: { problems: ['TOO_SHORT'] } });
 
       const accepted = await app.inject({
         method: 'POST',
-        url: `/admin/auth/invitations/${invitationToken}/accept`,
-        payload: { name: 'Nowy Administrator', password },
+        url: '/admin/auth/invitations/accept',
+        payload: { token: invitationToken, name: 'Nowy Administrator', password },
       });
       const loginStep = accepted.json<shared.StaffLoginStep>();
       expect(loginStep).toMatchObject({ step: 'TOTP_SETUP', email });
       expect(loginStep.totpSetup!.otpauthUrl).toContain(`secret=${loginStep.totpSetup!.secret}`);
       secret = loginStep.totpSetup!.secret;
-      const reused = await app.inject({ method: 'GET', url: `/admin/auth/invitations/${invitationToken}` });
+      const reused = await app.inject({ method: 'POST', url: '/admin/auth/invitations/inspect', payload: { token: invitationToken } });
       expect(reused.json()).toMatchObject({ code: 'INVITATION_INVALID' });
 
       const session = await app.inject({
@@ -303,7 +305,15 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       }
 
       const audit = await pool.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY id`, [await staffId(email)]);
-      expect(audit.rows.map((r) => r.action)).toEqual(['staff.invitation_accepted', 'staff.totp_enabled', 'staff.signed_in', 'staff.signed_in']);
+      // Kod TOTP użyty drugi raz i wylogowanie to zdarzenia bezpieczeństwa (ADR 0086).
+      expect(audit.rows.map((r) => r.action)).toEqual([
+        'staff.invitation_accepted',
+        'staff.totp_enabled',
+        'staff.signed_in',
+        'staff.sign_in_failed',
+        'staff.signed_in',
+        'staff.signed_out',
+      ]);
     });
 
     it('równoległe próby: najwyżej 5 haseł sprawdzonych przed blokadą, jeden kod TOTP otwiera jedną sesję (S5)', async () => {

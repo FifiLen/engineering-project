@@ -4,6 +4,7 @@ import type { PlaceResult } from '@hulajnogi/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CONFIG, type AppConfig } from '../config.js';
 import { DB } from '../database/database.module.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 const PHOTON_TIMEOUT_MS = 3000;
 const RESULT_LIMIT = 5;
@@ -69,7 +70,7 @@ export class PlaceSearch {
       const body = (await response.json()) as { features?: PhotonFeature[] };
       return (body.features ?? []).slice(0, RESULT_LIMIT).map(toPlace);
     } catch (error) {
-      this.logger.warn(`Photon niedostępny: ${(error as Error).message}`);
+      this.logger.warn(`Photon niedostępny: ${safeMessage(error)}`);
       throw new DomainError('PLACES_UNAVAILABLE');
     }
   }

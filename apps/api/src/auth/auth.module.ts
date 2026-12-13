@@ -10,6 +10,7 @@ import { CustomerAuthService } from './customer-auth.service.js';
 import { LoggingSmsGateway, SmsGateway } from './sms.gateway.js';
 import { StaffAuthController } from './staff-auth.controller.js';
 import { StaffAuthService } from './staff-auth.service.js';
+import { SecurityEvents } from './security-events.service.js';
 import { SessionRevocations } from './session-revocations.service.js';
 import { StaffPermissionsService } from './staff-permissions.service.js';
 
@@ -29,6 +30,7 @@ import { StaffPermissionsService } from './staff-permissions.service.js';
     { provide: SmsGateway, useExisting: LoggingSmsGateway },
     StaffPermissionsService,
     SessionRevocations,
+    SecurityEvents,
     CustomerAuthService,
     StaffAuthService,
     { provide: APP_GUARD, useClass: AuthGuard },

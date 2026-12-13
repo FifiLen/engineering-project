@@ -12,6 +12,7 @@ import { originAllowed, registerRateLimit, registerSecurityHeaders } from './com
 import { MULTIPART_LIMITS } from './files/files.controller.js';
 import type { AppConfig } from './config.js';
 import { buildOpenApiDocument } from './openapi.js';
+import { logSerializers } from './common/log-redaction.js';
 
 /** Poziomy NestJS od najważniejszego: `LOG_LEVEL` włącza swój poziom i wszystkie ważniejsze. */
 const NEST_LOG_LEVELS: Record<AppConfig['LOG_LEVEL'], LogLevel[]> = {
@@ -29,7 +30,8 @@ export async function createApp(
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule.forRoot(config),
     new FastifyAdapter({
-      logger: logger ? { level: config.LOG_LEVEL } : false,
+      // Log żądań bez adresu z zapytaniem i bez nagłówków: metoda, wzorzec trasy, adres klienta, kod (ADR 0086, S14).
+      logger: logger ? { level: config.LOG_LEVEL, serializers: logSerializers } : false,
       // Fastify przyjmuje też liczbę przeskoków; typ adaptera NestJS jej nie wymienia.
       trustProxy: trustProxy(config.TRUST_PROXY) as boolean | string,
     }),

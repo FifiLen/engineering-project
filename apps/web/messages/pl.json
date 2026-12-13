@@ -717,7 +717,8 @@
         "action": "Akcja",
         "entityType": "Obiekt",
         "entityId": "Identyfikator obiektu",
-        "actor": "Autor"
+        "actor": "Autor",
+        "security": "Zdarzenie bezpieczeństwa"
       },
       "values": {
         "entityType": {
@@ -742,6 +743,10 @@
         "actor": {
           "STAFF": "Operator",
           "SYSTEM": "System"
+        },
+        "security": {
+          "true": "Tylko zdarzenia bezpieczeństwa",
+          "false": "Bez zdarzeń bezpieczeństwa"
         }
       }
     },
@@ -2733,7 +2738,11 @@
         "totp_reset": "Reset TOTP",
         "totp_enabled": "Włączenie TOTP",
         "sessions_revoked": "Wylogowanie wszędzie",
-        "signed_in": "Logowanie"
+        "signed_in": "Logowanie",
+        "sign_in_failed": "Nieudane logowanie",
+        "locked": "Blokada konta po nieudanych próbach",
+        "signed_out": "Wylogowanie",
+        "session_extended": "Przedłużenie sesji"
       },
       "role": {
         "created": "Dodanie roli",
@@ -2839,6 +2848,13 @@
         "created": "Dane firmy",
         "updated": "Zmiana danych firmy",
         "restored": "Przywrócenie danych firmy"
+      },
+      "session": {
+        "reuse_detected": "Ponowne użycie tokenu sesji",
+        "revoked": "Unieważnienie sesji"
+      },
+      "customer": {
+        "otp_exhausted": "Wyczerpane próby kodu SMS"
       }
     },
     "entityTypes": {
@@ -4796,6 +4812,12 @@
         "MOBILE": "aplikacja",
         "ADMIN": "panel"
       }
+    },
+    "security": {
+      "title": "Zdarzenia bezpieczeństwa",
+      "note": "ostatnie {hours} h; więcej niż {threshold} nieudanych logowań, blokad i użyć starego tokenu",
+      "link": "Dziennik: bezpieczeństwo",
+      "ip": "adres {ip}"
     }
   },
   "reports": {

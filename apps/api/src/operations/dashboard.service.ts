@@ -1,5 +1,8 @@
 import {
   BATTERY_CRITICAL_TICKET_PCT,
+  SECURITY_EVENTS_ATTENTION_THRESHOLD,
+  SECURITY_EVENTS_WINDOW_HOURS,
+  securityEventsNeedAttention,
   dashboardLayout,
   DASHBOARD_CRITICAL_BATTERY_PCT,
   DASHBOARD_MY_TASKS_ITEMS,
@@ -15,6 +18,7 @@ import {
 import {
   type Database,
   type DashboardSummaryCounts,
+  DrizzleAuditLogRepository,
   DrizzleDashboardRepository,
   DrizzleReportsRepository,
 } from '@hulajnogi/db';
@@ -46,11 +50,14 @@ export class DashboardService {
     const repo = new DrizzleDashboardRepository(this.db);
     const limit = DASHBOARD_GROUP_ITEMS;
     const counts = await repo.counts(BATTERY_CRITICAL_TICKET_PCT);
-    const [offline, battery, tickets, payments] = await Promise.all([
+    const since = new Date(Date.now() - SECURITY_EVENTS_WINDOW_HOURS * 3_600_000);
+    const [offline, battery, tickets, payments, security] = await Promise.all([
       can('rentals.read') ? repo.offlineRentals(limit) : null,
       can('scooters.read') ? repo.criticalBattery(BATTERY_CRITICAL_TICKET_PCT, limit) : null,
       can('tickets.read') ? repo.urgentTickets(limit) : null,
       can('payments.read') ? repo.failedPayments(limit) : null,
+      // Zdarzenia bezpieczeństwa z dziennika audytu (ADR 0086): grupa tylko z `audit.read`, jak lista docelowa.
+      can('audit.read') ? new DrizzleAuditLogRepository(this.db).securityEvents(since, limit) : null,
     ]);
     // Nazwisko klienta tylko z `users.read`, jak w listach zgłoszeń: zgłaszający, klient przejazdu bez łączności
     // i klient nieudanej płatności.
@@ -73,6 +80,13 @@ export class DashboardService {
         count: counts.failedPaymentsToday,
         unpaidRentals: counts.unpaidRentals,
         items: masked(payments),
+      },
+      securityEvents: security && {
+        ...security,
+        windowHours: SECURITY_EVENTS_WINDOW_HOURS,
+        threshold: SECURITY_EVENTS_ATTENTION_THRESHOLD,
+        needsAttention: securityEventsNeedAttention(security.count),
+        since: since.toISOString(),
       },
       asOf: new Date().toISOString(),
     };

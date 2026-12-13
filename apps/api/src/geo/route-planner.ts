@@ -2,6 +2,7 @@ import { distanceM, type GeoPoint } from '@hulajnogi/core';
 import type { RouteView } from '@hulajnogi/shared';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CONFIG, type AppConfig } from '../config.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Limit czasu zapytania do OSRM (ADR 0048); po nim klient dostaje linię prostą. */
 const OSRM_TIMEOUT_MS = 2000;
@@ -42,7 +43,7 @@ export class RoutePlanner {
         profile,
       };
     } catch (error) {
-      this.logger.warn(`Brak trasy z OSRM (${profile}): ${(error as Error).message}; linia prosta`);
+      this.logger.warn(`Brak trasy z OSRM (${profile}): ${safeMessage(error)}; linia prosta`);
       return straightLine(profile, from, to);
     }
   }

@@ -23,6 +23,7 @@ import { DB } from '../database/database.module.js';
 import { JOBS, JobsService } from '../jobs/jobs.service.js';
 import { MqttService } from '../mqtt/mqtt.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Potwierdzenie z hulajnogi po walidacji kontraktu MQTT. */
 export interface AckResult {
@@ -68,7 +69,9 @@ export class CommandsService implements OnModuleInit {
     this.mqtt.onMessage((topic, payload) => {
       const id = topic.endsWith('/ack') ? scooterIdFromTopic(topic) : null;
       if (id) {
-        void this.handleAck(Number(id), payload).catch((e: Error) => this.logger.error(`Potwierdzenie: ${e.message}`));
+        void this.handleAck(Number(id), payload).catch((e: Error) =>
+          this.logger.error(`Potwierdzenie: ${safeMessage(e)}`),
+        );
       }
     });
     this.jobs.handle(JOBS.commandAckTimeout, async ({ commandId }) => {

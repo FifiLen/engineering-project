@@ -59,6 +59,7 @@ import {
   type PaymentProvider,
   type ProviderRefund,
 } from './provider/payment-provider.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Płatność z udziałem klienta bez wyniku po tym czasie (porzucony BLIK, niedokończone 3-D Secure). */
 const PAYMENT_ABANDON_AFTER_MS = 30 * 60_000;
@@ -215,7 +216,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
     });
     if (card.provider === this.provider.name) {
       await this.provider.detachPaymentMethod(card.providerRef).catch((error: Error) => {
-        this.logger.warn(`Nie odłączono karty ${card.id} u operatora: ${error.message}`);
+        this.logger.warn(`Nie odłączono karty ${card.id} u operatora: ${safeMessage(error)}`);
       });
     }
     await this.notifyWallet(userId);
@@ -400,7 +401,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
         return;
       }
       // Operator niedostępny: płatność czeka, sprawdzenie statusu ponowi zadanie z tym samym kluczem.
-      this.logger.warn(`Obciążenie ${paymentId} nie doszło do operatora: ${(error as Error).message}`);
+      this.logger.warn(`Obciążenie ${paymentId} nie doszło do operatora: ${safeMessage(error)}`);
       return;
     }
     if (result.id) await repo.setProviderPayment(paymentId, result.id);
@@ -427,7 +428,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
       state = await this.provider.cancelPayment(payment.providerPaymentId);
     } catch (error) {
       if (!(error instanceof DomainError && error.code === 'PAYMENT_FAILED')) {
-        this.logger.warn(`Nie anulowano płatności ${paymentId}: ${(error as Error).message}`);
+        this.logger.warn(`Nie anulowano płatności ${paymentId}: ${safeMessage(error)}`);
         return false;
       }
       return this.applyPaymentResult(paymentId, 'FAILED', failure);
@@ -645,7 +646,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
         return;
       }
       // Niedostępny operator: sprawdzenie statusu ponowi zlecenie z tym samym kluczem.
-      this.logger.warn(`Zwrot ${refundId} nie doszedł do operatora: ${(error as Error).message}`);
+      this.logger.warn(`Zwrot ${refundId} nie doszedł do operatora: ${safeMessage(error)}`);
       return;
     }
     await repo.setRefundProvider(refundId, result.id);
@@ -749,8 +750,8 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
       );
     } catch (error) {
       // Zdarzenie zostaje nieprzetworzone: ponowi je pg-boss albo kolejne dostarczenie od operatora.
-      this.logger.error(`Webhook ${webhook.providerEventId}: ${(error as Error).message}`);
-      await repo.markWebhookFailed(eventId, (error as Error).message);
+      this.logger.error(`Webhook ${webhook.providerEventId}: ${safeMessage(error)}`);
+      await repo.markWebhookFailed(eventId, safeMessage(error));
       throw error;
     }
   }
@@ -826,7 +827,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
       try {
         await this.reconcilePayment(id, now);
       } catch (error) {
-        this.logger.warn(`Sprawdzenie płatności ${id}: ${(error as Error).message}`);
+        this.logger.warn(`Sprawdzenie płatności ${id}: ${safeMessage(error)}`);
       }
       await repo.touchPendingPayment(id);
     }
@@ -842,7 +843,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
         if (remote) await this.applyProviderRefund(remote);
         else await this.applyRefundResult(id, 'FAILED', 'provider_unknown');
       } catch (error) {
-        this.logger.warn(`Sprawdzenie zwrotu ${id}: ${(error as Error).message}`);
+        this.logger.warn(`Sprawdzenie zwrotu ${id}: ${safeMessage(error)}`);
       }
     }
   }

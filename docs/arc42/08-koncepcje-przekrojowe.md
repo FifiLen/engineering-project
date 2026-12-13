@@ -26,6 +26,13 @@ Użytkownicy logują się kodem SMS i dostają krótki token dostępowy (15 min)
 - **Panel:** lista ról ma kody uprawnień, a karta operatora jego uprawnienia z ról. Formularz wyłącza role spoza zakresu, karta operatora o szerszych uprawnieniach jest tylko do odczytu z ostrzeżeniem, a macierz roli nie pozwala dodać uprawnienia, którego zlecający nie ma.
 - **Ostatni `roles.manage`:** przez API nie da się już dezaktywować ostatniego operatora z `roles.manage` (zlecający sam musiałby je mieć). Reguła w bazie zostaje jako druga linia obrony.
 
+**Zdarzenia bezpieczeństwa (od iteracji 9, [ADR 0086](../adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md)):**
+- **Wpisy w dzienniku audytu:** `staff.sign_in_failed` (krok hasła albo TOTP, numer próby, powód, adres), `staff.locked`, `session.reuse_detected` (operator i klient) i `customer.otp_exhausted` (trzy ostatnie cyfry numeru) zapisuje system (`SecurityEvents.system`) osobno od żądania, bo odpowiedzią jest błąd. `staff.signed_out` zapisuje operator w transakcji wylogowania. Konto, którego nie ma, nie zostawia w dzienniku adresu e-mail ani numeru telefonu.
+- **Lista akcji:** `SECURITY_AUDIT_ACTIONS` w core i ta sama lista w `fn_audit_is_security` (migracja 0018, zgodność pilnuje test bazy). Widok `v_audit_log` ma kolumnę `security`, a dziennik w panelu filtr „Zdarzenie bezpieczeństwa”.
+- **Pulpit:** grupa „Zdarzenia bezpieczeństwa” tylko z `audit.read`. Liczy ostatnie 24 h i trafia do „Wymaga uwagi” ponad progiem 20, z linkiem do dziennika z filtrem.
+- **Odmowy dostępu:** strażnik loguje `401` i `403` jako `warn` z kodem, metodą, wzorcem trasy, identyfikatorem operatora i brakującym uprawnieniem albo powodem, bez tokenu i treści żądania.
+- **Sekret TOTP:** format `v2.<iv>.<tag>.<szyfrogram>` z AAD `staff:{id}`, więc szyfrogramu nie da się przenieść na inne konto. Stary `v1` API odczytuje i zapisuje w `v2` przy następnym udanym logowaniu; `pnpm db:totp:rekey` zawsze zapisuje `v2`.
+
 **Dane klienta i położenie (od iteracji 9, poprawki S9, S10, S11, S24):**
 - **Położenie hulajnogi dla klienta:** `GET /scooters/by-number/{numer}` podaje `lat`/`lon` zajętej hulajnogi (`RESERVED`, `IN_USE`) tylko klientowi z jej rezerwacją albo przejazdem (`customerSeesScooterPosition` w core). Numer jest na naklejce, a numery są kolejne, więc inaczej dałoby się śledzić cudzy przejazd.
 - **Bez `users.read`** w panelu nie ma imienia, nazwiska ani telefonu klienta także w analizie wpływu strefy (`GET /admin/zones/{id}`, `POST /admin/zones/impact`), w karcie portfela (`GET /admin/users/{id}/wallet`, karty) i w wyniku zwrotu salda. Tak samo działa zdarzenie `rentals.changed`: pełny wiersz trafia tylko do pokoju `rentals:customer-data`, do którego gniazdo z `users.read` dołącza przy subskrypcji przejazdów.
@@ -88,6 +95,13 @@ API zwraca błędy w jednym formacie: kod maszynowy (np. `OUTSIDE_PARKING`), kom
 
 ## 8.9. Logowanie i obserwowalność
 Logi strukturalne w JSON z identyfikatorem żądania, przejazdu i komendy. Metryki symulatora i brokera (wiadomości na sekundę, opóźnienie komend) są widoczne w panelu.
+
+**Redakcja logów (od iteracji 9, [ADR 0086](../adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md)):** `apps/api/src/common/log-redaction.ts`.
+- **Żądanie:** serializer pino zapisuje metodę, wzorzec trasy (`/files/:id`), adres klienta i kod odpowiedzi, bez zapytania (`?exp&sig`) i nagłówków `authorization` i `cookie`.
+- **Błąd bazy:** tylko SQLSTATE, ograniczenie, tabela i procedura (`describeError`); błąd zapytania Drizzle bez parametrów. Komunikat `pg` i pole `detail` zawierają wartości z wiersza, np. numer telefonu. Logi modułów i zapisane przyczyny błędów (wydruki, raporty, webhooki) przechodzą przez `safeMessage`.
+- **Token zaproszenia:** link ma postać `/admin/aktywacja#token=…` (fragmentu przeglądarka nie wysyła), a API przyjmuje token w treści `POST /admin/auth/invitations/inspect` i `…/accept`.
+- **MQTT:** adres brokera w logu bez konta i hasła (`redactMqttUrl`, od grupy 3).
+- **Dane w dzienniku audytu:** `redactSecrets` ukrywa pola z `password`, `secret`, `token` i `hash` na każdym poziomie obiektów i tablic.
 
 ## 8.10. Prywatność
 Pełne numery kart nie trafiają do systemu. Usunięcie konta anonimizuje dane osobowe, przejazdy i płatności zostają ze względów księgowych. Telemetria starsza niż 90 dni jest usuwana razem z partycjami, a wygasłe sesje, zaproszenia i kody SMS 30 dni po wygaśnięciu (zadania pg-boss, [ADR 0037](../adr/0037-pg-boss-konfiguracja-i-zadania.md)). Usunięcie konta wymaga braku otwartego przejazdu i salda 0. Od iteracji 6 zdjęcia parkowania są usuwane z magazynu po 30 dniach, chyba że są w zgłoszeniu (§8.12), a tokeny push znikają z sesją klienta (wylogowanie, usunięcie wygasłej rodziny sesji). Od iteracji 7:

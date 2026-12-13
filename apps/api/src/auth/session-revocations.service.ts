@@ -1,6 +1,7 @@
 import type { SessionEndReason } from '@hulajnogi/shared';
 import { Injectable, Logger } from '@nestjs/common';
 import { StaffPermissionsService } from './staff-permissions.service.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /**
  * Koniec sesji albo zmiana dostępu, o której trzeba powiadomić otwarte gniazda (ADR 0080):
@@ -40,7 +41,7 @@ export class SessionRevocations {
           listener(event);
         } catch (error) {
           // Rozłączenie gniazd nie może cofnąć zatwierdzonej zmiany; gniazdo i tak rozłączy zegar tokenu.
-          this.logger.error(`Nie rozłączono gniazd po końcu sesji: ${(error as Error).message}`);
+          this.logger.error(`Nie rozłączono gniazd po końcu sesji: ${safeMessage(error)}`);
         }
       }
     }

@@ -19,7 +19,7 @@ async function main() {
   const pool = new Pool({ connectionString: databaseUrl() });
   try {
     const invitation = await inviteAdministrator(pool, { email: values.email, name: values.name });
-    const link = `${panelUrl}/admin/aktywacja?token=${invitation.token}`;
+    const link = `${panelUrl}/admin/aktywacja#token=${invitation.token}`;
     console.log(invitation.created ? 'Utworzono konto administratora.' : 'Wysłano nowe zaproszenie (poprzednie unieważnione).');
     console.log(`Link aktywacji (ważny do ${invitation.expiresAt.toISOString()}):\n${link}`);
   } catch (error) {

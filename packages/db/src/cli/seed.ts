@@ -121,7 +121,7 @@ async function main() {
       const invitation = await inviteExistingStaff(pool, member.email);
       console.log(
         `\nKonto ${member.email} (${member.name}): link aktywacji ważny do ${invitation.expiresAt.toISOString()}\n` +
-          `${panelUrl}/admin/aktywacja?token=${invitation.token}`,
+          `${panelUrl}/admin/aktywacja#token=${invitation.token}`,
       );
     }
   } finally {

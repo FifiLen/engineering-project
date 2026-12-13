@@ -12,8 +12,9 @@ import {
   type RefreshRequest,
   type Registration,
 } from '@hulajnogi/shared';
-import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { ZodPipe } from '../common/zod-query.js';
 import { CustomerAuthService } from './customer-auth.service.js';
@@ -40,20 +41,21 @@ export class CustomerAuthController {
     summary:
       'Potwierdza kod; zakłada konto przy pierwszym logowaniu i zwraca tokeny oraz następny ekran (opcjonalnie urządzenie, platforma i wersja aplikacji do listy sesji)',
   })
-  verifyOtp(@Body(new ZodPipe(otpVerifySchema)) body: OtpVerify) {
-    return this.auth.verifyOtp(body.phone, body.code, {
-      device: body.device,
-      platform: body.platform,
-      appVersion: body.appVersion,
-    });
+  verifyOtp(@Body(new ZodPipe(otpVerifySchema)) body: OtpVerify, @Req() request: FastifyRequest) {
+    return this.auth.verifyOtp(
+      body.phone,
+      body.code,
+      { device: body.device, platform: body.platform, appVersion: body.appVersion },
+      request.ip,
+    );
   }
 
   @Public()
   @Post('auth/refresh')
   @HttpCode(200)
   @ApiOperation({ summary: 'Nowa para tokenów (rotacja); ponowne użycie starego tokenu wylogowuje urządzenie' })
-  refresh(@Body(new ZodPipe(refreshSchema)) body: RefreshRequest) {
-    return this.auth.refresh(body.refreshToken, { platform: body.platform, appVersion: body.appVersion });
+  refresh(@Body(new ZodPipe(refreshSchema)) body: RefreshRequest, @Req() request: FastifyRequest) {
+    return this.auth.refresh(body.refreshToken, { platform: body.platform, appVersion: body.appVersion }, request.ip);
   }
 
   @Public()
@@ -91,7 +93,10 @@ export class CustomerAuthController {
 
   @CustomerAuth()
   @Patch('me')
-  updateProfile(@CurrentCustomer() customer: CustomerPrincipal, @Body(new ZodPipe(profileUpdateSchema)) body: ProfileUpdate) {
+  updateProfile(
+    @CurrentCustomer() customer: CustomerPrincipal,
+    @Body(new ZodPipe(profileUpdateSchema)) body: ProfileUpdate,
+  ) {
     return this.auth.updateProfile(customer.userId, body);
   }
 

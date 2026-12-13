@@ -14,6 +14,7 @@ import {
   otpExpiresAt,
   otpIssueRefused,
   otpUnavailableError,
+  phoneLast3,
   refreshExpiresAt,
   remainingOtpCodes,
   SESSION_POLICY,
@@ -51,6 +52,7 @@ import { JWT, OTP_CODES } from './auth.tokens.js';
 import type { JwtCodec } from './crypto/jwt.js';
 import type { OtpCodes } from './crypto/secrets.js';
 import { SmsGateway } from './sms.gateway.js';
+import { SecurityEvents } from './security-events.service.js';
 import { SessionRevocations } from './session-revocations.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -76,6 +78,7 @@ export class CustomerAuthService {
     private readonly sms: SmsGateway,
     private readonly notifications: NotificationsService,
     private readonly revocations: SessionRevocations,
+    private readonly events: SecurityEvents,
   ) {}
 
   async requestOtp(rawPhone: string): Promise<OtpRequestResult> {
@@ -107,7 +110,12 @@ export class CustomerAuthService {
     };
   }
 
-  async verifyOtp(rawPhone: string, code: string, device: SessionDevice): Promise<CustomerSession> {
+  async verifyOtp(
+    rawPhone: string,
+    code: string,
+    device: SessionDevice,
+    ip: string | null = null,
+  ): Promise<CustomerSession> {
     const now = new Date();
     const phone = normalizePhone(rawPhone);
     const otp = new DrizzleOtpRepository(this.db);
@@ -117,7 +125,20 @@ export class CustomerAuthService {
     // więc w oknie kodu da się sprawdzić najwyżej `maxAttempts` kodów.
     const attempt = await otp.takeAttempt(latest.id, OTP_POLICY.maxAttempts, now);
     if (attempt === null) throw otpUnavailableError(await otp.findLatest(phone));
-    if (!this.codes.matches(phone, code, latest.codeHash)) throw failedOtpAttempt(attempt);
+    if (!this.codes.matches(phone, code, latest.codeHash)) {
+      const error = failedOtpAttempt(attempt);
+      // Ostatnia próba kodu: wpis z trzema ostatnimi cyframi numeru, bez całego numeru (ADR 0086).
+      if (error.code === 'OTP_ATTEMPTS_EXCEEDED') {
+        const user = await new DrizzleCustomerRepository(this.db).findByPhone(phone);
+        await this.events.system({
+          action: 'customer.otp_exhausted',
+          entityType: 'user',
+          entityId: user?.id ?? null,
+          data: { ...(user ? { userId: user.id } : {}), phoneLast3: phoneLast3(phone), attempt, ip },
+        });
+      }
+      throw error;
+    }
     // Dwa równoległe potwierdzenia tego samego kodu: zalogowane zostaje tylko jedno.
     if (!(await otp.consume(latest.id, now))) throw new DomainError('OTP_EXPIRED');
 
@@ -129,7 +150,11 @@ export class CustomerAuthService {
   }
 
   /** Rotacja tokenu odświeżającego; ponowne użycie zastąpionego tokenu unieważnia całą rodzinę. */
-  async refresh(refreshToken: string, device: Omit<SessionDevice, 'device'> = {}): Promise<CustomerTokens> {
+  async refresh(
+    refreshToken: string,
+    device: Omit<SessionDevice, 'device'> = {},
+    ip: string | null = null,
+  ): Promise<CustomerTokens> {
     const now = new Date();
     const sessions = new DrizzleCustomerSessionRepository(this.db);
     const session = await sessions.findByTokenHash(hashToken(refreshToken));
@@ -140,6 +165,12 @@ export class CustomerAuthService {
       if (decision.revokeFamily) {
         await sessions.revokeFamily(session.familyId, now);
         this.revocations.ended({ kind: 'customer-session', familyId: session.familyId, reason: 'session_revoked' });
+        await this.events.system({
+          action: 'session.reuse_detected',
+          entityType: 'user',
+          entityId: session.ownerId,
+          data: { kind: 'customer', userId: session.ownerId, familyId: session.familyId, ip },
+        });
       }
       throw decision.error;
     }

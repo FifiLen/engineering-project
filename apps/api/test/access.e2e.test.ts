@@ -147,7 +147,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       });
       expect(res.statusCode).toBe(201);
       const body = res.json<shared.StaffInvitationResult>();
-      expect(body.invitationUrl).toMatch(/^http:\/\/panel\.test\/admin\/aktywacja\?token=[\w-]{43}$/);
+      expect(body.invitationUrl).toMatch(/^http:\/\/panel\.test\/admin\/aktywacja#token=[\w-]{43}$/);
       expect(body.staff).toMatchObject({
         email: 'kamil.nowak@operator.pl',
         status: 'INVITED',

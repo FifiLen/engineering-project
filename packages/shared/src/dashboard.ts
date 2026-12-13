@@ -79,6 +79,16 @@ export interface AttentionGroup<T> {
   items: T[];
 }
 
+/** Ostatnie zdarzenie bezpieczeństwa (`audit.read`, ADR 0086): akcja, operator (gdy był) i adres IP z wpisu. */
+export interface AttentionSecurityEvent {
+  auditId: number;
+  action: string;
+  staffId: string | null;
+  staffName: string | null;
+  ip: string | null;
+  createdAt: string;
+}
+
 export interface DashboardAttention {
   /** Próg krytycznej baterii użyty w grupie (packages/core, zgłoszenie `BATTERY_CRITICAL`). */
   criticalBatteryPct: number;
@@ -86,6 +96,18 @@ export interface DashboardAttention {
   criticalBattery: AttentionGroup<AttentionCriticalBattery> | null;
   urgentTickets: AttentionGroup<AttentionUrgentTicket> | null;
   failedPayments: (AttentionGroup<AttentionFailedPayment> & { unpaidRentals: number }) | null;
+  /**
+   * Zdarzenia bezpieczeństwa z ostatnich `windowHours` godzin (`audit.read`). Panel pokazuje grupę dopiero ponad
+   * progiem `threshold` (`needsAttention`), żeby pojedyncza pomyłka w haśle nie trafiała do „Wymaga uwagi”.
+   */
+  securityEvents:
+    | (AttentionGroup<AttentionSecurityEvent> & {
+        windowHours: number;
+        threshold: number;
+        needsAttention: boolean;
+        since: string;
+      })
+    | null;
   asOf: string;
 }
 

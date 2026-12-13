@@ -276,6 +276,8 @@ export const auditLogResource = {
     entityId: { type: 'uuid', filters: ['eq'] },
     // Wpisy systemu bez operatora (ADR 0055): panel pokazuje „System” z tłumaczeń.
     actor: { type: 'enum', values: AUDIT_ACTORS, filters: ['eq'], facet: true },
+    // Zdarzenia bezpieczeństwa (ADR 0086): logowanie, blokada, sesje; filtr z kafelka pulpitu.
+    security: { type: 'boolean', filters: ['eq'], facet: true },
   },
   search: ['action', 'staffName', 'entityType'],
   defaultSort: ['-createdAt', '-id'],
@@ -295,6 +297,8 @@ export interface AuditLogListItem {
   entityType: string;
   entityId: string | null;
   actor: AuditActor;
+  /** Zdarzenie bezpieczeństwa (`fn_audit_is_security`, ADR 0086). */
+  security: boolean;
 }
 
 export interface AuditLogDetails extends AuditLogListItem {

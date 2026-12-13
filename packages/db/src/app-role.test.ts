@@ -9,6 +9,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runMigrations } from './migrator.js';
 import { rethrowDatabaseRule } from './repositories/errors.js';
+import { SECURITY_AUDIT_ACTIONS } from '@hulajnogi/core';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_app_role_${randomUUID().slice(0, 8)}`;
@@ -66,6 +67,16 @@ describe.skipIf(!adminUrl)('rola bazy aplikacji (migracja 0015)', () => {
   it('czyta i zmienia dane przez zwykłe tabele i widoki', async () => {
     await expect(app.query('SELECT count(*) FROM v_audit_log')).resolves.toBeDefined();
     await expect(app.query(`UPDATE scooters SET status = status WHERE false`)).resolves.toBeDefined();
+  });
+
+  it('fn_audit_is_security zna te same akcje co SECURITY_AUDIT_ACTIONS w core, widok ma kolumnę security', async () => {
+    const actions = [...SECURITY_AUDIT_ACTIONS, 'staff.updated', 'session.revoked', 'customer.blocked'];
+    const { rows } = await app.query<{ action: string; security: boolean }>(
+      `SELECT a AS action, fn_audit_is_security(a) AS security FROM unnest($1::text[]) AS a`,
+      [actions],
+    );
+    expect(rows.filter((r) => r.security).map((r) => r.action)).toEqual([...SECURITY_AUDIT_ACTIONS]);
+    await expect(app.query('SELECT security FROM v_audit_log LIMIT 1')).resolves.toBeDefined();
   });
 
   it('dziennik audytu i księga portfela tylko do dopisywania', async () => {

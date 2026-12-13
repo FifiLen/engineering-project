@@ -3,6 +3,7 @@ import { mqttPassword, redactMqttUrl } from '@hulajnogi/shared/mqtt-auth';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import mqtt, { type MqttClient } from 'mqtt';
 import { CONFIG, type AppConfig } from '../config.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 export type MqttHandler = (topic: string, payload: Buffer) => void;
 
@@ -46,7 +47,7 @@ export class MqttService implements OnApplicationBootstrap, OnApplicationShutdow
       this.logger.log(`Połączono z brokerem ${url} jako ${username}`);
       this.client!.subscribe([topics.allTelemetry, topics.allStatus, topics.allAcks, ...this.extraTopics], { qos: 1 });
     });
-    this.client.on('error', (error) => this.logger.warn(`MQTT: ${error.message}`));
+    this.client.on('error', (error) => this.logger.warn(`MQTT: ${safeMessage(error)}`));
     this.client.on('message', (topic, payload) => this.dispatch(topic, payload));
   }
 
@@ -71,7 +72,7 @@ export class MqttService implements OnApplicationBootstrap, OnApplicationShutdow
       try {
         handler(topic, payload);
       } catch (error) {
-        this.logger.error(`Błąd obsługi ${topic}: ${(error as Error).message}`);
+        this.logger.error(`Błąd obsługi ${topic}: ${safeMessage(error)}`);
       }
     }
   }

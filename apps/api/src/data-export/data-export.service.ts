@@ -34,6 +34,7 @@ import { JOBS, JobsService, type JobAttempt } from '../jobs/jobs.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { DataExportRegistry } from './data-export.registry.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Partia usuwania plików i sprzątania; zadanie przechodzi kolejne partie do wyczerpania kandydatów. */
 const BATCH = 200;
@@ -184,7 +185,7 @@ export class DataExportService implements OnModuleInit {
         await new DrizzleDataExportRepository(this.db).requeue(exportId);
         throw error;
       }
-      this.logger.error(`Eksport ${exportId}: ${(error as Error).message}`);
+      this.logger.error(`Eksport ${exportId}: ${safeMessage(error)}`);
       await this.finishFailed(started, 'DATA_EXPORT_FAILED');
     }
   }
@@ -222,7 +223,7 @@ export class DataExportService implements OnModuleInit {
           if (marked && exp.storageKey) await this.storage.delete(exp.storageKey).catch(() => undefined);
           if (marked) removed += 1;
         } catch (error) {
-          this.logger.warn(`Nie usunięto pliku eksportu ${exp.id}: ${(error as Error).message}`);
+          this.logger.warn(`Nie usunięto pliku eksportu ${exp.id}: ${safeMessage(error)}`);
         }
       }
       deleted += removed;

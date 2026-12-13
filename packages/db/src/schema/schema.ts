@@ -980,6 +980,9 @@ export const auditLog = pgTable(
       table.entityId.asc().nullsLast().op('uuid_ops'),
       table.createdAt.desc().nullsFirst().op('timestamptz_ops'),
     ),
+    index('audit_log_security_created_at')
+      .using('btree', table.createdAt.desc().nullsFirst().op('timestamptz_ops'))
+      .where(sql`fn_audit_is_security(action)`),
     index('audit_log_staff_idx').using(
       'btree',
       table.staffId.asc().nullsLast().op('uuid_ops'),
@@ -3039,8 +3042,9 @@ export const vAuditLog = pgView('v_audit_log', {
   entityId: uuid('entity_id'),
   data: jsonb(),
   actor: auditActor(),
+  security: boolean(),
 }).as(
-  sql`SELECT a.id, a.created_at, a.staff_id, s.name AS staff_name, s.email AS staff_email, a.action, a.entity_type, a.entity_id, a.data, a.actor FROM audit_log a LEFT JOIN staff s ON s.id = a.staff_id`,
+  sql`SELECT a.id, a.created_at, a.staff_id, s.name AS staff_name, s.email AS staff_email, a.action, a.entity_type, a.entity_id, a.data, a.actor, fn_audit_is_security(a.action) AS security FROM audit_log a LEFT JOIN staff s ON s.id = a.staff_id`,
 );
 
 export const vScooterModels = pgView('v_scooter_models', {

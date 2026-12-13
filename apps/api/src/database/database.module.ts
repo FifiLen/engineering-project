@@ -1,6 +1,7 @@
 import { Global, Inject, Logger, Module, type OnApplicationShutdown } from '@nestjs/common';
 import { createDb, createPool } from '@hulajnogi/db';
 import { CONFIG, type AppConfig } from '../config.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 type Pool = ReturnType<typeof createPool>;
 
@@ -24,7 +25,7 @@ async function ensureNotSuperuser(pool: Pool, config: AppConfig, logger: Logger)
       await pool.end();
       throw error;
     }
-    logger.warn(`Nie sprawdzono roli bazy: ${(error as Error).message}`);
+    logger.warn(`Nie sprawdzono roli bazy: ${safeMessage(error)}`);
     return;
   }
   if (rows[0]?.su !== 'on') return;
@@ -45,7 +46,7 @@ async function ensureNotSuperuser(pool: Pool, config: AppConfig, logger: Logger)
       useFactory: async (config: AppConfig) => {
         const logger = new Logger('Database');
         const pool = createPool(config.API_DATABASE_URL, (error) =>
-          logger.warn(`Zerwane bezczynne połączenie z bazą: ${error.message}`),
+          logger.warn(`Zerwane bezczynne połączenie z bazą: ${safeMessage(error)}`),
         );
         await ensureNotSuperuser(pool, config, logger);
         return pool;

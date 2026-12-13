@@ -23,6 +23,7 @@ import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { amountLabel, rentalLabel, rideMinutes, scooterLabel, ticketLabel } from './notification-params.js';
 import { NotificationTemplatesService } from './notification-templates.service.js';
 import { PUSH_GATEWAY, type PushGateway } from './push-gateway.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Potwierdzenia dostarczenia Expo są dostępne po około 15 min (ADR 0058). */
 export const RECEIPTS_AFTER_MS = 15 * 60_000;
@@ -313,7 +314,7 @@ export class NotificationsService implements OnModuleInit {
       try {
         await this.send(id, now);
       } catch (error) {
-        this.logger.warn(`Powiadomienie ${id} (sweep): ${(error as Error).message}`);
+        this.logger.warn(`Powiadomienie ${id} (sweep): ${safeMessage(error)}`);
       }
     }
   }

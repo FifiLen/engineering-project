@@ -81,6 +81,7 @@ import { OperationsService, systemScope, type OperationsEffects } from '../opera
 import { PaymentEffects, PaymentsService } from '../payments/payments.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { buildRentalView, tariffView } from './rental-view.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /**
  * Skutki transakcji wykonywane dopiero po jej zatwierdzeniu: komendy do MQTT, zdarzenia Socket.IO przejazdu,
@@ -1096,7 +1097,7 @@ export class RentalsService implements OnModuleInit {
         await this.commands.dispatch(command);
       } catch (error) {
         // Komenda jest zapisana; bez publikacji skończy się brakiem potwierdzenia jak zgubiona w sieci.
-        this.logger.warn(`Nie wysłano komendy ${command.id}: ${(error as Error).message}`);
+        this.logger.warn(`Nie wysłano komendy ${command.id}: ${safeMessage(error)}`);
       }
     }
     for (const id of effects.rentals) await this.notify(id);

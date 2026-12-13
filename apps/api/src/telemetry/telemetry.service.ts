@@ -19,6 +19,7 @@ import { TicketsService } from '../operations/tickets.service.js';
 import { FleetGateway } from '../realtime/fleet.gateway.js';
 import { RentalsService } from '../rentals/rentals.service.js';
 import { ZoneTracker } from '../zones/zone-tracker.service.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Partycje telemetrii zakładane z wyprzedzeniem; ponowne wywołanie niczego nie psuje. */
 const PARTITION_DAYS_AHEAD = 7;
@@ -123,7 +124,7 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
    * partii mógłby odczytać stan sprzed zmiany łączności i wysłać do panelu nieaktualny status.
    */
   private enqueue(task: () => Promise<void>): Promise<void> {
-    this.flushing = this.flushing.then(task).catch((e: Error) => this.logger.error(e.message));
+    this.flushing = this.flushing.then(task).catch((e: Error) => this.logger.error(safeMessage(e)));
     return this.flushing;
   }
 
@@ -182,7 +183,7 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
           buffered: reading.buffered,
         })),
       )
-      .catch((e: Error) => this.logger.error(`Strefy: ${e.message}`));
+      .catch((e: Error) => this.logger.error(`Strefy: ${safeMessage(e)}`));
     // Bateria w trakcie jazdy i ruch po zakończeniu offline (ADR 0056) po strefach, bo limit baterii uzgadnia się
     // z bieżącymi strefami; błąd nie wstrzymuje telemetrii.
     await this.rentals
@@ -194,8 +195,8 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
           buffered: reading.buffered,
         })),
       )
-      .catch((e: Error) => this.logger.error(`Przejazd: ${e.message}`));
-    await this.lockIdleScooters(current).catch((e: Error) => this.logger.error(`Blokada: ${e.message}`));
+      .catch((e: Error) => this.logger.error(`Przejazd: ${safeMessage(e)}`));
+    await this.lockIdleScooters(current).catch((e: Error) => this.logger.error(`Blokada: ${safeMessage(e)}`));
     // Hulajnoga w serwisie z przyczyną `BATTERY_BELOW_THRESHOLD` wraca do floty po odczycie bieżącym baterii ponad
     // progiem (np. po `battery_swapped`, ADR 0059), jeśli nic innego jej nie zatrzymuje.
     const recovered = [...current.values()]
@@ -204,7 +205,7 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
     if (recovered.length) {
       await this.operations
         .returnAfterBatteryRecovered(recovered)
-        .catch((e: Error) => this.logger.error(`Powrót do floty: ${e.message}`));
+        .catch((e: Error) => this.logger.error(`Powrót do floty: ${safeMessage(e)}`));
     }
   }
 
@@ -246,12 +247,12 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
       if (!target.online && target.wasOnline) {
         await this.tickets
           .scheduleOfflineCheck(target.id, new Date())
-          .catch((e: Error) => this.logger.error(`Zgłoszenie offline: ${e.message}`));
+          .catch((e: Error) => this.logger.error(`Zgłoszenie offline: ${safeMessage(e)}`));
       }
       if (target.online) {
         await this.tickets
           .onConnectionRestored(target.id)
-          .catch((e: Error) => this.logger.error(`Zgłoszenie offline: ${e.message}`));
+          .catch((e: Error) => this.logger.error(`Zgłoszenie offline: ${safeMessage(e)}`));
       }
     });
   }
@@ -276,7 +277,7 @@ export class TelemetryService implements OnModuleInit, OnApplicationShutdown {
       const created = await this.repository.ensurePartitions(new Date(), PARTITION_DAYS_AHEAD);
       if (created) this.logger.log(`Utworzono partycje telemetrii: ${created}`);
     } catch (error) {
-      this.logger.error(`Partycje telemetrii: ${(error as Error).message}`);
+      this.logger.error(`Partycje telemetrii: ${safeMessage(error)}`);
     }
   }
 }

@@ -9,6 +9,7 @@ import { type Database, DrizzleZoneRepository } from '@hulajnogi/db';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { DB } from '../database/database.module.js';
 import { RentalsService } from '../rentals/rentals.service.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Odczyt hulajnogi przekazany przez Telemetrię po zapisie partii (ADR 0043). */
 export interface TrackedReading {
@@ -44,7 +45,7 @@ export class ZoneTracker {
       try {
         await this.trackScooter(scooterId, riding.get(scooterId)!, list);
       } catch (error) {
-        this.logger.error(`Strefy hulajnogi ${scooterId}: ${(error as Error).message}`);
+        this.logger.error(`Strefy hulajnogi ${scooterId}: ${safeMessage(error)}`);
       }
     }
   }
@@ -61,7 +62,7 @@ export class ZoneTracker {
       try {
         await this.trackScooter(scooterId, rentalId, [{ scooterId, position, recordedAt: now, buffered: false }]);
       } catch (error) {
-        this.logger.error(`Ponowna ocena stref hulajnogi ${scooterId}: ${(error as Error).message}`);
+        this.logger.error(`Ponowna ocena stref hulajnogi ${scooterId}: ${safeMessage(error)}`);
       }
     }
   }

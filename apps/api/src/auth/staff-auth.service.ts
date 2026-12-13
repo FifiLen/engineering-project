@@ -33,6 +33,7 @@ import { DB } from '../database/database.module.js';
 import { JWT, SECRET_BOX } from './auth.tokens.js';
 import type { JwtCodec } from './crypto/jwt.js';
 import { passwords, type SecretBox } from './crypto/secrets.js';
+import { SecurityEvents } from './security-events.service.js';
 import { SessionRevocations } from './session-revocations.service.js';
 import { generateTotpSecret, matchTotpStep, otpauthUrl } from './crypto/totp.js';
 
@@ -61,9 +62,10 @@ export class StaffAuthService {
     @Inject(JWT) private readonly jwt: JwtCodec,
     @Inject(SECRET_BOX) private readonly box: SecretBox,
     private readonly revocations: SessionRevocations,
+    private readonly events: SecurityEvents,
   ) {}
 
-  async login(email: string, password: string, remember: boolean): Promise<StaffLoginStep> {
+  async login(email: string, password: string, remember: boolean, ip: string | null = null): Promise<StaffLoginStep> {
     const now = new Date();
     const staff = new DrizzleStaffRepository(this.db);
     const record = await staff.findAuthByEmail(normalizeEmail(email));
@@ -74,10 +76,12 @@ export class StaffAuthService {
     } catch (error) {
       // Brak konta, konto nieaktywne i zablokowane dają ten sam błąd co złe hasło (S6) i ten sam czas odpowiedzi.
       await passwords.verify(await dummyHash, password);
+      // Wpis bez adresu e-mail: dziennik nie wylicza kont (ADR 0086).
+      await this.signInFailed(record?.id ?? null, 'password', null, ip, error);
       throw error;
     }
     if (!(await passwords.verify(record!.passwordHash!, password))) {
-      throw await this.failAttempt(staff, record!.id, attempt, 'PASSWORD', now);
+      throw await this.failAttempt(staff, record!.id, attempt, 'PASSWORD', now, ip);
     }
     // Dobre hasło oddaje próbę: licznik obejmuje tylko pomyłki (hasło i kod TOTP razem).
     await staff.settleLoginAttempt(record!.id, true, null);
@@ -99,36 +103,78 @@ export class StaffAuthService {
     return attempt;
   }
 
-  /** Nieudana próba: ostatnia z limitu zapisuje blokadę. Zwraca błąd dla klienta. */
+  /**
+   * Nieudana próba: ostatnia z limitu zapisuje blokadę. Wpisy `staff.sign_in_failed` i przy blokadzie `staff.locked`
+   * (ADR 0086). Zwraca błąd dla klienta.
+   */
   private async failAttempt(
     staff: DrizzleStaffRepository,
     id: string,
     attempt: number,
     step: 'PASSWORD' | 'TOTP',
     now: Date,
+    ip: string | null,
   ): Promise<DomainError> {
     const outcome = failedLoginAttempt(attempt, step, now);
     if (outcome.lockedUntil) await staff.settleLoginAttempt(id, false, outcome.lockedUntil);
+    await this.signInFailed(id, step === 'PASSWORD' ? 'password' : 'totp', attempt, ip, outcome.error);
+    if (outcome.lockedUntil) {
+      await this.events.system({
+        action: 'staff.locked',
+        entityType: 'staff',
+        entityId: id,
+        data: { staffId: id, lockedUntil: outcome.lockedUntil.toISOString(), ip },
+      });
+    }
     return outcome.error;
   }
 
-  async verifyTotp(mfaToken: string, code: string, userAgent: string | null): Promise<StaffSessionWithRefresh> {
+  /** `staff.sign_in_failed`: etap, numer próby (gdy policzona) i powód odmowy z kodu błędu, bez danych logowania. */
+  private signInFailed(
+    staffId: string | null,
+    step: 'password' | 'totp',
+    attempt: number | null,
+    ip: string | null,
+    error: unknown,
+  ): Promise<void> {
+    const reason = error instanceof DomainError ? (error.details?.reason ?? error.code) : 'ERROR';
+    return this.events.system({
+      action: 'staff.sign_in_failed',
+      entityType: 'staff',
+      entityId: staffId,
+      data: { ...(staffId ? { staffId } : {}), step, attempt, reason, ip },
+    });
+  }
+
+  async verifyTotp(
+    mfaToken: string,
+    code: string,
+    userAgent: string | null,
+    ip: string | null = null,
+  ): Promise<StaffSessionWithRefresh> {
     const now = new Date();
     const claims = this.jwt.verify(mfaToken, 'staff_mfa', now);
     const staff = new DrizzleStaffRepository(this.db);
     const record = await staff.findAuthById(claims.sub);
-    ensureStaffCanAttemptLogin(record, now, 'TOTP');
+    let attempt: number;
+    try {
+      ensureStaffCanAttemptLogin(record, now, 'TOTP');
+      const setup = claims.step === 'TOTP_SETUP';
+      // Stan konta zmienił się między krokami (np. administrator zresetował TOTP): od nowa.
+      if (!record!.totpSecretEnc || record!.totpConfirmed === setup) throw unauthenticated('LOGIN_STATE_CHANGED');
+      attempt = await this.takeAttempt(staff, record!.id, 'TOTP', now);
+    } catch (error) {
+      await this.signInFailed(record?.id ?? null, 'totp', null, ip, error);
+      throw error;
+    }
     const setup = claims.step === 'TOTP_SETUP';
-    // Stan konta zmienił się między krokami (np. administrator zresetował TOTP): od nowa.
-    if (!record!.totpSecretEnc || record!.totpConfirmed === setup) throw unauthenticated('LOGIN_STATE_CHANGED');
-
-    const attempt = await this.takeAttempt(staff, record!.id, 'TOTP', now);
-    const matched = matchTotpStep(this.box.decrypt(record!.totpSecretEnc), code, totpCandidateSteps(now));
+    const sealed = record!.totpSecretEnc!;
+    const matched = matchTotpStep(this.box.decrypt(sealed, record!.id), code, totpCandidateSteps(now));
     try {
       if (matched === null) throw new Error('TOTP');
       ensureTotpStepUnused(matched, record!.totpLastStep);
     } catch {
-      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now);
+      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now, ip);
     }
 
     const reused = new DomainError('TOTP_INVALID', { reason: 'REUSED' });
@@ -139,10 +185,24 @@ export class StaffAuthService {
         // Krok TOTP zapisany warunkowo (S5): z dwóch równoległych żądań z tym samym kodem sesję dostaje jedno,
         // drugie wycofuje transakcję i liczy się jako nieudana próba.
         if (!(await repo.recordLogin(record!.id, now, matched))) throw reused;
+        // Stary szyfrogram bez AAD zapisany w `v2` po udanym logowaniu (ADR 0086, S29).
+        if (this.box.isLegacy(sealed)) {
+          await repo.upgradeTotpSecret(
+            record!.id,
+            sealed,
+            this.box.encrypt(this.box.decrypt(sealed, record!.id), record!.id),
+          );
+        }
         if (setup) {
           await repo.confirmTotp(record!.id, now, matched);
           await audit.append(
-            auditEntry({ staffId: record!.id, action: 'staff.totp_enabled', entityType: 'staff', entityId: record!.id, data: {} }),
+            auditEntry({
+              staffId: record!.id,
+              action: 'staff.totp_enabled',
+              entityType: 'staff',
+              entityId: record!.id,
+              data: {},
+            }),
           );
         }
         const session = await this.openSession(tx, record!.id, claims.remember === true, userAgent, now);
@@ -159,12 +219,16 @@ export class StaffAuthService {
       });
     } catch (error) {
       if (error !== reused) throw error;
-      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now);
+      throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now, ip);
     }
   }
 
   /** Odświeżenie z ciasteczka; dezaktywowany operator traci wszystkie sesje. */
-  async refresh(refreshToken: string | undefined, userAgent: string | null): Promise<StaffSessionWithRefresh> {
+  async refresh(
+    refreshToken: string | undefined,
+    userAgent: string | null,
+    ip: string | null = null,
+  ): Promise<StaffSessionWithRefresh> {
     if (!refreshToken) throw unauthenticated('SESSION_MISSING');
     const now = new Date();
     const sessions = new DrizzleStaffSessionRepository(this.db);
@@ -175,6 +239,13 @@ export class StaffAuthService {
       if (decision.revokeFamily) {
         await sessions.revokeFamily(session.familyId, now);
         this.revocations.ended({ kind: 'staff-session', familyId: session.familyId, reason: 'session_revoked' });
+        // Ponowne użycie zastąpionego tokenu to sygnał kradzieży (ADR 0086).
+        await this.events.system({
+          action: 'session.reuse_detected',
+          entityType: 'staff',
+          entityId: session.ownerId,
+          data: { kind: 'staff', staffId: session.ownerId, familyId: session.familyId, ip },
+        });
       }
       throw decision.error;
     }
@@ -190,7 +261,13 @@ export class StaffAuthService {
       const token = generateToken();
       const rotated = await new DrizzleStaffSessionRepository(tx).rotate(
         session.id,
-        { ownerId: record.id, familyId: session.familyId, tokenHash: hashToken(token), expiresAt: remaining, device: userAgent },
+        {
+          ownerId: record.id,
+          familyId: session.familyId,
+          tokenHash: hashToken(token),
+          expiresAt: remaining,
+          device: userAgent,
+        },
         now,
       );
       if (!rotated) throw unauthenticated('SESSION_ROTATED');
@@ -198,12 +275,20 @@ export class StaffAuthService {
     });
   }
 
-  async logout(refreshToken: string | undefined): Promise<void> {
+  async logout(refreshToken: string | undefined, ip: string | null = null): Promise<void> {
     if (!refreshToken) return;
-    const sessions = new DrizzleStaffSessionRepository(this.db);
-    const session = await sessions.findByTokenHash(hashToken(refreshToken));
+    const session = await new DrizzleStaffSessionRepository(this.db).findByTokenHash(hashToken(refreshToken));
     if (!session) return;
-    await sessions.revokeFamily(session.familyId, new Date());
+    await this.db.transaction(async (tx) => {
+      // Wpis tylko, gdy wylogowanie coś zamknęło (drugie wylogowanie tą samą sesją jest bez zmian).
+      if ((await new DrizzleStaffSessionRepository(tx).revokeFamily(session.familyId, new Date())) === 0) return;
+      await this.events.staff(tx, session.ownerId, {
+        action: 'staff.signed_out',
+        entityType: 'staff',
+        entityId: session.ownerId,
+        data: { sessionId: session.familyId, ip },
+      });
+    });
     // Token dostępu tej sesji przestaje działać od razu, a jej gniazda się rozłączają (ADR 0080).
     this.revocations.ended({ kind: 'staff-session', familyId: session.familyId, reason: 'session_revoked' });
   }
@@ -266,7 +351,7 @@ export class StaffAuthService {
     let totpSetup: TotpSetup | null = null;
     if (step === 'TOTP_SETUP') {
       const secret = generateTotpSecret();
-      await staff.setPendingTotp(record.id, this.box.encrypt(secret));
+      await staff.setPendingTotp(record.id, this.box.encrypt(secret, record.id));
       totpSetup = { secret, otpauthUrl: otpauthUrl(TOTP_ISSUER, record.email, secret) };
     }
     return {
@@ -306,7 +391,11 @@ export class StaffAuthService {
     now: Date,
   ): Promise<StaffSessionWithRefresh> {
     return {
-      accessToken: this.jwt.sign({ sub: staffId, typ: 'staff', sid: sessionId }, SESSION_POLICY.accessTokenSeconds, now),
+      accessToken: this.jwt.sign(
+        { sub: staffId, typ: 'staff', sid: sessionId },
+        SESSION_POLICY.accessTokenSeconds,
+        now,
+      ),
       expiresInSeconds: SESSION_POLICY.accessTokenSeconds,
       staff: await this.me(staffId, tx),
       refreshToken,

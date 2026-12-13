@@ -1,3 +1,4 @@
+import { createCipheriv, randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { JwtCodec } from '../src/auth/crypto/jwt.js';
 import { OtpCodes, SecretBox } from '../src/auth/crypto/secrets.js';
@@ -41,7 +42,9 @@ describe('JWT', () => {
     expect(() => jwt.verify(token, 'customer', new Date(t0.getTime() + 900_000))).toThrow(err('TOKEN_EXPIRED'));
     expect(() => jwt.verify(token, 'staff', t0)).toThrow(err('TOKEN_INVALID'));
     const [h, p, s] = token.split('.');
-    const forged = Buffer.from(JSON.stringify({ sub: 'admin', typ: 'customer', iat: 0, exp: 9e9 })).toString('base64url');
+    const forged = Buffer.from(JSON.stringify({ sub: 'admin', typ: 'customer', iat: 0, exp: 9e9 })).toString(
+      'base64url',
+    );
     expect(() => jwt.verify(`${h}.${forged}.${s}`, 'customer', t0)).toThrow(err('TOKEN_INVALID'));
     expect(() => new JwtCodec('y'.repeat(32)).verify(token, 'customer', t0)).toThrow(err('TOKEN_INVALID'));
     expect(() => jwt.verify(`${h}.${p}`, 'customer', t0)).toThrow(err('TOKEN_INVALID'));
@@ -51,12 +54,32 @@ describe('JWT', () => {
 describe('sekrety', () => {
   it('SecretBox szyfruje z losowym wektorem i wykrywa zmianę szyfrogramu', () => {
     const box = new SecretBox(Buffer.alloc(32, 1).toString('base64'));
-    const a = box.encrypt('KZXW6YTBOI4HK3TM');
-    expect(a).not.toBe(box.encrypt('KZXW6YTBOI4HK3TM'));
-    expect(box.decrypt(a)).toBe('KZXW6YTBOI4HK3TM');
+    const a = box.encrypt('KZXW6YTBOI4HK3TM', 'staff-a');
+    expect(a).not.toBe(box.encrypt('KZXW6YTBOI4HK3TM', 'staff-a'));
+    expect(box.decrypt(a, 'staff-a')).toBe('KZXW6YTBOI4HK3TM');
     const parts = a.split('.');
     parts[3] = Buffer.from('zmienione').toString('base64url');
-    expect(() => box.decrypt(parts.join('.'))).toThrow();
+    expect(() => box.decrypt(parts.join('.'), 'staff-a')).toThrow();
+  });
+
+  it('SecretBox v2 wiąże sekret z kontem (AAD), a stary v1 bez AAD da się odczytać i rozpoznać (ADR 0086, S29)', () => {
+    const key = Buffer.alloc(32, 1);
+    const box = new SecretBox(key.toString('base64'));
+    const sealed = box.encrypt('KZXW6YTBOI4HK3TM', 'staff-a');
+    expect(sealed.startsWith('v2.')).toBe(true);
+    expect(box.isLegacy(sealed)).toBe(false);
+    // Szyfrogram przeniesiony na inne konto się nie otwiera.
+    expect(() => box.decrypt(sealed, 'staff-b')).toThrow();
+
+    // Format v1 sprzed migracji: AES-256-GCM bez AAD.
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', key, iv);
+    const data = Buffer.concat([cipher.update('KZXW6YTBOI4HK3TM', 'utf8'), cipher.final()]);
+    const legacy = ['v1', iv, cipher.getAuthTag(), data]
+      .map((p) => (typeof p === 'string' ? p : p.toString('base64url')))
+      .join('.');
+    expect(box.isLegacy(legacy)).toBe(true);
+    expect(box.decrypt(legacy, 'staff-b')).toBe('KZXW6YTBOI4HK3TM');
   });
 
   it('kody SMS mają 6 cyfr, a skrót zależy od numeru i klucza', () => {

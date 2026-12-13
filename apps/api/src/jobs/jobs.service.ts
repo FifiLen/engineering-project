@@ -3,6 +3,7 @@ import { type DbExecutor, sql } from '@hulajnogi/db';
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import { fromDrizzle, PgBoss } from 'pg-boss';
 import { CONFIG, type AppConfig } from '../config.js';
+import { safeMessage } from '../common/log-redaction.js';
 
 /** Zadania jednorazowe i cykliczne (ADR 0037); nazwa jest jednocześnie kolejką pg-boss. */
 export const JOBS = {
@@ -183,7 +184,7 @@ export class JobsService implements OnApplicationBootstrap, OnApplicationShutdow
       createSchema: false,
       max: 4,
     });
-    boss.on('error', (error: Error) => this.logger.error(`pg-boss: ${error.message}`));
+    boss.on('error', (error: Error) => this.logger.error(`pg-boss: ${safeMessage(error)}`));
     await boss.start();
     for (const name of Object.values(JOBS)) {
       const policy = QUEUE_POLICIES[name];

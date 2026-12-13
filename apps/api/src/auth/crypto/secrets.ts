@@ -4,7 +4,9 @@ import { hash, verify } from '@node-rs/argon2';
 
 /**
  * Szyfrowanie sekretów TOTP w bazie: AES-256-GCM, losowy wektor 12 bajtów, znacznik uwierzytelniający.
- * Format zapisu: `v1.<iv>.<tag>.<szyfrogram>` w base64url (wersja pozwala później zmienić klucz).
+ * Format zapisu: `v2.<iv>.<tag>.<szyfrogram>` w base64url z danymi uwierzytelnionymi (AAD) `staff:{id}` (ADR 0086,
+ * S29): szyfrogram przeniesiony na inne konto nie da się otworzyć. Odczyt przyjmuje też stary `v1` bez AAD, a API
+ * zapisuje go w `v2` przy następnym udanym logowaniu (`isLegacy`).
  */
 export class SecretBox {
   private readonly key: Buffer;
@@ -14,21 +16,34 @@ export class SecretBox {
     if (this.key.length !== 32) throw new Error('Klucz SecretBox musi mieć 32 bajty');
   }
 
-  encrypt(plain: string): string {
+  encrypt(plain: string, staffId: string): string {
     const iv = randomBytes(12);
     const cipher = createCipheriv('aes-256-gcm', this.key, iv);
+    cipher.setAAD(staffAad(staffId));
     const data = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
-    return ['v1', iv, cipher.getAuthTag(), data].map((p) => (typeof p === 'string' ? p : p.toString('base64url'))).join('.');
+    return ['v2', iv, cipher.getAuthTag(), data]
+      .map((p) => (typeof p === 'string' ? p : p.toString('base64url')))
+      .join('.');
   }
 
-  decrypt(sealed: string): string {
+  decrypt(sealed: string, staffId: string): string {
     const [version, iv, tag, data] = sealed.split('.');
-    if (version !== 'v1' || !iv || !tag || !data) throw new Error('Nieznany format zaszyfrowanego sekretu');
+    if ((version !== 'v1' && version !== 'v2') || !iv || !tag || !data) {
+      throw new Error('Nieznany format zaszyfrowanego sekretu');
+    }
     const decipher = createDecipheriv('aes-256-gcm', this.key, Buffer.from(iv, 'base64url'));
+    if (version === 'v2') decipher.setAAD(staffAad(staffId));
     decipher.setAuthTag(Buffer.from(tag, 'base64url'));
     return Buffer.concat([decipher.update(Buffer.from(data, 'base64url')), decipher.final()]).toString('utf8');
   }
+
+  /** Szyfrogram w starym formacie bez AAD. */
+  isLegacy(sealed: string): boolean {
+    return sealed.startsWith('v1.');
+  }
 }
+
+const staffAad = (staffId: string) => Buffer.from(`staff:${staffId}`, 'utf8');
 
 /** Hasła operatorów: argon2id z parametrami domyślnymi biblioteki (ADR 0019). */
 export const passwords = {

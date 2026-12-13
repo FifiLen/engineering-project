@@ -159,7 +159,17 @@ export interface InvitationView {
   expiresAt: string;
 }
 
+/**
+ * Token zaproszenia w treści żądania, nie w adresie (ADR 0086, S14): panel czyta go z fragmentu `#token=…`, którego
+ * przeglądarka nie wysyła do serwera, więc nie trafia do logów, historii ani nagłówka `Referer`.
+ */
+export const invitationTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{40,60}$/);
+
+export const invitationInspectSchema = z.object({ token: invitationTokenSchema });
+export type InvitationInspect = z.infer<typeof invitationInspectSchema>;
+
 export const invitationAcceptSchema = z.object({
+  token: invitationTokenSchema,
   name: z.string().trim().min(2).max(80),
   password: z.string().max(256),
 });

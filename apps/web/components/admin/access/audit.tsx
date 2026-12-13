@@ -45,6 +45,8 @@ const columns: Column<AuditLogListItem>[] = [
 ];
 
 const filters: FilterSpec[] = [
+  // Zdarzenia bezpieczeństwa (ADR 0086): logowanie, blokada, sesje; link z pulpitu ustawia ten filtr.
+  { field: 'security', kind: 'boolean' },
   { field: 'entityType', kind: 'checklist' },
   // Wpisy systemu bez operatora (zgłoszenia automatyczne, zadania pg-boss; ADR 0055).
   { field: 'actor', kind: 'chips' },

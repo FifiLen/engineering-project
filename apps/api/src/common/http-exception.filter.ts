@@ -2,6 +2,7 @@ import { DomainError } from '@hulajnogi/core';
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import type { ApiErrorBody } from './api-error.js';
+import { errorLogLine } from './log-redaction.js';
 
 const DEFAULT_CODES: Record<number, string> = {
   400: 'BAD_REQUEST',
@@ -204,7 +205,8 @@ export class HttpExceptionFilter implements ExceptionFilter {
         .send({ code: exception.code, message: exception.message, details: exception.details } satisfies ApiErrorBody);
       return;
     }
-    this.logger.error(exception);
+    // Bez wartości z błędu bazy i parametrów zapytania (ADR 0086, S14).
+    this.logger.error(errorLogLine(exception));
     void reply
       .status(HttpStatus.INTERNAL_SERVER_ERROR)
       .send({ code: 'INTERNAL_ERROR', message: 'Wystąpił nieoczekiwany błąd' } satisfies ApiErrorBody);

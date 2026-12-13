@@ -2617,3 +2617,69 @@ Krok 6 planu, grupa 8 ([ADR 0085](adr/0085-przydzial-rol-w-granicach-uprawnien.m
 3. `pnpm --filter @hulajnogi/api exec vitest run test/role-scope.e2e.test.ts`.
 
 **Następny krok:** grupa 9, logi i dziennik zdarzeń bezpieczeństwa (S14, S15, S29, [ADR 0086](adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md)).
+
+## Iteracja 9: grupa 9 poprawek, zdarzenia bezpieczeństwa i redakcja logów (13 grudnia 2026)
+
+Krok 6 planu, grupa 9 ([ADR 0086](adr/0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md)). Poprawia S14, S15 i S29 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Migracja 0018:** `fn_audit_is_security(action)` z listą sześciu akcji, kolumna `security` w `v_audit_log` (dopisana na końcu, `CREATE OR REPLACE VIEW`) i indeks częściowy `audit_log_security_created_at`. Ta sama lista jest w core (`SECURITY_AUDIT_ACTIONS`), zgodność pilnuje test bazy.
+- **Zdarzenia (`SecurityEvents` w API):**
+  - `staff.sign_in_failed`: krok hasła albo TOTP, numer próby, powód i adres; przy koncie, którego nie ma, bez identyfikatora i bez adresu e-mail;
+  - `staff.locked` po piątej nieudanej próbie, z końcem blokady;
+  - `session.reuse_detected` dla operatora i klienta (użycie zastąpionego tokenu poza okienkiem tolerancji rotacji);
+  - `customer.otp_exhausted` z trzema ostatnimi cyframi numeru;
+  - `staff.signed_out` w transakcji wylogowania, tylko gdy wylogowanie coś zamknęło.
+
+  Zdarzenia systemu zapisują się osobno od żądania, bo odpowiedzią jest błąd. Błąd zapisu wpisu nie zmienia odpowiedzi, a każde zdarzenie idzie też do logu jako `warn`.
+- **Strażnik:** odmowy `401` i `403` w logu `warn` z kodem, metodą, wzorcem trasy, identyfikatorem operatora i uprawnieniem albo powodem.
+- **Redakcja logów (`common/log-redaction.ts`):**
+  - serializery pino: metoda, wzorzec trasy, adres klienta i kod odpowiedzi;
+  - błąd bazy tylko z kodem, ograniczeniem, tabelą i procedurą, błąd zapytania Drizzle bez parametrów;
+  - filtr wyjątków i logi wszystkich modułów API przez `errorLogLine`/`safeMessage`; tak samo przyczyny błędów zapisywane w bazie (wydruki, raporty, webhooki).
+- **Token zaproszenia:** link `/admin/aktywacja#token=…` (seed, `db:staff:create`, zaproszenie z panelu), `POST /admin/auth/invitations/inspect` i `POST /admin/auth/invitations/accept` z tokenem w treści. Stare trasy usunięte, limit żądań logowania obejmuje nowe, `openapi.json` zaktualizowany. Ekran aktywacji czyta token z fragmentu adresu.
+- **Sekret TOTP (S29):** `SecretBox` zapisuje `v2` z AAD `staff:{id}`, czyta też `v1`. Stary sekret zapisuje się w `v2` przy następnym udanym logowaniu (warunkowa zmiana w transakcji sesji, bez zmiany wersji rekordu), a `pnpm db:totp:rekey` zawsze zapisuje `v2`. `redactSecrets` działa na każdym poziomie obiektów i tablic.
+- **Panel:**
+  - pulpit: grupa „Zdarzenia bezpieczeństwa” w „Wymaga uwagi” (tylko z `audit.read` i ponad progiem 20 w ostatnich 24 h) z linkiem do dziennika z filtrem;
+  - dziennik: filtr „Zdarzenie bezpieczeństwa” i znacznik „bezpieczeństwo” przy akcji;
+  - etykiety nowych akcji w tłumaczeniach.
+- **Testy:**
+  - core: `redactSecrets` na zagnieżdżonych obiektach i tablicach, próg grupy pulpitu, trzy cyfry numeru;
+  - db: `fn_audit_is_security` zgodna z `SECURITY_AUDIT_ACTIONS`, kolumna `security` w widoku, liczba funkcji 63;
+  - api `log-redaction.test.ts` (4 testy): żądanie bez zapytania i nagłówków, błąd `pg` i błąd zapytania Drizzle bez wartości;
+  - api `crypto.test.ts`: `v2` z AAD (szyfrogram innego konta się nie otwiera), odczyt `v1`, `isLegacy`;
+  - nowy `security-events.e2e.test.ts` (7 testów):
+    - zaproszenie z tokenem w treści, a stare trasy dają 404;
+    - nieudane logowanie na nieistniejące konto bez e-maila;
+    - pięć prób z numerami i blokada;
+    - błędny TOTP, ponowne użycie tokenu poza okienkiem tolerancji i jedno `staff.signed_out` przy dwóch wylogowaniach;
+    - wyczerpane próby kodu SMS z `phoneLast3` i ponowne użycie tokenu klienta;
+    - sekret `v1` zapisany w `v2` po logowaniu, a szyfrogram przeniesiony na inne konto odrzucony;
+    - grupa pulpitu: `null` bez `audit.read`, `needsAttention` ponad progiem, filtr `security` w dzienniku;
+  - `auth.e2e`, `access.e2e` i `lists.e2e` na nowe trasy i postać linku, lista wpisów konta w `auth.e2e` z `staff.sign_in_failed` (kod TOTP drugi raz) i `staff.signed_out`;
+  - razem 1053 testy (shared 165, core 344, simulator 54, db 134, api 356). W pełnym przebiegu nie przeszły 4 testy API: dwa oczekiwały starej postaci linku aktywacji, dwa kolejne z tego samego bloku padły w następstwie. Po poprawce `access.e2e` i `lists.e2e` przechodzą (19 testów); lint i typecheck przechodzą.
+
+**Uściślenia przy wdrożeniu**
+- **Format sekretu:** ADR opisuje prefiks `v2:` i stary format „bez prefiksu”. Stary zapis miał już postać `v1.<iv>.<tag>.<szyfrogram>`, więc nowy to `v2.` z tym samym separatorem.
+- **Filtr dziennika:** mechanizm list nie ma operatora „jedno z listy”, więc zamiast filtra po sześciu akcjach widok ma kolumnę logiczną `security` (z funkcji w bazie). Lista akcji jest w jednym miejscu w bazie i w jednym w core, zgodność pilnuje test.
+- **Próg:** ADR mówi o kafelku z progiem w definicji kafelka. Wdrożenie to grupa „Wymaga uwagi” jak pozostałe sprawy pulpitu (makieta `33-panel-pulpit`), widoczna tylko ponad progiem; próg i okno są stałymi w core.
+- **`staff.session_extended`:** akcja jest na liście i ma etykietę, ale punkt „Przedłuż sesję” z okna ADR 0080 powstaje w grupie 14 (interfejs). Wpis dopisze ta grupa.
+- **Szerszy zakres redakcji:** poza filtrem wyjątków także logi modułów (`error.message` błędu Drizzle zawiera parametry zapytania) i przyczyny błędów zapisywane w bazie (wydruki, raporty, webhooki). Zapytanie na poziomie `debug` (opcja z ADR) nie powstało.
+- **Odmowy `401`:** strażnik loguje jako `warn` także `401`, nie tylko `403`. Logowanie i odświeżanie sesji mają własne wpisy w dzienniku.
+- **MQTT:** adres brokera w logu był już bez konta i hasła od grupy 3 (`redactMqttUrl`), bez zmian.
+- **Znacznik w liście:** pierwsza wersja dziennika miała znacznik „bezpieczeństwo” przy akcji, ale w wąskiej kolumnie był ucięty i nie ma go w makiecie. Został sam filtr z etykietą „Tylko zdarzenia bezpieczeństwa”.
+
+**Sprawdzone w przeglądarce** (`api-history` i `web-reports`, migracja 0018 wykonana na `hulajnogi_history`):
+- link z `db:staff:create` (`#token=…`) otwiera ekran aktywacji z danymi zaproszenia; panel woła `POST /admin/auth/invitations/inspect`, a log API ma tylko `"route":"/admin/auth/invitations/inspect"`, bez tokenu;
+- po 21 nieudanych logowaniach na nieistniejące konto pulpit Administratora pokazuje grupę „Zdarzenia bezpieczeństwa” z liczbą 21 i czterema pozycjami „Nieudane logowanie · System · adres 127.0.0.1”;
+- link grupy otwiera dziennik z filtrem „Zdarzenie bezpieczeństwa: Tylko zdarzenia bezpieczeństwa” i okresem, 21 wyników.
+
+Po sprawdzeniu usunąłem z `hulajnogi_history` sesje podglądu (także z grupy 6) i konto z zaproszenia. 21 wpisów `staff.sign_in_failed` zostało, bo wyzwalacz `trg_audit_log_append_only` odrzuca usunięcie także właścicielowi bazy. Wypadną z okna pulpitu po 24 h.
+
+**Scenariusz demo**
+1. `pnpm db:staff:create --email demo@hulajnogi.local --name "Demo"`: link ma postać `/admin/aktywacja#token=…`, a log API po otwarciu go nie zawiera tokenu.
+2. Kilka razy zaloguj się złym hasłem, a potem otwórz Operatorzy i role → Dziennik audytu z filtrem „Zdarzenie bezpieczeństwa”: wpisy „Nieudane logowanie” z numerem próby, po piątej „Blokada konta”.
+3. Ponad 20 zdarzeń w ciągu doby: na pulpicie pojawia się grupa „Zdarzenia bezpieczeństwa”.
+4. `pnpm --filter @hulajnogi/api exec vitest run test/security-events.e2e.test.ts test/log-redaction.test.ts`.
+
+**Następny krok:** grupa 10, raporty ponad progiem D4 (`users`, `fleet_usage`): najpierw profilowanie podglądu, ADR 0081 tylko przy przyczynie w bazie.
