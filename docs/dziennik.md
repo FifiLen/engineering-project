@@ -2683,3 +2683,46 @@ Po sprawdzeniu usunąłem z `hulajnogi_history` sesje podglądu (także z grupy 
 4. `pnpm --filter @hulajnogi/api exec vitest run test/security-events.e2e.test.ts test/log-redaction.test.ts`.
 
 **Następny krok:** grupa 10, raporty ponad progiem D4 (`users`, `fleet_usage`): najpierw profilowanie podglądu, ADR 0081 tylko przy przyczynie w bazie.
+
+## Iteracja 9: grupa 10 poprawek, raporty `users` i `fleet_usage` poniżej progu podglądu (13 grudnia 2026)
+
+Krok 6 planu, grupa 10. Pomiar z 27 listopada: podgląd za 366 dni `users` 7,5 s i `fleet_usage` 3,1 s przy celu p95 < 3 s (D4).
+
+**Profilowanie**
+- **Metoda:** skrypt z `withReportSnapshot` i `computeReport` z core na bazie `hulajnogi_load`, z czasem każdego wywołania repozytorium (te same parametry co `load:run reports`: 26 listopada 2025 – 26 listopada 2026, porównanie, szereg po miesiącach).
+- **Wynik:** praca core poza bazą to 1–6 ms. Prawie cały czas leży w trzech funkcjach SQL:
+  - `fn_report_users_cohorts` 7,2 s z 7,6 s raportu `users`;
+  - `fn_report_fleet_usage_by_scooter`, `fn_report_fleet_usage_by_model` i `fn_report_fleet_usage_series` po około 1 s.
+- **Dlaczego plan podawał 0,3 s:** pomiar w psql przez `SELECT count(*) FROM fn_…` był zaniżony. Funkcje SQL są wstawiane do zapytania, więc planista pomija nieużyte kolumny razem z ich podzapytaniami. Pomiar przez `SELECT *` z `\o /dev/null` daje te same czasy co API.
+- **Przyczyna:** sformułowanie zapytań, nie obciążenie bazy, więc ADR 0081 (widoki zmaterializowane) nie powstaje, zgodnie z planem.
+  - Kohorty: CTE `act` było użyte raz, więc PostgreSQL wstawiał je do skorelowanego podzapytania i skanował przejazdy dla każdej z 91 par miesięcy.
+  - Flota: kategoria czasu i sześć sum `numeric` z filtrem liczyły się dla każdego z 394 tys. przedziałów historii stanów. Zestawienie po modelach liczyło przy tym wiersze hulajnóg drugi raz, choć podgląd miał je już z tej samej migawki.
+
+**Co powstało**
+- **Migracja 0019** (`CREATE OR REPLACE`, te same sygnatury i wyniki):
+  - kohorty: liczebność i aktywni w miesiącach liczą się raz, z grupowaniem, a pary miesięcy dostają je złączeniem (7,1 → 0,12 s);
+  - flota na hulajnogę i szereg floty: przedziały historii najpierw sumowane po (hulajnoga, stan, łączność) i przedziale szeregu, dopiero potem kategoria i sumy narastające (1,06 → 0,64 s i 1,07 → 0,67 s).
+- **Core:** zestawienie po modelach to `fleetModelRows(byScooter)`, jak dotąd przy filtrze hulajnogi. Metoda `fleetUsageByModel` zniknęła z portu i repozytorium, a funkcja SQL `fn_report_fleet_usage_by_model` zostaje w bazie (testy bazy, zapytania ręczne).
+- **Testy:** pełny przebieg 1053 testy (shared 165, core 344, simulator 54, db 134, api 356), lint i typecheck przechodzą; lista migracji w `db.test.ts` z 0019.
+- **Zgodność wyników:** stare i nowe funkcje porównane `EXCEPT ALL` w obie strony na bazie pomiarowej (kohorty za 366 dni, flota na hulajnogę za 366 dni, szereg po miesiącach za 366 dni i po dniach za 30 dni): 0 różnic. Istniejące testy funkcji w `reports.test.ts` i `history.test.ts` przechodzą bez zmian.
+
+**Pomiar po poprawce** (`load:run reports --runs 3`, `api-load` i `simulator-load` z 500 hulajnogami, wyniki `docs/obrona/pomiary/2026-12-13-reports-*.json`):
+
+| Raport za 366 dni | p50 przed | p50 po | p95 po (3 przebiegi) |
+|---|---|---|---|
+| `users` | 7523 ms | 494–499 ms | 506 ms |
+| `fleet_usage` | 3061 ms | 1603–1622 ms | 1696–1757 ms |
+| `revenue` (bez zmian w kodzie) | 2563 ms | 2511–2540 ms | 2562–3034 ms |
+
+- Najdłuższy eksport 2,8 s (było 7,7 s, `users`). Błędów podglądu i eksportu brak.
+- Ocena scenariusza to 2/3 przebiegów. Najwolniejszy jest teraz `revenue`: w pierwszym przebiegu jedna z 10 próbek dała p95 3,03 s, w pozostałych 2,56 i 2,73 s (27 listopada 2,66 s). Trzy funkcje sprzedaży liczą `fn_report_receipt_groups` osobno, po około 0,8 s. Próba przepisania tej funkcji (wstępne sumowanie pozycji) była wolniejsza (0,73 → 1,02 s), więc jej nie wprowadziłem. Opis jest w arc42 §10 (R1) i §11.
+
+**Uściślenia przy wdrożeniu**
+- **Bez ADR:** przyczyna w kodzie SQL, więc poprawka idzie bez ADR 0081, jak przewiduje plan. Migracja zmienia tylko ciała funkcji.
+- **Kolejność sortowania modeli:** `fleetModelRows` sortuje po kodzie modelu przez `localeCompare`, funkcja SQL po kolacji bazy. Kody modeli to ASCII, więc kolejność jest ta sama; przy filtrze hulajnogi core działał tak już wcześniej.
+
+**Scenariusz demo**
+1. Panel → Analiza → Raporty → Klienci, okres „Własny” 366 dni z porównaniem: podgląd w około 0,5 s.
+2. `pnpm db:with hulajnogi_load pnpm load:run reports` (przy `api-load` i `simulator-load`), zestawienie `pnpm load:report`.
+
+**Następny krok:** grupa 11, punkty REST ponad celem Q6 (pulpit, przejazdy w panelu, portfel, `nearby`, strefy): plany zapytań i indeksy.

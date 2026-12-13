@@ -3,7 +3,6 @@ import {
   REPORT_CATALOG,
   type DashboardRidesByHourRow,
   type FleetUsageFilters,
-  type FleetUsageModelRow,
   type FleetUsageScooterRow,
   type FleetUsageSeriesRow,
   type LocalDate,
@@ -200,13 +199,6 @@ export class DrizzleReportsRepository implements ReportsRepository {
     );
     // `execute` zwraca znacznik czasu jako tekst; port obiecuje `Date` (adnotacja „pełna historia od …”).
     return rows.map((r) => ({ ...r, historyFrom: r.historyFrom ? new Date(r.historyFrom) : null }));
-  }
-
-  fleetUsageByModel(p: ReportInterval, f: Pick<FleetUsageFilters, 'modelId'>) {
-    return this.call<FleetUsageModelRow>(
-      sql`SELECT * FROM fn_report_fleet_usage_by_model(${p.from}, ${p.to}, ${f.modelId ?? null}::uuid)`,
-      NUMERIC.fleetTimes,
-    );
   }
 
   fleetUsageSeries(p: ReportInterval, granularity: ReportGranularity, f: FleetUsageFilters) {

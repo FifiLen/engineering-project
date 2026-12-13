@@ -35,10 +35,10 @@ Metoda: [ADR 0077](../../adr/0077-metoda-testow-wydajnosci.md). Plik generuje `p
 |  | ocenione kody z 50 równoległych (OTP_INVALID) | 4 | ≤ 4 |  |  |
 |  | udane próby w serii równoległej | 0 | = 0 |  |  |
 |  | licznik prób kodu w bazie | 5 | = 5 |  |  |
-| Raporty na 366 dniach | p95 podglądu za 366 dni, najwolniejszy (users) [ms] | 7482.4 | < 3000 | 0/3 | 72a01ff (zmiany), 2026-11-27 |
+| Raporty na 366 dniach | p95 podglądu za 366 dni, najwolniejszy (revenue) [ms] | 2734.6 | < 3000 | 2/3 | 584b6f4 (zmiany), 2026-12-13 |
 |  | błędy podglądu | 0 | = 0 |  |  |
 |  | eksporty bez SUCCEEDED | brak | brak |  |  |
-|  | najdłuższe zadanie eksportu [ms] | 7680 | < 45000 (limit migawki) |  |  |
+|  | najdłuższe zadanie eksportu [ms] | 2765 | < 45000 (limit migawki) |  |  |
 | Równoległe eksporty list | wiersze w eksporcie | 43302 | ≤ 50 000 | 3/3 | 72a01ff (zmiany), 2026-11-27 |
 |  | pliki XLSX | 3 | = 3 |  |  |
 |  | odpowiedzi 429 LIST_EXPORT_BUSY | 1 | = 1 |  |  |

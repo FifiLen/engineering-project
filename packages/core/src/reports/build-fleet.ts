@@ -47,10 +47,9 @@ export async function loadFleetUsageData(
   const byScooter = await repo.fleetUsageByScooter(params.period, filters);
   const current = {
     byScooter,
-    // `fn_report_fleet_usage_by_model` nie ma filtra hulajnogi: przy nim model to suma wybranej hulajnogi.
-    byModel: filters.scooterId
-      ? fleetModelRows(byScooter)
-      : await repo.fleetUsageByModel(params.period, { modelId: filters.modelId }),
+    // Model to suma wierszy hulajnóg z tej samej migawki (te same sumy co `fn_report_fleet_usage_by_model`, która
+    // liczyłaby wiersze hulajnóg drugi raz; grupa 10 iteracji 9).
+    byModel: fleetModelRows(byScooter),
     series: await repo.fleetUsageSeries(params.period, granularity, filters),
   };
   const previous = params.comparison

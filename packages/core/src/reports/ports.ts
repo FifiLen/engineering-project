@@ -368,7 +368,6 @@ export interface ReportsRepository {
   revenueRefunds(period: ReportInterval): Promise<RevenueRefundRow[]>;
 
   fleetUsageByScooter(period: ReportInterval, filters: FleetUsageFilters): Promise<FleetUsageScooterRow[]>;
-  fleetUsageByModel(period: ReportInterval, filters: Pick<FleetUsageFilters, 'modelId'>): Promise<FleetUsageModelRow[]>;
   fleetUsageSeries(
     period: ReportInterval,
     granularity: ReportGranularity,

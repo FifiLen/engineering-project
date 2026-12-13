@@ -343,7 +343,6 @@ function fakeRepo(overrides: Partial<ReportsRepository> = {}): ReportsRepository
     revenuePayments: empty,
     revenueRefunds: empty,
     fleetUsageByScooter: empty,
-    fleetUsageByModel: empty,
     fleetUsageSeries: empty,
     ridesHeatmap: empty,
     ridesByEndZone: empty,
