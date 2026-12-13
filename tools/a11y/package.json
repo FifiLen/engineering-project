@@ -1,0 +1,21 @@
+{
+  "name": "@hulajnogi/a11y",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scan": "tsx src/run.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "pg": "^8.16.0",
+    "playwright-core": "1.65.2"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.15.0",
+    "tsx": "^4.20.0"
+  }
+}

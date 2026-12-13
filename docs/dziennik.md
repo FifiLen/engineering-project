@@ -2151,3 +2151,58 @@ Krok 4 planu, część pierwsza: [przegląd bezpieczeństwa](obrona/bezpieczenst
 - Skrypt spisu tras może stać się testem API (deklaracja dostępu sprawdzana statycznie).
 
 **Dalej:** przegląd ICK (druga część kroku 4), potem decyzja autora o poprawkach (krok 5).
+
+## Iteracja 9: zestawienie ICK (13 grudnia 2026)
+
+Krok 4 planu, część druga: [zestawienie interfejsu z zasadami ICK](obrona/ick.md), zakres z pytania 1 i D7. Same ustalenia, bez poprawek (D1).
+
+**Co powstało**
+- **Pakiet `tools/a11y` (`pnpm a11y:scan`):**
+  - axe-core 4.14.1 w Chrome z systemu przez playwright-core 1.65.2 (obie wersje starsze niż 3 dni; najnowsza 1.66.0 z 10 grudnia odpada);
+  - trasy zbierane z plików tras Next.js i Expo Router, parametry tras dynamicznych z bazy;
+  - tryb jasny i ciemny bez przeładowania;
+  - próba klawiatury w panelu i na stronie (Tab, widoczność fokusu, nazwa);
+  - cele dotykowe w aplikacji;
+  - sesje operatora i klienta w bazie z prawdziwym tokenem odświeżającym, unieważniane po przeglądzie;
+  - wynik JSON i `podsumowanie.md` w `docs/obrona/ick/axe/`.
+- **Przebieg na bazie `hulajnogi_history`:** 77 tras panelu, 6 strony i 38 aplikacji web, każda w obu trybach, bez błędów.
+- **Kontrast par tokenów** z `tokens.json` liczony wzorem WCAG; tabela w zestawieniu.
+- **Zestawienie:** 10 heurystyk Nielsena, 8 zasad Shneidermana i wybrane kryteria WCAG 2.2 AA z dowodem dla panelu i aplikacji. Do tego 28 ustaleń z wagą i 5 zrzutów w `docs/obrona/ick/zrzuty/`.
+
+**Wynik**
+- **Wysokie:**
+  - U1: kolor akcji `#2B3FF5` jako tekst w trybie ciemnym ma 2,1–2,6:1 we wszystkich klientach, wbrew zasadzie 5 design systemu. W panelu to 481 elementów na 74 z 77 tras, a w kodzie aplikacji 42 miejsca. Token `#7A88FF` istnieje, ale kod używa go tylko do linii na mapie.
+  - U2: w trakcie przejazdu `RideTakeover` zabiera pomoc i zgłoszenie problemu.
+  - U3: odblokowanie tylko przesunięciem, bez alternatywy jednym dotknięciem (WCAG 2.5.7).
+  - U4: „Zablokuj” na mapie floty jednym kliknięciem, także w trakcie przejazdu klienta. Reguła w core ogranicza tylko `UNLOCK`.
+- **Średnie (U5–U18):**
+  - niezapisane zmiany bez ostrzeżenia;
+  - kody błędów bez tłumaczeń;
+  - tytuły stron (jeden w panelu, brak w aplikacji web, `lang="en"`);
+  - zakończenie przejazdu bez potwierdzenia;
+  - kontrast w trybie jasnym i obramowania pól;
+  - wejście do ekranów aplikacji z adresu kończy się na `/witaj`;
+  - fokus w szufladach;
+  - role ARIA bez stanu;
+  - cele dotykowe i duży tekst;
+  - komunikaty o stanie (zadania w tle, VoiceOver);
+  - stan połączenia tylko kolorem;
+  - koniec sesji panelu bez ostrzeżenia;
+  - ponowienie po błędzie;
+  - hulajnogi tylko na mapie i brak ograniczenia ruchu w aplikacji.
+- **Niskie (U19–U28):** do arc42 §11, chyba że autor zdecyduje inaczej.
+- **Mocne strony:**
+  - spójne komponenty i design system;
+  - polski język i formaty;
+  - stan list w adresie;
+  - widoczny fokus;
+  - bogata informacja o stanie przejazdu i płatności z naprawą błędów;
+  - uwierzytelnianie bez blokady wklejania.
+
+**Uwagi z przeglądu**
+- Wersja web aplikacji odtwarza sesję dopiero po pierwszym renderze, więc skaner otwiera ekrany z sesją od `/` i nawiguje historią przeglądarki (to samo zjawisko opisuje U10).
+- Próba klawiatury porównuje styl elementu, rodzica i dziadka przed fokusem i po nim. Dwa edytory Markdown to fałszywy alarm (ramka na dalszym przodku).
+- Kod: przegląd panelu i aplikacji robiły dwa agenty z listą pytań; kluczowe ustalenia sprawdzone ponownie w kodzie.
+- Wymaganie 16 zmienia stan na „w toku” (zestawienie jest, poprawki po decyzji autora).
+
+**Dalej:** decyzja autora o poprawkach z obu przeglądów (krok 5), potem makiety `35-poprawki-jakosci`, ADR 0078–0082 i poprawki (krok 6).

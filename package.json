@@ -23,7 +23,8 @@
     "api:openapi": "pnpm --filter @hulajnogi/api run openapi",
     "load:prepare": "pnpm --filter @hulajnogi/load run setup",
     "load:run": "pnpm --filter @hulajnogi/load run scenario",
-    "load:report": "pnpm --filter @hulajnogi/load run summary"
+    "load:report": "pnpm --filter @hulajnogi/load run summary",
+    "a11y:scan": "pnpm --filter @hulajnogi/a11y run scan"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
