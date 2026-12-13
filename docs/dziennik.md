@@ -2121,3 +2121,33 @@ Krok 4 planu. Seria od 11:01 do 14:00 na Node 24.22.2, API z buildu (`api-load`)
   - keepalive 15 s;
   - punkty Q6;
   - ADR 0081 dla `users` i `fleet_usage`.
+
+## Iteracja 9: przegląd bezpieczeństwa (27 listopada 2026)
+
+Krok 4 planu, część pierwsza: [przegląd bezpieczeństwa](obrona/bezpieczenstwo.md) na commicie `b6bdb8f`, zakres z pytania 4. Same ustalenia, bez poprawek: o poprawkach decyduje autor według D1. Dokument dodany do repozytorium 13 grudnia 2026.
+
+**Co powstało**
+- `docs/obrona/bezpieczenstwo.md`:
+  - model zagrożeń STRIDE na pięciu granicach zaufania (aplikacja, panel, hulajnoga z brokerem, operator płatności, usługi wewnętrzne);
+  - lista kontrolna OWASP Top 10:2025 z odwołaniem do kodu dla każdej kategorii, także tam, gdzie ustaleń nie ma;
+  - 29 ustaleń z wagą, miejscem, scenariuszem i rekomendacją;
+  - wynik `pnpm audit` (4 średnie, żadna nieosiągalna w działaniu systemu) i propozycja grup poprawek z numerami ADR.
+- `docs/obrona/bezpieczenstwo-trasy.md`: spis 330 tras API z deklaracją dostępu, wygenerowany z drzewa składni kontrolerów; liczba zgadza się z OpenAPI.
+
+**Wynik**
+- **Krytyczne:** 0.
+- **Wysokie (poprawka w tej iteracji według D1):**
+  - S1: PostgreSQL, Mosquitto, SeaweedFS i OSRM na wszystkich interfejsach, hasło bazy i klucz S3 w repozytorium, API jako superużytkownik bazy;
+  - S2: anonimowy broker MQTT bez ACL;
+  - S3: bez `NODE_ENV` API startuje jako development ze znanymi sekretami i na `0.0.0.0`;
+  - S4: konta operatorów z seedu ze wspólnym słabym hasłem i TOTP zakładanym przez pierwszą osobę;
+  - S5: limity prób kodu SMS, hasła i powtórki TOTP do obejścia równoległymi żądaniami.
+- **Średnie (S6–S16, decyzja autora):** limity żądań, nagłówki i clickjacking, sesja operatora i Socket.IO po unieważnieniu, położenie hulajnogi w cudzym przejeździe, dane klienta bez `users.read` w analizie strefy i w `rentals.changed`, eskalacja przez `staff.manage`, kod SMS w logu w produkcji, tokeny w logach, brak wpisów o zdarzeniach bezpieczeństwa, modyfikowalny dziennik audytu.
+- **Niskie (S17–S29):** do arc42 §11, chyba że autor zdecyduje inaczej.
+- **Mocne strony:** domyślna odmowa i deklaracja dostępu na każdej trasie, brak IDOR w punktach klienta, SQL tylko z parametrów i białych list, argon2id, AES-256-GCM dla TOTP, rotacja tokenów odświeżających z wykrywaniem ponownego użycia, Gotenberg bez sieci (sprawdzone próbą SSRF).
+
+**Uwagi poboczne**
+- Ciasteczko sesji panelu nazywa się `hj_staff_refresh`, a `CLAUDE.md` używał nazwy `admin_refresh` (poprawione).
+- Skrypt spisu tras może stać się testem API (deklaracja dostępu sprawdzana statycznie).
+
+**Dalej:** przegląd ICK (druga część kroku 4), potem decyzja autora o poprawkach (krok 5).
