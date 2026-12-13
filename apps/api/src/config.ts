@@ -38,8 +38,24 @@ const envSchema = z.object({
    * żądania na standardowe wyjście zniekształca czasy; przy `warn` nie ma też kodu SMS w logu.
    */
   LOG_LEVEL: z.enum(['error', 'warn', 'info', 'debug']).default('info'),
-  /** Adresy panelu i strony dopuszczone przez CORS (po przecinku); w trybie deweloperskim każdy localhost. */
+  /**
+   * Adresy panelu, strony i wersji web aplikacji dopuszczone przez CORS, bramkę Socket.IO i sprawdzenie `Origin`
+   * przy odświeżeniu sesji panelu (po przecinku; ADR 0079). Puste poza produkcją: porty z `.claude/launch.json`
+   * (`DEV_ORIGINS`); w produkcji wymagane.
+   */
   CORS_ORIGINS: z.string().default(''),
+  /**
+   * Limity żądań (ADR 0079): punkty logowania na adres, reszta na tożsamość z tokenu (bez tokenu na adres).
+   * Puste = włączone poza `NODE_ENV=test`: testy API działają bez limitów, a osobny test włącza je wprost.
+   */
+  RATE_LIMIT_ENABLED: optional(booleanFlag),
+  RATE_LIMIT_PER_MIN: z.coerce.number().int().positive().default(600),
+  RATE_LIMIT_AUTH_PER_MIN: z.coerce.number().int().positive().default(10),
+  /**
+   * `trustProxy` Fastify za serwerem pośredniczącym (ADR 0079): puste = adres z gniazda, `true`, liczba
+   * przeskoków albo lista adresów po przecinku. Od tego zależy adres w limitach żądań.
+   */
+  TRUST_PROXY: z.string().default(''),
   MQTT_URL: z.string().default('mqtt://localhost:1883'),
   /** Sekret, z którego powstają hasła kont brokera (ADR 0078); w produkcji wymagany. */
   MQTT_SECRET: optional(z.string().min(32)),
@@ -110,6 +126,17 @@ const envSchema = z.object({
    * projekt nie ma prawdziwej bramki.
    */
   SMS_PROVIDER: z.enum(['log']).default('log'),
+  /** Prefiksy numerów, na które API wysyła kody SMS (po przecinku, ADR 0079); inny numer: `PHONE_NOT_SUPPORTED`. */
+  SMS_ALLOWED_PREFIXES: z
+    .string()
+    .default('+48')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((p) => p.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.string().regex(/^\+[1-9]\d{0,3}$/, 'Prefiks w formacie +48')).min(1)),
   EXPO_ACCESS_TOKEN: optional(z.string().min(1)),
   /**
    * Sterowanie symulatorem z panelu (ADR 0059): domyślnie tylko przy `NODE_ENV=development`; przy `false` punkty
@@ -144,20 +171,43 @@ const DEV_TOTP_KEY = Buffer.alloc(32, 7).toString('base64');
 /** Dawne klucze SeaweedFS z repozytorium (przed ADR 0083); dziś klucze generuje `pnpm infra:secrets`. */
 const DEV_S3_KEYS = { access: 'hulajnogi', secret: 'hulajnogi-dev-secret' };
 
+/**
+ * Pochodzenia dopuszczone poza produkcją przy pustym `CORS_ORIGINS`: porty panelu, strony i wersji web aplikacji
+ * z `.claude/launch.json` (ADR 0079, S17) zamiast każdego `localhost:*`.
+ */
+export const DEV_ORIGINS = [3000, 3002, 3006, 3007, 3009, 8081, 8082].flatMap((port) => [
+  `http://localhost:${port}`,
+  `http://127.0.0.1:${port}`,
+]);
+
+/** Lista z `CORS_ORIGINS`; poza produkcją pusta lista oznacza `DEV_ORIGINS`. */
+export function corsOrigins(raw: string, nodeEnv: string): string[] {
+  const list = raw
+    .split(',')
+    .map((o) => o.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+  return list.length === 0 && nodeEnv !== 'production' ? DEV_ORIGINS : list;
+}
+
 type ParsedEnv = z.infer<typeof envSchema>;
 export type AppConfig = Omit<
   ParsedEnv,
+  | 'CORS_ORIGINS'
   | 'JWT_SECRET'
   | 'TOTP_ENCRYPTION_KEY'
   | 'S3_ACCESS_KEY'
   | 'S3_SECRET_KEY'
   | 'SIMULATOR_CONTROL_ENABLED'
+  | 'RATE_LIMIT_ENABLED'
   | 'API_DATABASE_URL'
   | 'APP_DB_PASSWORD'
 > & {
+  /** Dopuszczone pochodzenia (ADR 0079): `CORS_ORIGINS` albo poza produkcją `DEV_ORIGINS`. */
+  CORS_ORIGINS: string[];
   /** Adres, którym łączy się API (rola aplikacji, ADR 0083). */
   API_DATABASE_URL: string;
   SIMULATOR_CONTROL_ENABLED: boolean;
+  RATE_LIMIT_ENABLED: boolean;
   JWT_SECRET: string;
   TOTP_ENCRYPTION_KEY: string;
   S3_ACCESS_KEY: string;
@@ -187,6 +237,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, unknown> = pr
   const { APP_DB_PASSWORD: appDbPassword, ...rest } = data;
   return {
     ...rest,
+    CORS_ORIGINS: corsOrigins(data.CORS_ORIGINS, data.NODE_ENV),
     API_DATABASE_URL: apiDatabaseUrl(
       data.DATABASE_URL,
       data.API_DATABASE_URL as string | undefined,
@@ -194,6 +245,7 @@ export function loadConfig(env: NodeJS.ProcessEnv | Record<string, unknown> = pr
       appDbPassword as string | undefined,
     ),
     SIMULATOR_CONTROL_ENABLED: simulatorControl ?? data.NODE_ENV === 'development',
+    RATE_LIMIT_ENABLED: (data.RATE_LIMIT_ENABLED as boolean | undefined) ?? data.NODE_ENV !== 'test',
     // W produkcji wartości są sprawdzone wyżej; zastępcze działają tylko w `development` i `test`.
     JWT_SECRET: jwtSecret ?? DEV_JWT_SECRET,
     TOTP_ENCRYPTION_KEY: totpKey ?? DEV_TOTP_KEY,
@@ -220,6 +272,7 @@ function checkProductionConfig(data: ParsedEnv): void {
   if (data.JWT_SECRET && data.JWT_SECRET === data.TOTP_ENCRYPTION_KEY) {
     problems.push('JWT_SECRET i TOTP_ENCRYPTION_KEY muszą być różne');
   }
+  if (!data.CORS_ORIGINS.trim()) problems.push('CORS_ORIGINS: brak adresów panelu i strony');
   if (data.SMS_PROVIDER === 'log') problems.push('SMS_PROVIDER=log wypisuje kody do logu; potrzebna bramka SMS');
   if (data.PUSH_PROVIDER === 'fake') problems.push('atrapa powiadomień push (PUSH_PROVIDER=fake)');
   if (data.PAYMENT_PROVIDER === 'fake') problems.push('atrapa operatora płatności (PAYMENT_PROVIDER=fake)');

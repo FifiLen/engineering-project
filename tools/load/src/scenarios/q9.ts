@@ -5,6 +5,9 @@
  * - **Równolegle** (S5, iteracja 9, grupa 4): `--parallel` błędnych kodów naraz (domyślnie 50). Zaliczony, gdy
  *   ocenione zostały najwyżej 4 kody z `OTP_INVALID` (piąty kończy się `OTP_ATTEMPTS_EXCEEDED`), żadna odpowiedź
  *   nie jest sukcesem, a licznik prób kodu w bazie wynosi 5.
+ *
+ * Q9 mierzy limit prób kodu w bazie (S5). Limit żądań na adres (ADR 0079, 10 na minutę) zatrzymałby scenariusz
+ * wcześniej, więc `api-load` ma `RATE_LIMIT_AUTH_PER_MIN=1000`; limit na adres sprawdza `http-security.e2e.test.ts`.
  */
 import pg from 'pg';
 import { loadDatabaseUrl } from '../env.js';

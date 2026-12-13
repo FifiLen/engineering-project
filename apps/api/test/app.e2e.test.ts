@@ -47,11 +47,10 @@ describe.skipIf(!adminUrl)('API', () => {
     await admin?.end();
   });
 
-  it('GET /health zwraca stan bazy i wersję PostGIS', async () => {
+  it('GET /health zwraca tylko stan z ostatniego sprawdzenia bazy (ADR 0079)', async () => {
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toMatchObject({ status: 'ok', database: 'ok' });
-    expect(res.json().postgis).toMatch(/^3\./);
+    expect(res.json()).toEqual({ status: 'ok' });
   });
 
   it('GET /zones/lookup w centrum zwraca strefę wolnej jazdy i parkowania', async () => {

@@ -24,9 +24,9 @@ describe('logowanie operatora', () => {
   const staff = { active: true, passwordSet: true, failedLogins: 0, lockedUntil: null };
 
   it('konto nieistniejące, nieaktywne i zaproszone dają ten sam błąd co złe hasło', () => {
-    expect(() => ensureStaffCanAttemptLogin(staff, t0)).not.toThrow();
+    expect(() => ensureStaffCanAttemptLogin(staff, t0, 'PASSWORD')).not.toThrow();
     for (const s of [null, { ...staff, active: false }, { ...staff, passwordSet: false }]) {
-      expect(() => ensureStaffCanAttemptLogin(s, t0)).toThrow(err('INVALID_CREDENTIALS'));
+      expect(() => ensureStaffCanAttemptLogin(s, t0, 'PASSWORD')).toThrow(err('INVALID_CREDENTIALS'));
     }
   });
 
@@ -35,13 +35,26 @@ describe('logowanie operatora', () => {
       const outcome = failedLoginAttempt(attempt, 'TOTP', t0);
       expect(outcome).toEqual({ lockedUntil: null, error: err('TOTP_INVALID', { attemptsLeft: 5 - attempt }) });
     }
-    const locked = failedLoginAttempt(5, 'PASSWORD', t0);
+    const locked = failedLoginAttempt(5, 'TOTP', t0);
     expect(locked.lockedUntil).toEqual(after(900));
     expect(locked.error).toEqual(err('ACCOUNT_LOCKED', { retryAfterSeconds: 900 }));
-    expect(() => ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(600))).toThrow(
+    expect(() => ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(600), 'TOTP')).toThrow(
       err('ACCOUNT_LOCKED', { retryAfterSeconds: 300 }),
     );
-    expect(() => ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(900))).not.toThrow();
+    expect(() =>
+      ensureStaffCanAttemptLogin({ ...staff, lockedUntil: locked.lockedUntil }, after(900), 'TOTP'),
+    ).not.toThrow();
+  });
+
+  it('na kroku hasła blokada wygląda jak złe hasło, żeby nie zdradzać kont (S6)', () => {
+    const locked = failedLoginAttempt(5, 'PASSWORD', t0);
+    expect(locked.lockedUntil).toEqual(after(900));
+    expect(locked.error).toEqual(err('INVALID_CREDENTIALS'));
+    expect(locked.error.details).toBeUndefined();
+    const state = { ...staff, lockedUntil: after(900) };
+    expect(() => ensureStaffCanAttemptLogin(state, after(600), 'PASSWORD')).toThrow(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable(state, t0, 'PASSWORD')).toEqual(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable({ ...staff, failedLogins: 5 }, t0, 'PASSWORD')).toEqual(err('INVALID_CREDENTIALS'));
   });
 
   it('błąd hasła nie zdradza liczby pozostałych prób', () => {
@@ -51,12 +64,12 @@ describe('logowanie operatora', () => {
   });
 
   it('próba, której baza nie zarezerwowała: błąd według stanu konta, a próby w toku jak blokada (S5)', () => {
-    expect(loginAttemptUnavailable(null, t0)).toEqual(err('INVALID_CREDENTIALS'));
-    expect(loginAttemptUnavailable({ ...staff, active: false }, t0)).toEqual(err('INVALID_CREDENTIALS'));
-    expect(loginAttemptUnavailable({ ...staff, lockedUntil: after(60) }, t0)).toEqual(
+    expect(loginAttemptUnavailable(null, t0, 'TOTP')).toEqual(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable({ ...staff, active: false }, t0, 'TOTP')).toEqual(err('INVALID_CREDENTIALS'));
+    expect(loginAttemptUnavailable({ ...staff, lockedUntil: after(60) }, t0, 'TOTP')).toEqual(
       err('ACCOUNT_LOCKED', { retryAfterSeconds: 60 }),
     );
-    expect(loginAttemptUnavailable({ ...staff, failedLogins: 5 }, t0)).toEqual(
+    expect(loginAttemptUnavailable({ ...staff, failedLogins: 5 }, t0, 'TOTP')).toEqual(
       err('ACCOUNT_LOCKED', { retryAfterSeconds: 900 }),
     );
   });

@@ -31,6 +31,7 @@ async function main() {
       'rides-per-day': { type: 'string', default: '400' },
       seed: { type: 'string', default: '2026' },
       customers: { type: 'string', default: '50' },
+      operators: { type: 'string', default: '10' },
     },
   });
   const url = loadDatabaseUrl();
@@ -111,6 +112,29 @@ async function main() {
       [staff.rows[0].id, `load:${randomUUID()}`, LOAD_DEVICE],
     );
 
+    // Operatorzy pomiarowi (ADR 0079): limit ogólny liczy się na tożsamość, więc ruch panelu w Q6 (około 30% żądań)
+    // rozkładamy na kilka kont, jak przy kilku dyspozytorach, zamiast tysięcy żądań na minutę z jednego operatora.
+    const operators = [{ staffId: staff.rows[0].id, sessionId: staffSession.rows[0]!.id }];
+    for (let i = 1; i < Number(values.operators); i++) {
+      const operator = await pool.query<{ id: string }>(
+        `INSERT INTO staff (email, name) VALUES ($1, $2)
+         ON CONFLICT (email) DO UPDATE SET active = true RETURNING id`,
+        [`operator-pomiarowy-${i}@load.local`, `Operator pomiarowy ${i}`],
+      );
+      const id = operator.rows[0]!.id;
+      await pool.query(
+        `INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Administrator'
+         ON CONFLICT DO NOTHING`,
+        [id],
+      );
+      const session = await pool.query<{ id: string }>(
+        `INSERT INTO staff_sessions (staff_id, refresh_token_hash, user_agent, expires_at)
+         VALUES ($1, $2, $3, now() + interval '30 days') RETURNING id`,
+        [id, `load:${randomUUID()}`, LOAD_DEVICE],
+      );
+      operators.push({ staffId: id, sessionId: session.rows[0]!.id });
+    }
+
     const probe = await pool.query<{ id: string; number: number }>(
       `SELECT id, number FROM scooters ORDER BY number DESC LIMIT 1`,
     );
@@ -118,12 +142,13 @@ async function main() {
       database,
       createdAt: new Date().toISOString(),
       customers,
-      staff: { staffId: staff.rows[0].id, sessionId: staffSession.rows[0]!.id },
+      staff: operators[0]!,
+      operators,
       probe: probe.rows[0]!,
     });
     const scooters = await pool.query<{ n: string }>('SELECT count(*) AS n FROM scooters');
     console.log(
-      `\nKonta pomiarowe: ${customers.length} klientów (saldo +${TOPUP_GROSZE / 100} zł), operator, hulajnoga pomiarowa #${probe.rows[0]!.number}.`,
+      `\nKonta pomiarowe: ${customers.length} klientów (saldo +${TOPUP_GROSZE / 100} zł), ${operators.length} operatorów, hulajnoga pomiarowa #${probe.rows[0]!.number}.`,
     );
     console.log(`Flota w bazie: ${scooters.rows[0]!.n}; symulator: SIM_FLEET_SIZE=${Number(scooters.rows[0]!.n) - 1}.`);
   } finally {

@@ -29,17 +29,25 @@ export interface StaffLoginState {
   lockedUntil: Date | null;
 }
 
+/** Krok logowania: hasło (każdy zna adres e-mail) albo kod TOTP (tylko po dobrym haśle, z tokenem drugiego kroku). */
+export type StaffLoginStepKind = 'PASSWORD' | 'TOTP';
+
 /**
  * Czy operator może teraz podać hasło albo kod. Konto nieaktywne i zaproszone dają ten sam błąd
- * co złe hasło, żeby logowanie nie zdradzało, które adresy mają konto.
+ * co złe hasło, żeby logowanie nie zdradzało, które adresy mają konto. Blokada na kroku hasła też (S6, ADR 0079):
+ * `ACCOUNT_LOCKED` zdradzałby, że adres ma konto. Czas blokady widzi dopiero ktoś, kto zna hasło (krok TOTP).
  */
-export function ensureStaffCanAttemptLogin(staff: StaffLoginState | null, now: Date): void {
+export function ensureStaffCanAttemptLogin(staff: StaffLoginState | null, now: Date, step: StaffLoginStepKind): void {
   if (!staff || !staff.active || !staff.passwordSet) throw new DomainError('INVALID_CREDENTIALS');
   if (staff.lockedUntil && staff.lockedUntil.getTime() > now.getTime()) {
-    throw new DomainError('ACCOUNT_LOCKED', {
-      retryAfterSeconds: Math.ceil((staff.lockedUntil.getTime() - now.getTime()) / 1000),
-    });
+    throw lockedError(step, Math.ceil((staff.lockedUntil.getTime() - now.getTime()) / 1000));
   }
+}
+
+function lockedError(step: StaffLoginStepKind, retryAfterSeconds: number): DomainError {
+  return step === 'PASSWORD'
+    ? new DomainError('INVALID_CREDENTIALS')
+    : new DomainError('ACCOUNT_LOCKED', { retryAfterSeconds });
 }
 
 /**
@@ -47,13 +55,13 @@ export function ensureStaffCanAttemptLogin(staff: StaffLoginState | null, now: D
  * (równoległe żądania). Stan konta po odczycie daje zwykły błąd; próby w toku traktujemy jak blokadę, bo przy
  * pięciu równoległych próbach tylko zgadujący dochodzi do tego miejsca.
  */
-export function loginAttemptUnavailable(staff: StaffLoginState | null, now: Date): DomainError {
+export function loginAttemptUnavailable(staff: StaffLoginState | null, now: Date, step: StaffLoginStepKind): DomainError {
   try {
-    ensureStaffCanAttemptLogin(staff, now);
+    ensureStaffCanAttemptLogin(staff, now, step);
   } catch (error) {
     return error as DomainError;
   }
-  return new DomainError('ACCOUNT_LOCKED', { retryAfterSeconds: STAFF_LOGIN_POLICY.lockMinutes * 60 });
+  return lockedError(step, STAFF_LOGIN_POLICY.lockMinutes * 60);
 }
 
 export interface FailedLoginOutcome {
@@ -67,11 +75,11 @@ export interface FailedLoginOutcome {
  * Hasło i kod TOTP liczą się razem; ostatnia próba z limitu blokuje konto na kwadrans, a licznik zaczyna się od
  * zera po odblokowaniu.
  */
-export function failedLoginAttempt(attempt: number, step: 'PASSWORD' | 'TOTP', now: Date): FailedLoginOutcome {
+export function failedLoginAttempt(attempt: number, step: StaffLoginStepKind, now: Date): FailedLoginOutcome {
   if (attempt >= STAFF_LOGIN_POLICY.maxFailedAttempts) {
     return {
       lockedUntil: new Date(now.getTime() + STAFF_LOGIN_POLICY.lockMinutes * 60 * 1000),
-      error: new DomainError('ACCOUNT_LOCKED', { retryAfterSeconds: STAFF_LOGIN_POLICY.lockMinutes * 60 }),
+      error: lockedError(step, STAFF_LOGIN_POLICY.lockMinutes * 60),
     };
   }
   const attemptsLeft = STAFF_LOGIN_POLICY.maxFailedAttempts - attempt;

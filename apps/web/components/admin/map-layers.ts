@@ -1,8 +1,9 @@
 /** Wspólne ustawienia map panelu (mapa floty, trasa przejazdu): styl, wątek roboczy i warstwy stref (ADR 0017). */
 import type { FeatureCollection, MultiPolygon } from 'geojson';
 import type { ExpressionSpecification, Map as MapLibreMap } from 'maplibre-gl';
+import { MAP_TILES_ORIGIN } from '../../lib/security-headers';
 
-export const MAP_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+export const MAP_STYLE = `${MAP_TILES_ORIGIN}/styles/positron`;
 /** Wątek roboczy MapLibre kopiowany do public/ przez scripts/maplibre-worker.mjs. */
 export const MAP_WORKER_URL = '/maplibre-gl-worker.mjs';
 

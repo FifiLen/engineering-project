@@ -22,8 +22,19 @@ export interface OtpRecord extends OtpState {
 export interface OtpRepository {
   /** Czasy wysłania kodów na numer od `since` (limity wysyłek). */
   issuedSince(phone: string, since: Date): Promise<Date[]>;
-  /** `purpose`: `REGISTER`, gdy numer nie ma konta (lista Kody SMS, ADR 0076); domyślnie logowanie. */
-  create(phone: string, codeHash: string, expiresAt: Date, purpose?: 'LOGIN' | 'REGISTER'): Promise<{ id: string }>;
+  /**
+   * Zapisuje kod, gdy numer mieści się w przerwie i limicie na godzinę (`fn_otp_issue`, sprawdzane w bazie pod
+   * blokadą numeru, S6): identyfikator kodu albo `null` przy odmowie. `purpose`: `REGISTER`, gdy numer nie ma konta
+   * (lista Kody SMS, ADR 0076).
+   */
+  issue(
+    phone: string,
+    codeHash: string,
+    expiresAt: Date,
+    purpose: 'LOGIN' | 'REGISTER',
+    now: Date,
+    limits: { cooldownSeconds: number; maxPerHour: number },
+  ): Promise<string | null>;
   /** Najnowszy kod wysłany na numer; tylko on może posłużyć do logowania. */
   findLatest(phone: string): Promise<OtpRecord | null>;
   /**

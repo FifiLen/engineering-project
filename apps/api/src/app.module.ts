@@ -9,6 +9,7 @@ import { DocumentsModule } from './documents/documents.module.js';
 import { FilesModule } from './files/files.module.js';
 import { FleetModule } from './fleet/fleet.module.js';
 import { HealthController } from './health/health.controller.js';
+import { HealthService } from './health/health.service.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { ListExportModule } from './common/list-export/list-export.module.js';
 import { MqttModule } from './mqtt/mqtt.module.js';
@@ -50,7 +51,7 @@ export class AppModule {
         SimulatorModule,
       ],
       controllers: [HealthController],
-      providers: [{ provide: CONFIG, useValue: config }],
+      providers: [{ provide: CONFIG, useValue: config }, HealthService],
       exports: [CONFIG],
     };
   }

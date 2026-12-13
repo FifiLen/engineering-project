@@ -54,7 +54,8 @@ type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, S
  * wydruków i eksportu danych (ADR 0035, ADR 0036, ADR 0055, ADR 0058, ADR 0066, ADR 0069). Operator trafia przy
  * połączeniu do pokoju `staff:{id}` ze swoimi wydrukami i raportami (ADR 0071).
  */
-@WebSocketGateway({ cors: { origin: true, credentials: true } })
+// CORS i pochodzenie ustawia `OriginCheckedIoAdapter` w bootstrap.ts z listy `CORS_ORIGINS` (ADR 0079).
+@WebSocketGateway()
 export class FleetGateway implements OnGatewayConnection {
   @WebSocketServer()
   private readonly server?: Server<ClientToServerEvents, ServerToClientEvents>;

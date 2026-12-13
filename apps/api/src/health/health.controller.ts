@@ -1,26 +1,31 @@
-import { Controller, Get, Inject } from '@nestjs/common';
-import { ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { checkDatabaseHealth, type Database } from '@hulajnogi/db';
-import { DB } from '../database/database.module.js';
-import { Public } from '../auth/decorators.js';
-import { DOCUMENT_RENDERER, type DocumentEngine } from '../documents/renderers.js';
+import { Controller, Get, Res } from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiServiceUnavailableResponse, ApiTags } from '@nestjs/swagger';
+import type { FastifyReply } from 'fastify';
+import { Public, StaffAuth } from '../auth/decorators.js';
+import { HealthService, type HealthDetails, type PublicHealth } from './health.service.js';
 
 @ApiTags('system')
-@Public()
-@Controller('health')
+@Controller()
 export class HealthController {
-  constructor(
-    @Inject(DB) private readonly db: Database,
-    @Inject(DOCUMENT_RENDERER) private readonly renderer: DocumentEngine,
-  ) {}
+  constructor(private readonly health: HealthService) {}
 
-  @Get()
-  @ApiOkResponse({
-    description:
-      'Stan backendu i bazy danych; `documents` to stan silnika dokumentów (nie zmienia stanu API, ADR 0066)',
+  @Public()
+  @Get('health')
+  @ApiOperation({ summary: 'Stan API z ostatniego sprawdzenia bazy (co 30 s), bez wersji oprogramowania (ADR 0079)' })
+  @ApiOkResponse({ description: '`{ status: "ok" }`' })
+  @ApiServiceUnavailableResponse({ description: '`{ status: "unavailable" }`: baza nie odpowiadała' })
+  check(@Res({ passthrough: true }) reply: FastifyReply): PublicHealth {
+    const health = this.health.current();
+    if (health.status !== 'ok') reply.status(503);
+    return health;
+  }
+
+  @StaffAuth()
+  @Get('admin/health')
+  @ApiOperation({
+    summary: 'Stan bazy, PostGIS, silnika dokumentów i brokera MQTT sprawdzony teraz (operator, ADR 0079)',
   })
-  async check() {
-    const [{ postgis }, documents] = await Promise.all([checkDatabaseHealth(this.db), this.renderer.health()]);
-    return { status: 'ok', database: 'ok', postgis, documents, time: new Date().toISOString() };
+  details(): Promise<HealthDetails> {
+    return this.health.details();
   }
 }

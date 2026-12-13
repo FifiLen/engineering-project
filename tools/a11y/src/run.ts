@@ -90,6 +90,8 @@ interface PageResult {
   /** Tylko w trybie jasnym: klawiatura w panelu i na stronie, cele dotykowe w aplikacji. */
   keyboard?: KeyboardProbe;
   targets?: TargetProbe;
+  /** Naruszenia polityki CSP z konsoli przeglądarki (ADR 0079); tylko przy pierwszym wejściu na trasę. */
+  csp?: string[];
 }
 
 interface AxeNode {
@@ -272,6 +274,11 @@ async function main(): Promise<void> {
         continue;
       }
       const page = await (await context(route.client, route.auth)).newPage();
+      // Naruszenie CSP (ADR 0079) przeglądarka zgłasza w konsoli; zbieramy je dla każdej trasy.
+      const csp: string[] = [];
+      page.on('console', (message) => {
+        if (message.type() === 'error' && /Content Security Policy/i.test(message.text())) csp.push(message.text());
+      });
       try {
         // Jedno wejście na trasę, tryb zmieniany na żywo: panel i aplikacja reagują na `prefers-color-scheme`
         // bez przeładowania, a kolejne przeładowanie mogłoby przerwać obrót tokenu odświeżającego aplikacji.
@@ -320,6 +327,10 @@ async function main(): Promise<void> {
           if (index === 0) {
             if (route.client === 'mobile') result.targets = await targetProbe(page);
             else result.keyboard = await keyboardProbe(page);
+            if (csp.length > 0) {
+              result.csp = [...new Set(csp)];
+              console.log(`CSP ${route.client} ${route.pattern}: ${result.csp.join(' | ')}`);
+            }
           }
           const count = result.violations.reduce((s, v) => s + v.nodes, 0);
           console.log(

@@ -15,6 +15,8 @@ import { appDatabaseUrl, asStaff, staffToken } from './helpers.js';
 
 const adminUrl = process.env.DATABASE_URL;
 const dbName = `hulajnogi_auth_api_${randomUUID().slice(0, 8)}`;
+/** Pochodzenie panelu z listy `DEV_ORIGINS` (odświeżenie sesji sprawdza `Origin`, ADR 0079). */
+const PANEL = 'http://localhost:3002';
 
 const places: PlacesFile = {
   city: 'Test',
@@ -274,10 +276,10 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       const me = await asStaff(app, ok.json<shared.StaffSession>().accessToken)({ method: 'GET', url: '/admin/auth/me' });
       expect(me.json()).toMatchObject({ email });
 
-      const refreshed = await app.inject({ method: 'POST', url: '/admin/auth/refresh', cookies: { [cookie.name]: cookie.value } });
+      const refreshed = await app.inject({ method: 'POST', url: '/admin/auth/refresh', headers: { origin: PANEL }, cookies: { [cookie.name]: cookie.value } });
       expect(refreshed.statusCode).toBe(200);
       expect(cookieOf(refreshed)!.value).not.toBe(cookie.value);
-      const old = await app.inject({ method: 'POST', url: '/admin/auth/refresh', cookies: { [cookie.name]: cookie.value } });
+      const old = await app.inject({ method: 'POST', url: '/admin/auth/refresh', headers: { origin: PANEL }, cookies: { [cookie.name]: cookie.value } });
       expect(old.statusCode).toBe(401);
       // „Zapamiętaj to urządzenie” zostaje przy sesji po rotacji tokenu (lista sesji operatorów, ADR 0076).
       const remembered = await pool.query<{ remembered: boolean }>(
@@ -288,8 +290,8 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       expect(remembered.rows.map((r) => r.remembered).slice(-2)).toEqual([true, true]);
 
       const next = cookieOf(refreshed)!;
-      expect((await app.inject({ method: 'POST', url: '/admin/auth/logout', cookies: { [next.name]: next.value } })).statusCode).toBe(204);
-      expect((await app.inject({ method: 'POST', url: '/admin/auth/refresh', cookies: { [next.name]: next.value } })).statusCode).toBe(401);
+      expect((await app.inject({ method: 'POST', url: '/admin/auth/logout', headers: { origin: PANEL }, cookies: { [next.name]: next.value } })).statusCode).toBe(204);
+      expect((await app.inject({ method: 'POST', url: '/admin/auth/refresh', headers: { origin: PANEL }, cookies: { [next.name]: next.value } })).statusCode).toBe(401);
 
       const audit = await pool.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY id`, [await staffId(email)]);
       expect(audit.rows.map((r) => r.action)).toEqual(['staff.invitation_accepted', 'staff.totp_enabled', 'staff.signed_in', 'staff.signed_in']);
@@ -303,12 +305,13 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
         ),
       );
       const codes = wrong.map((r) => r.json<{ code: string }>().code);
-      expect(codes.filter((c) => c === 'INVALID_CREDENTIALS')).toHaveLength(4);
-      expect(codes.filter((c) => c === 'ACCOUNT_LOCKED')).toHaveLength(6);
+      // Na kroku hasła blokada i próby w toku wyglądają jak złe hasło (S6); licznik w bazie pokazuje, że argon2
+      // policzono najwyżej 5 razy.
+      expect(codes.every((c) => c === 'INVALID_CREDENTIALS')).toBe(true);
       const locked = await pool.query<{ locked: boolean }>(`SELECT locked_until > now() AS locked FROM staff WHERE id = $1`, [id]);
       expect(locked.rows[0]!.locked).toBe(true);
       const blocked = await app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email, password } });
-      expect(blocked.json()).toMatchObject({ code: 'ACCOUNT_LOCKED' });
+      expect(blocked.json()).toMatchObject({ code: 'INVALID_CREDENTIALS' });
 
       // Odblokowanie i krok TOTP do ponownego użycia ustawione wprost w bazie, żeby sprawdzić wyścig jednego kodu.
       await pool.query(`UPDATE staff SET locked_until = NULL, failed_logins = 0, totp_last_step = NULL WHERE id = $1`, [id]);
@@ -338,9 +341,12 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       // Udane logowanie wyzerowało licznik po błędnym kodzie TOTP: blokuje dopiero piąta pomyłka.
       for (let i = 0; i < 4; i++) expect((await attempt('złe-hasło-123')).statusCode).toBe(401);
       const locked = await attempt('złe-hasło-123');
-      expect(locked.statusCode).toBe(429);
-      expect(locked.json()).toMatchObject({ code: 'ACCOUNT_LOCKED', details: { retryAfterSeconds: 900 } });
-      expect((await attempt(password)).json()).toMatchObject({ code: 'ACCOUNT_LOCKED' });
+      // Blokada na kroku hasła daje tę samą odpowiedź co nieistniejące konto (S6, ADR 0079).
+      expect(locked.statusCode).toBe(401);
+      expect(locked.json()).toEqual(unknown.json());
+      expect((await attempt(password)).json()).toEqual(unknown.json());
+      const row = await pool.query<{ locked: boolean }>(`SELECT locked_until > now() AS locked FROM staff WHERE email = $1`, [email]);
+      expect(row.rows[0]!.locked).toBe(true);
     });
   });
 });

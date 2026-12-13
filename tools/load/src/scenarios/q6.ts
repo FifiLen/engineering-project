@@ -5,7 +5,7 @@
  * Zaliczony przy p95 łącznie i każdego punktu poniżej 300 ms i braku 5xx.
  */
 import autocannon from 'autocannon';
-import { customerTokens, staffToken } from '../accounts.js';
+import { customerTokens, operatorTokens, staffToken } from '../accounts.js';
 import { apiUrl } from '../env.js';
 import { api } from '../http.js';
 import { check, type Scenario } from '../scenario.js';
@@ -45,6 +45,8 @@ export const q6: Scenario = {
     const duration = Number(options.seconds ?? 180);
     const customers = customerTokens(accounts);
     const staff = staffToken(accounts);
+    const operators = operatorTokens(accounts);
+    let operatorTurn = 0;
     const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
     const content = await fetch(`${apiUrl()}/content/mobile`);
     if (content.status !== 200) throw new Error(`/content/mobile: ${content.status}`);
@@ -63,7 +65,9 @@ export const q6: Scenario = {
       method: 'GET',
       path: entry.path,
       setupRequest: (request: { path: string; headers?: Record<string, string> }, context: Record<string, unknown>) => {
-        const token = entry.staff ? staff() : customers[customerTurn++ % customers.length]!();
+        const token = entry.staff
+          ? operators[operatorTurn++ % operators.length]!()
+          : customers[customerTurn++ % customers.length]!();
         context.sentAt = performance.now();
         return {
           ...request,
@@ -94,9 +98,13 @@ export const q6: Scenario = {
     const all = summarize([...byKey.values()].flat());
     const slowest = Object.entries(endpoints).sort(([, a], [, b]) => b.latencyMs.p95 - a.latencyMs.p95)[0];
     const serverErrors = result['5xx'];
+    // Limit żądań (ADR 0079) nie może zaniżyć wyniku: odpowiedź 429 byłaby szybka, ale nie obsłużyłaby żądania.
+    const rateLimited = [...statuses.values()].reduce((sum, counts) => sum + (counts[429] ?? 0), 0);
     return {
       params: {
         connections,
+        operators: operators.length,
+        customers: customers.length,
         durationS: duration,
         warmupS: 30,
         onlineScooters: online.body.total,
@@ -127,6 +135,7 @@ export const q6: Scenario = {
           (slowest?.[1].latencyMs.p95 ?? Infinity) < TARGET_MS,
         ),
         check('odpowiedzi 5xx', serverErrors, '= 0', serverErrors === 0),
+        check('odpowiedzi 429 (limit żądań)', rateLimited, '= 0', rateLimited === 0),
         check(
           'błędy połączeń i przekroczenia czasu',
           result.errors + result.timeouts,

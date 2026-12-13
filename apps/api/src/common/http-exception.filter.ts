@@ -29,6 +29,9 @@ const DOMAIN_STATUS: Record<string, HttpStatus> = {
   INVITATION_EXPIRED: HttpStatus.GONE,
   // Dane wejściowe, które przeszły schemat, ale nie spełniają reguły z core.
   INVALID_PHONE: HttpStatus.BAD_REQUEST,
+  PHONE_NOT_SUPPORTED: HttpStatus.BAD_REQUEST,
+  // Odświeżenie i wylogowanie panelu z obcego pochodzenia (ADR 0079, S17).
+  ORIGIN_NOT_ALLOWED: HttpStatus.FORBIDDEN,
   WEAK_PASSWORD: HttpStatus.BAD_REQUEST,
   VALIDATION_FAILED: HttpStatus.BAD_REQUEST,
   AGE_NOT_CONFIRMED: HttpStatus.BAD_REQUEST,

@@ -12,6 +12,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Req, Res } from '
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { ensurePanelOrigin } from '../common/http-security.js';
 import { ZodPipe } from '../common/zod-query.js';
 import { CONFIG, type AppConfig } from '../config.js';
 import { CurrentStaff, Public, StaffAuth, type StaffPrincipal } from './decorators.js';
@@ -52,8 +53,12 @@ export class StaffAuthController {
   @Public()
   @Post('refresh')
   @HttpCode(200)
-  @ApiOperation({ summary: 'Nowy token dostępowy z ciasteczka sesji (rotacja tokenu odświeżającego)' })
+  @ApiOperation({
+    summary: 'Nowy token dostępowy z ciasteczka sesji (rotacja tokenu odświeżającego); `Origin` z listy CORS_ORIGINS',
+  })
   async refresh(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<StaffSession> {
+    // Przed odczytem ciasteczka: żądanie z obcego pochodzenia nie odświeży ani nie usunie sesji (ADR 0079, S17).
+    ensurePanelOrigin(request.headers.origin, this.config.CORS_ORIGINS);
     try {
       return this.withCookie(reply, await this.auth.refresh(request.cookies[STAFF_REFRESH_COOKIE], userAgent(request)));
     } catch (error) {
@@ -67,6 +72,7 @@ export class StaffAuthController {
   @Post('logout')
   @HttpCode(204)
   async logout(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply): Promise<void> {
+    ensurePanelOrigin(request.headers.origin, this.config.CORS_ORIGINS);
     await this.auth.logout(request.cookies[STAFF_REFRESH_COOKIE]);
     reply.clearCookie(STAFF_REFRESH_COOKIE, { path: COOKIE_PATH });
   }

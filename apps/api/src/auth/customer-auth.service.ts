@@ -5,12 +5,14 @@ import {
   DomainError,
   ensureCanIssueOtp,
   ensureConsentRevocable,
+  ensurePhoneSupported,
   ensureRegistrationComplete,
   failedOtpAttempt,
   normalizePhone,
   notFound,
   OTP_POLICY,
   otpExpiresAt,
+  otpIssueRefused,
   otpUnavailableError,
   refreshExpiresAt,
   remainingOtpCodes,
@@ -42,6 +44,7 @@ import type {
   Registration,
 } from '@hulajnogi/shared';
 import { Inject, Injectable } from '@nestjs/common';
+import { CONFIG, type AppConfig } from '../config.js';
 import { DB } from '../database/database.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { JWT, OTP_CODES } from './auth.tokens.js';
@@ -68,6 +71,7 @@ export class CustomerAuthService {
     @Inject(DB) private readonly db: Database,
     @Inject(JWT) private readonly jwt: JwtCodec,
     @Inject(OTP_CODES) private readonly codes: OtpCodes,
+    @Inject(CONFIG) private readonly config: AppConfig,
     private readonly sms: SmsGateway,
     private readonly notifications: NotificationsService,
   ) {}
@@ -75,6 +79,7 @@ export class CustomerAuthService {
   async requestOtp(rawPhone: string): Promise<OtpRequestResult> {
     const now = new Date();
     const phone = normalizePhone(rawPhone);
+    ensurePhoneSupported(phone, this.config.SMS_ALLOWED_PREFIXES);
     const otp = new DrizzleOtpRepository(this.db);
     const issued = await otp.issuedSince(phone, new Date(now.getTime() - HOUR_MS));
     ensureCanIssueOtp(issued, now);
@@ -84,7 +89,13 @@ export class CustomerAuthService {
     const text = await this.sms.render('login_code', { code });
     // Cel kodu na liście Kody SMS (ADR 0076): rejestracja, gdy numer nie ma jeszcze konta.
     const purpose = (await new DrizzleCustomerRepository(this.db).findByPhone(phone)) ? 'LOGIN' : 'REGISTER';
-    await otp.create(phone, this.codes.hash(phone, code), otpExpiresAt(now), purpose);
+    // Przerwę i limit na godzinę sprawdza też baza przy zapisie, pod blokadą numeru (S6): z równoległych żądań na
+    // ten sam numer kod zapisuje i SMS wysyła tylko jedno, a reszta dostaje błąd jak przy sprawdzeniu wyżej.
+    const id = await otp.issue(phone, this.codes.hash(phone, code), otpExpiresAt(now), purpose, now, {
+      cooldownSeconds: OTP_POLICY.resendCooldownSeconds,
+      maxPerHour: OTP_POLICY.maxCodesPerHour,
+    });
+    if (id === null) throw otpIssueRefused(await otp.issuedSince(phone, new Date(now.getTime() - HOUR_MS)), now);
     await this.sms.deliver(phone, text);
     return {
       phone,

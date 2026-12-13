@@ -2425,3 +2425,69 @@ Krok 6 planu, grupa 4 (bez ADR, poprawka reguły). Poprawia S5 z [przeglądu bez
 3. W panelu pięć błędnych haseł (także z dwóch kart naraz) blokuje konto na 15 minut.
 
 **Następny krok:** grupa 5, limity żądań i nagłówki (S6, S7, S17, S18; [ADR 0079](adr/0079-limity-zadan-i-naglowki.md)).
+
+## Iteracja 9: grupa 5 poprawek, limity żądań i nagłówki (13 grudnia 2026)
+
+Krok 6 planu, grupa 5 według [ADR 0079](adr/0079-limity-zadan-i-naglowki.md). Poprawia S6, S7, S17 i S18 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Limity żądań** (`apps/api/src/common/http-security.ts`): `@fastify/rate-limit` 11.3.0 z pamięcią w instancji, przez `createRateLimit` we własnym haku `onRequest` po CORS. Dzięki temu odpowiedź `429` ma format błędów API i nagłówki CORS.
+  - Punkty logowania (kod SMS, potwierdzenie, odświeżenie, logowanie i TOTP operatora, zaproszenia): 10 na minutę na adres.
+  - Reszta: 600 na minutę na operatora albo klienta z poprawnego tokenu, a bez tokenu na adres.
+  - Bez limitu: webhook płatności i `/health` (także `HEAD`).
+  - Odpowiedź: `429 RATE_LIMITED` z `Retry-After` i `details.retryAfterSeconds`.
+  - Zmienne: `RATE_LIMIT_ENABLED`, `RATE_LIMIT_PER_MIN`, `RATE_LIMIT_AUTH_PER_MIN`, `TRUST_PROXY`.
+- **Logowanie operatora:** zablokowane konto i wszystkie próby w toku dają na kroku hasła `INVALID_CREDENTIALS`, w tym samym czasie co złe hasło (argon2 na skrócie zastępczym). `ACCOUNT_LOCKED` z czasem blokady widzi dopiero ktoś, kto zna hasło (krok TOTP). Ekran logowania mówi ogólnie, że po 5 nieudanych próbach konto jest blokowane na 15 minut.
+- **Kody SMS:**
+  - wysyłka tylko na numery z `SMS_ALLOWED_PREFIXES` (domyślnie `+48`; inny numer: `400 PHONE_NOT_SUPPORTED` z listą prefiksów w komunikacie aplikacji);
+  - **migracja 0017** (`fn_otp_issue`): przerwa 60 s i limit 5 kodów na godzinę sprawdzane przy zapisie pod blokadą doradczą numeru. Z równoległych żądań na ten sam numer kod zapisuje i SMS wysyła jedno.
+- **Nagłówki API:**
+  - każda odpowiedź: `nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Resource-Policy` (`same-site`, a na `/media/*` `cross-origin`); w produkcji HSTS;
+  - `/files/*` i `/media/*`: `Content-Security-Policy: default-src 'none'; sandbox`.
+- **Stan API:** `GET /health` zwraca tylko `{ status }` z ostatniego sprawdzenia bazy (co 30 s, `HealthService`). Stan bazy, wersję PostGIS, silnik dokumentów i broker operator dostaje z `GET /admin/health`. `/docs` działa tylko poza produkcją.
+- **Pochodzenie:**
+  - CORS i Socket.IO (adapter `OriginCheckedIoAdapter`) przyjmują tylko adresy z `CORS_ORIGINS`; poza produkcją pusta lista to porty z `.claude/launch.json` (`DEV_ORIGINS`), a nie każdy `localhost:*`;
+  - w produkcji brak `CORS_ORIGINS` zatrzymuje start;
+  - `POST /admin/auth/refresh` i `/logout` bez `Origin` z listy kończą się `403 ORIGIN_NOT_ALLOWED`.
+- **Panel i strona** (`apps/web/lib/security-headers.ts`, `headers()` w `next.config.ts`): CSP z `frame-ancestors 'none'`, adresem API (`http` i `ws`) i hostem kafelków z jednej stałej (tej samej co styl map), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, bez `X-Powered-By`.
+- **Skan dostępności** wypisuje naruszenia CSP z konsoli dla każdej trasy (`CSP …`, pole `csp` w wyniku).
+- **Pomiary:**
+  - `load:prepare` zakłada 10 operatorów pomiarowych (`--operators`), a Q6 rozkłada na nich ruch panelu i sprawdza, że nie ma odpowiedzi `429`;
+  - Q9 mierzy limit prób w bazie, więc `api-load` ma `RATE_LIMIT_AUTH_PER_MIN=1000`; tak samo `api-history` dla skanu dostępności.
+- **Testy:**
+  - `http-security.e2e.test.ts` z włączonymi limitami: 11. logowanie w minucie, limit ogólny na tożsamość i adres, wyjątki, nagłówki, `/health` i `/admin/health`, CORS, Socket.IO i `Origin`, prefiksy i równoległa wysyłka kodu;
+  - db: `fn_otp_issue` z przerwą, limitem na godzinę i 10 równoległymi żądaniami;
+  - core: blokada na kroku hasła, odmowa zapisu kodu, prefiksy;
+  - konfiguracja: `DEV_ORIGINS`, domyślne limity, prefiksy, `TRUST_PROXY`.
+  - razem 1017 testów przechodzi (shared 165, core 338, simulator 54, db 133, api 327); lint i typecheck przechodzą. Test bazy liczy teraz 62 funkcje.
+
+**Uściślenia przy wdrożeniu:**
+- **Limity w testach:** puste `RATE_LIMIT_ENABLED` znaczy „włączone poza `NODE_ENV=test`”, wzorem `SIMULATOR_CONTROL_ENABLED`. Testy API przekazują konfigurację wprost, nie przez `process.env`, więc samo `RATE_LIMIT_ENABLED=false` w środowisku testów by nie wystarczyło. Plik z limitami włącza je jawnie.
+- **Wyłączenia z limitu:** `HEAD` liczy się jak `GET` (Fastify obsługuje go trasą `GET`). Bez tego `HEAD /health` z `curl -I` liczył się do limitu, co wyszło przy sprawdzaniu nagłówków.
+- **Próby w toku na kroku hasła** (z grupy 4) też dają `INVALID_CREDENTIALS`, więc test równoległych haseł oczekuje teraz samych `INVALID_CREDENTIALS`, a liczbę sprawdzonych haseł pokazuje blokada w bazie.
+- **Przerwa między kodami w bazie:** ADR mówi o warunku w `INSERT … SELECT`. Przy `READ COMMITTED` dwa takie zapisy nie widzą się nawzajem, więc `fn_otp_issue` bierze najpierw blokadę doradczą numeru. Plan łączył to z poprawką S5; trafiło do grupy 5 (migracja 0017), bo dotyczy wysyłki, nie prób.
+- **Socket.IO poza przeglądarką:** klient bez `Origin` (aplikacja natywna) albo z `Origin` równym adresowi API przechodzi. Natywny WebSocket na iOS (SocketRocket) wysyła adres serwera jako `Origin`.
+- **Podgląd PDF szablonu:** ADR przewidywał `object-src 'none'`. Skan panelu pokazał, że podgląd wersji szablonu (`<object>` z adresem `blob:`, ADR 0067) jest wtedy zablokowany, a Chrome pokazuje PDF w ramce. Pod `/admin` `object-src` i `frame-src` dopuszczają więc `blob:`. Adres `blob:` może utworzyć tylko skrypt panelu. Strona zostaje przy `'none'`.
+- **`/health` przy niedostępnej bazie** odpowiada `503 { status: "unavailable" }`. Wcześniej był to błąd `500` z zapytania.
+- **Produkcja bez `CORS_ORIGINS`** nie startuje. Wcześniej panel w produkcji i tak by nie działał, ale problem wychodził dopiero w przeglądarce.
+- **Ruch operatora w Q6:** jeden token operatora dawał około 30% z 245 żądań/s, czyli około 4400 żądań na minutę z jednej tożsamości, ponad limit 600. Prawdziwy panel to kilka osób, więc ruch rozkłada się na 10 kont (około 440 na minutę na konto).
+- **Strona z serwera:** strona czyta API z serwera Next.js bez tokenu, więc te żądania liczą się na jeden adres serwera strony (600 na minutę). Przy ISR (odświeżenie co 5 min i na żądanie) to kilka żądań na zmianę treści. Gdyby strona renderowała się przy każdym żądaniu, trzeba by dodać wyjątek dla adresu serwera strony; zapisane w ryzykach.
+
+**Sprawdzone na komputerze autora**
+- Migracja 0017 na `hulajnogi`, `hulajnogi_history` i `hulajnogi_load`. `pnpm db:pull` zmienił tylko kolejność w plikach schematu, więc pliki zostały bez zmian.
+- Nagłówki `curl -I`: strona i panel z `next start` (CSP, `X-Frame-Options`, `Permissions-Policy`, bez `X-Powered-By`), pod `/admin` CSP z `blob:`; API z `nosniff`, `X-Frame-Options` i bez nagłówków limitu na `/health`.
+- `pnpm a11y:scan --client site` i `--client panel` (`api-history`, `web-reports-start`): 12 i 154 wyniki tras, w tym mapa floty, strefy i trasa przejazdu. Po dopuszczeniu `blob:` pod `/admin` żadnego naruszenia CSP, a podgląd PDF szablonu wyświetla się. Wynik częściowy skanu nie trafił do repozytorium.
+- **Q6 z limitem** (`load:prepare` z 10 operatorami, `api-load` i `simulator-load`, Node v24.22.2), trzy przebiegi:
+  - p95 łącznie 424, 421 i 396 ms przy 247–250 żądaniach/s, bez odpowiedzi `429` i `5xx`;
+  - przed zmianą 443 ms (mediana) przy 245 żądaniach/s;
+  - limit nie zaniża wyniku i nie spowalnia API, a cel 300 ms jest nadal nieosiągnięty (grupy 10–11);
+  - wyniki w `docs/obrona/pomiary/2026-12-13-q6-*.json`, zestawienie odświeżone.
+
+**Scenariusz demo**
+1. `curl -I http://localhost:3002/admin/logowanie`: CSP z `frame-ancestors 'none'`. Panel osadzony w `<iframe>` obcej strony się nie wyświetla.
+2. Jedenaście nieudanych logowań w panelu w ciągu minuty: komunikat „Za dużo prób. Spróbuj ponownie za 1 min.” (`429` z `Retry-After`).
+3. `curl http://localhost:3001/health` daje tylko `{"status":"ok"}`, a szczegóły są w `GET /admin/health` z tokenem operatora.
+4. W aplikacji numer `+420…`: „Kody wysyłamy tylko na numery +48.”
+5. `pnpm --filter @hulajnogi/api exec vitest run test/http-security.e2e.test.ts`.
+
+**Następny krok:** grupa 6, sesja operatora przy każdym żądaniu i Socket.IO po unieważnieniu (S8, [ADR 0080](adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)), z ponownym Q6.

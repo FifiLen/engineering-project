@@ -247,9 +247,9 @@ sequenceDiagram
     participant C as packages/core
     participant DB as PostgreSQL
     participant SMS as Bramka SMS
-    A->>API: POST /auth/otp (numer)
-    API->>C: normalizePhone, ensureCanIssueOtp (60 s, 5/h)
-    API->>DB: skrót HMAC kodu, ważność 5 min
+    A->>API: POST /auth/otp (numer; limit 10/min na adres, od ADR 0079)
+    API->>C: normalizePhone, ensurePhoneSupported (+48), ensureCanIssueOtp (60 s, 5/h)
+    API->>DB: fn_otp_issue: skrót HMAC kodu, ważność 5 min, przerwa i limit pod blokadą numeru (od 0017)
     API->>SMS: kod (w środowisku deweloperskim log API)
     A->>API: POST /auth/otp/verify (numer, kod)
     API->>DB: fn_otp_take_attempt: numer próby (najwyżej 5, także równolegle; od 0016)
@@ -276,7 +276,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     P->>API: POST /admin/auth/login (e-mail, hasło, zapamiętaj)
     API->>DB: konto operatora, fn_staff_take_login_attempt (rezerwacja próby; od 0016)
-    API->>C: ensureStaffCanAttemptLogin, argon2, failedLoginAttempt
+    API->>C: ensureStaffCanAttemptLogin, argon2, failedLoginAttempt (blokada jak złe hasło, ADR 0079)
     API->>DB: fn_staff_settle_login_attempt (dobre hasło oddaje próbę, piąta pomyłka blokuje)
     API-->>P: mfaToken (5 min), krok TOTP albo TOTP_SETUP z kluczem i adresem otpauth
     P->>API: POST /admin/auth/totp (mfaToken, kod)
@@ -284,6 +284,7 @@ sequenceDiagram
     API->>C: totpCandidateSteps ±1, ensureTotpStepUnused
     API->>DB: krok TOTP z warunkiem „większy od ostatniego”, potwierdzenie TOTP, sesja, wpis staff.signed_in w audit_log
     API-->>P: token dostępowy 15 min + Set-Cookie hj_staff_refresh (12 h albo 7 dni)
+    Note over P,API: POST /admin/auth/refresh i /logout tylko z Origin z CORS_ORIGINS (ADR 0079)
     P->>API: żądania z Authorization: Bearer
     API->>DB: uprawnienia z v_staff_permissions (pamięć 10 s)
     Note over P,API: Socket.IO: token w auth.token, pokój fleet wymaga scooters.read

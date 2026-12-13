@@ -16,17 +16,19 @@ export class DrizzleOtpRepository implements OtpRepository {
   }
 
   /** Cel kodu (ADR 0076): `REGISTER`, gdy numer nie ma jeszcze konta, inaczej logowanie. */
-  async create(
+  async issue(
     phone: string,
     codeHash: string,
     expiresAt: Date,
-    purpose: 'LOGIN' | 'REGISTER' = 'LOGIN',
-  ): Promise<{ id: string }> {
-    const [row] = await this.db
-      .insert(otpCodes)
-      .values({ phone, codeHash, expiresAt, purpose })
-      .returning({ id: otpCodes.id });
-    return row!;
+    purpose: 'LOGIN' | 'REGISTER',
+    now: Date,
+    limits: { cooldownSeconds: number; maxPerHour: number },
+  ): Promise<string | null> {
+    const result = await this.db.execute<{ id: string | null }>(
+      sql`SELECT fn_otp_issue(${phone}, ${codeHash}, ${expiresAt.toISOString()}::timestamptz, ${purpose}::otp_purpose,
+        ${now.toISOString()}::timestamptz, ${limits.cooldownSeconds}::integer, ${limits.maxPerHour}::integer) AS id`,
+    );
+    return result.rows[0]?.id ?? null;
   }
 
   async findLatest(phone: string): Promise<OtpRecord | null> {

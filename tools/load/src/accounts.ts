@@ -12,6 +12,8 @@ export interface LoadAccounts {
   createdAt: string;
   customers: { userId: string; sessionId: string; phone: string }[];
   staff: { staffId: string; sessionId: string };
+  /** Operatorzy pomiarowi do Q6 (pierwszy to `staff`); limit ogólny liczy się na tożsamość (ADR 0079). */
+  operators?: { staffId: string; sessionId: string }[];
   /** Hulajnoga spoza floty symulatora (najwyższy numer), którą udaje proces pomiarowy Q7. */
   probe: { id: string; number: number };
 }
@@ -54,3 +56,7 @@ export const customerTokens = (accounts: LoadAccounts) =>
 
 export const staffToken = (accounts: LoadAccounts) =>
   tokenSource({ sub: accounts.staff.staffId, typ: 'staff', sid: accounts.staff.sessionId });
+
+/** Tokeny wszystkich operatorów pomiarowych; konta sprzed ADR 0079 mają tylko jednego. */
+export const operatorTokens = (accounts: LoadAccounts) =>
+  (accounts.operators ?? [accounts.staff]).map((o) => tokenSource({ sub: o.staffId, typ: 'staff', sid: o.sessionId }));

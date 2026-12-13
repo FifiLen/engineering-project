@@ -240,7 +240,7 @@
             "description": ""
           }
         },
-        "summary": "Nowy token dostępowy z ciasteczka sesji (rotacja tokenu odświeżającego)",
+        "summary": "Nowy token dostępowy z ciasteczka sesji (rotacja tokenu odświeżającego); `Origin` z listy CORS_ORIGINS",
         "tags": [
           "panel: logowanie"
         ]
@@ -1941,6 +1941,21 @@
         "summary": "Eksport listy (wygenerowane dokumenty) do XLSX albo CSV z filtrami i sortowaniem listy; powyżej 50000 wierszy 422 LIST_EXPORT_LIMIT, ponad 3 eksporty naraz 429 LIST_EXPORT_BUSY, kolumna spoza definicji 400 VALIDATION_FAILED, wpis list.exported",
         "tags": [
           "panel: wydruki"
+        ]
+      }
+    },
+    "/admin/health": {
+      "get": {
+        "operationId": "HealthController_details",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Stan bazy, PostGIS, silnika dokumentów i brokera MQTT sprawdzony teraz (operator, ADR 0079)",
+        "tags": [
+          "system"
         ]
       }
     },
@@ -8577,9 +8592,13 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Stan backendu i bazy danych; `documents` to stan silnika dokumentów (nie zmienia stanu API, ADR 0066)"
+            "description": "`{ status: \"ok\" }`"
+          },
+          "503": {
+            "description": "`{ status: \"unavailable\" }`: baza nie odpowiadała"
           }
         },
+        "summary": "Stan API z ostatniego sprawdzenia bazy (co 30 s), bez wersji oprogramowania (ADR 0079)",
         "tags": [
           "system"
         ]

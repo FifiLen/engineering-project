@@ -104,6 +104,7 @@
   "error": {
     "NETWORK": "Brak połączenia z serwerem. Sprawdź internet i spróbuj ponownie.",
     "INVALID_PHONE": "Sprawdź numer telefonu.",
+    "PHONE_NOT_SUPPORTED": "Kody wysyłamy tylko na numery {allowedPrefixes}.",
     "RATE_LIMITED": "Za dużo prób. Spróbuj ponownie za {retryAfterMinutes} min.",
     "OTP_INVALID": "Kod jest nieprawidłowy. {attemptsLeft, plural, one {Została # próba} few {Zostały # próby} many {Zostało # prób} other {Zostało # próby}}.",
     "OTP_EXPIRED": "Ten kod już nie zadziała. Poproś o nowy.",

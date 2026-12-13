@@ -2,7 +2,8 @@
  * Konfiguracja domyślnie zamknięta (ADR 0084) i adres API do bazy z rolą aplikacji (ADR 0083).
  */
 import { describe, expect, it } from 'vitest';
-import { apiDatabaseUrl, devValuesInUse, loadConfig } from '../src/config.js';
+import { trustProxy } from '../src/bootstrap.js';
+import { apiDatabaseUrl, DEV_ORIGINS, devValuesInUse, loadConfig } from '../src/config.js';
 
 const productionSecrets = {
   NODE_ENV: 'production',
@@ -28,6 +29,7 @@ describe('konfiguracja domyślnie zamknięta (ADR 0084)', () => {
       expect(error).toContain(`brak ${name}`);
     }
     expect(error).toContain('SMS_PROVIDER=log');
+    expect(error).toContain('CORS_ORIGINS');
     expect(error).toContain('PUSH_PROVIDER=fake');
   });
 
@@ -79,5 +81,36 @@ describe('adres API do bazy (ADR 0083)', () => {
   it('jawny API_DATABASE_URL wygrywa, a bez hasła roli zostaje DATABASE_URL', () => {
     expect(apiDatabaseUrl(owner, 'postgres://x:y@db/z', 'hulajnogi_app', 'p')).toBe('postgres://x:y@db/z');
     expect(apiDatabaseUrl(owner, undefined, 'hulajnogi_app', undefined)).toBe(owner);
+  });
+});
+
+describe('limity, pochodzenia i prefiksy numerów (ADR 0079)', () => {
+  it('poza produkcją pusta lista CORS_ORIGINS to porty z launch.json, nie każdy localhost', () => {
+    const config = loadConfig({ NODE_ENV: 'development' });
+    expect(config.CORS_ORIGINS).toEqual(DEV_ORIGINS);
+    expect(config.CORS_ORIGINS).toContain('http://localhost:3002');
+    expect(config.CORS_ORIGINS).not.toContain('http://localhost:4444');
+    expect(
+      loadConfig({ NODE_ENV: 'development', CORS_ORIGINS: 'https://panel.example/ , https://example' }).CORS_ORIGINS,
+    ).toEqual(['https://panel.example', 'https://example']);
+  });
+
+  it('limity włączone poza testami; prefiksy numerów z listy', () => {
+    expect(loadConfig({ NODE_ENV: 'development' }).RATE_LIMIT_ENABLED).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'test' }).RATE_LIMIT_ENABLED).toBe(false);
+    expect(loadConfig({ NODE_ENV: 'test', RATE_LIMIT_ENABLED: 'true' }).RATE_LIMIT_ENABLED).toBe(true);
+    expect(loadConfig({ NODE_ENV: 'development' }).SMS_ALLOWED_PREFIXES).toEqual(['+48']);
+    expect(loadConfig({ NODE_ENV: 'development', SMS_ALLOWED_PREFIXES: '+48, +420' }).SMS_ALLOWED_PREFIXES).toEqual([
+      '+48',
+      '+420',
+    ]);
+    expect(() => loadConfig({ NODE_ENV: 'development', SMS_ALLOWED_PREFIXES: '48' })).toThrow('Prefiks');
+  });
+
+  it('TRUST_PROXY: puste to adres z gniazda, poza tym true, liczba przeskoków albo lista adresów', () => {
+    expect(trustProxy('')).toBe(false);
+    expect(trustProxy('true')).toBe(true);
+    expect(trustProxy('1')).toBe(1);
+    expect(trustProxy('10.0.0.1,10.0.0.2')).toBe('10.0.0.1,10.0.0.2');
   });
 });

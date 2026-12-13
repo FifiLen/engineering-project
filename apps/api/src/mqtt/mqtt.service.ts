@@ -50,6 +50,12 @@ export class MqttService implements OnApplicationBootstrap, OnApplicationShutdow
     this.client.on('message', (topic, payload) => this.dispatch(topic, payload));
   }
 
+  /** Stan połączenia z brokerem dla `GET /admin/health` (ADR 0079). */
+  brokerState(): 'up' | 'down' | 'disabled' {
+    if (!this.config.MQTT_ENABLED) return 'disabled';
+    return this.client?.connected ? 'up' : 'down';
+  }
+
   /** Dodatkowa subskrypcja przy każdym połączeniu; moduły zgłaszają ją w `onModuleInit`, przed połączeniem. */
   subscribe(topic: string): void {
     this.extraTopics.add(topic);

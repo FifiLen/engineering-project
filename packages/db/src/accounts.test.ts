@@ -87,10 +87,13 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
     await admin?.end();
   });
 
+  /** Bez przerwy i z dużym limitem: testy prób nie sprawdzają limitów wysyłki. */
+  const noLimits = { cooldownSeconds: 0, maxPerHour: 100 };
+
   it('kody SMS: najnowszy kod, liczenie prób i jednokrotne zużycie', async () => {
     const otp = new DrizzleOtpRepository(db);
-    await otp.create('+48500100100', 'h1', after(300));
-    await otp.create('+48500100100', 'h2', after(360));
+    await otp.issue('+48500100100', 'h1', after(300), 'LOGIN', t0, noLimits);
+    await otp.issue('+48500100100', 'h2', after(360), 'LOGIN', after(1), noLimits);
     expect(await otp.issuedSince('+48500100100', after(-60))).toHaveLength(2);
     const latest = (await otp.findLatest('+48500100100'))!;
     expect(latest.codeHash).toBe('h2');
@@ -104,11 +107,28 @@ describe.skipIf(!adminUrl)('konta i dostęp w bazie', () => {
 
   it('kody SMS: równoległe próby dostają kolejne numery, najwyżej pięć (S5)', async () => {
     const otp = new DrizzleOtpRepository(db);
-    const { id } = await otp.create('+48500100101', 'h', after(300));
+    const id = (await otp.issue('+48500100101', 'h', after(300), 'LOGIN', t0, noLimits))!;
     const attempts = await Promise.all(Array.from({ length: 20 }, () => otp.takeAttempt(id, 5, t0)));
     expect(attempts.filter((a) => a !== null).sort()).toEqual([1, 2, 3, 4, 5]);
     expect(attempts.filter((a) => a === null)).toHaveLength(15);
     expect((await otp.findLatest('+48500100101'))!.attempts).toBe(5);
+  });
+
+  it('kody SMS: przerwa i limit na godzinę w bazie, także przy równoległych żądaniach (S6)', async () => {
+    const otp = new DrizzleOtpRepository(db);
+    const limits = { cooldownSeconds: 60, maxPerHour: 3 };
+    const phone = '+48500100102';
+    const parallel = await Promise.all(
+      Array.from({ length: 10 }, (_, i) => otp.issue(phone, `h${i}`, after(300), 'REGISTER', t0, limits)),
+    );
+    expect(parallel.filter((id) => id !== null)).toHaveLength(1);
+    expect(await otp.issue(phone, 'x', after(359), 'LOGIN', after(59), limits)).toBeNull();
+    expect(await otp.issue(phone, 'x', after(360), 'LOGIN', after(60), limits)).not.toBeNull();
+    expect(await otp.issue(phone, 'x', after(420), 'LOGIN', after(120), limits)).not.toBeNull();
+    // Trzy kody w ostatniej godzinie: czwarty dopiero, gdy pierwszy wypadnie z okna.
+    expect(await otp.issue(phone, 'x', after(480), 'LOGIN', after(180), limits)).toBeNull();
+    expect(await otp.issue(phone, 'x', after(3901), 'LOGIN', after(3601), limits)).not.toBeNull();
+    expect(await otp.issuedSince(phone, after(-60))).toHaveLength(4);
   });
 
   it('klienci: jedno konto na numer, blokada z wersją rekordu, lista z filtrami', async () => {

@@ -65,9 +65,15 @@ export class StaffAuthService {
     const now = new Date();
     const staff = new DrizzleStaffRepository(this.db);
     const record = await staff.findAuthByEmail(normalizeEmail(email));
-    if (!record?.passwordHash) await passwords.verify(await dummyHash, password);
-    ensureStaffCanAttemptLogin(record, now);
-    const attempt = await this.takeAttempt(staff, record!.id, now);
+    let attempt: number;
+    try {
+      ensureStaffCanAttemptLogin(record, now, 'PASSWORD');
+      attempt = await this.takeAttempt(staff, record!.id, 'PASSWORD', now);
+    } catch (error) {
+      // Brak konta, konto nieaktywne i zablokowane dają ten sam błąd co złe hasło (S6) i ten sam czas odpowiedzi.
+      await passwords.verify(await dummyHash, password);
+      throw error;
+    }
     if (!(await passwords.verify(record!.passwordHash!, password))) {
       throw await this.failAttempt(staff, record!.id, attempt, 'PASSWORD', now);
     }
@@ -80,9 +86,14 @@ export class StaffAuthService {
    * Rezerwuje próbę przed sprawdzeniem hasła albo kodu (S5, migracja 0016): równoległe żądania dostają kolejne
    * numery, a po wyczerpaniu limitu kolejne są odrzucane bez sprawdzania.
    */
-  private async takeAttempt(staff: DrizzleStaffRepository, id: string, now: Date): Promise<number> {
+  private async takeAttempt(
+    staff: DrizzleStaffRepository,
+    id: string,
+    step: 'PASSWORD' | 'TOTP',
+    now: Date,
+  ): Promise<number> {
     const attempt = await staff.takeLoginAttempt(id, STAFF_LOGIN_POLICY.maxFailedAttempts, now);
-    if (attempt === null) throw loginAttemptUnavailable(await staff.findAuthById(id), now);
+    if (attempt === null) throw loginAttemptUnavailable(await staff.findAuthById(id), now, step);
     return attempt;
   }
 
@@ -104,12 +115,12 @@ export class StaffAuthService {
     const claims = this.jwt.verify(mfaToken, 'staff_mfa', now);
     const staff = new DrizzleStaffRepository(this.db);
     const record = await staff.findAuthById(claims.sub);
-    ensureStaffCanAttemptLogin(record, now);
+    ensureStaffCanAttemptLogin(record, now, 'TOTP');
     const setup = claims.step === 'TOTP_SETUP';
     // Stan konta zmienił się między krokami (np. administrator zresetował TOTP): od nowa.
     if (!record!.totpSecretEnc || record!.totpConfirmed === setup) throw unauthenticated('LOGIN_STATE_CHANGED');
 
-    const attempt = await this.takeAttempt(staff, record!.id, now);
+    const attempt = await this.takeAttempt(staff, record!.id, 'TOTP', now);
     const matched = matchTotpStep(this.box.decrypt(record!.totpSecretEnc), code, totpCandidateSteps(now));
     try {
       if (matched === null) throw new Error('TOTP');

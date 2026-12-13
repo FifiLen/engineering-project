@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   ensureCanIssueOtp,
+  ensurePhoneSupported,
   failedOtpAttempt,
   isOtpCodeFormat,
   normalizePhone,
   OTP_POLICY,
   otpExpiresAt,
+  otpIssueRefused,
   otpUnavailableError,
   remainingOtpCodes,
 } from './otp.js';
@@ -62,6 +64,21 @@ describe('kod SMS', () => {
     expect(remainingOtpCodes(five, t0)).toBe(0);
     expect(remainingOtpCodes([after(-3700), after(-600)], t0)).toBe(4);
     expect(() => ensureCanIssueOtp([after(-3700), ...five.slice(1)], t0)).not.toThrow();
+  });
+
+  it('odmowa zapisu kodu w bazie: błąd jak przy sprawdzeniu, a bez przyczyny przerwa między kodami (S6)', () => {
+    expect(otpIssueRefused([after(-10)], t0)).toEqual(err('RATE_LIMITED', { reason: 'OTP_COOLDOWN', retryAfterSeconds: 50 }));
+    expect(otpIssueRefused([], t0)).toEqual(
+      err('RATE_LIMITED', { reason: 'OTP_COOLDOWN', retryAfterSeconds: OTP_POLICY.resendCooldownSeconds }),
+    );
+  });
+
+  it('kody tylko na numery z dozwolonych prefiksów (S6)', () => {
+    expect(() => ensurePhoneSupported('+48500100200', ['+48'])).not.toThrow();
+    expect(() => ensurePhoneSupported('+420601234567', ['+48'])).toThrow(
+      err('PHONE_NOT_SUPPORTED', { allowedPrefixes: '+48' }),
+    );
+    expect(() => ensurePhoneSupported('+420601234567', ['+48', '+420'])).not.toThrow();
   });
 
   it('zły kod w zarezerwowanej próbie podaje liczbę pozostałych, piąty wyczerpuje próby (S5)', () => {

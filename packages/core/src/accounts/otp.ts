@@ -37,16 +37,40 @@ export function otpExpiresAt(now: Date): Date {
  * ostatnia godzina). Przekroczenie kończy się `RATE_LIMITED` z czasem, po którym można spróbować ponownie.
  */
 export function ensureCanIssueOtp(issuedAt: readonly Date[], now: Date): void {
+  const error = otpIssueError(issuedAt, now);
+  if (error) throw error;
+}
+
+function otpIssueError(issuedAt: readonly Date[], now: Date): DomainError | null {
   const recent = issuedAt.filter((t) => now.getTime() - t.getTime() < HOUR_MS).sort((a, b) => a.getTime() - b.getTime());
   const last = recent.at(-1);
   if (last) {
     const cooldownEnd = last.getTime() + OTP_POLICY.resendCooldownSeconds * 1000;
-    if (cooldownEnd > now.getTime()) throw rateLimited('OTP_COOLDOWN', cooldownEnd - now.getTime());
+    if (cooldownEnd > now.getTime()) return rateLimited('OTP_COOLDOWN', cooldownEnd - now.getTime());
   }
   if (recent.length >= OTP_POLICY.maxCodesPerHour) {
     // Kolejny kod będzie możliwy, gdy najstarszy z ostatniej godziny wypadnie z okna.
     const oldest = recent[recent.length - OTP_POLICY.maxCodesPerHour]!;
-    throw rateLimited('OTP_HOURLY_LIMIT', oldest.getTime() + HOUR_MS - now.getTime());
+    return rateLimited('OTP_HOURLY_LIMIT', oldest.getTime() + HOUR_MS - now.getTime());
+  }
+  return null;
+}
+
+/**
+ * Błąd, gdy baza odmówiła zapisu kodu (`fn_otp_issue`, S6): równoległe żądanie na ten sam numer zapisało kod
+ * pierwsze. `issuedAt` to czasy odczytane po odmowie; gdy już nic nie blokuje, zostaje przerwa między kodami.
+ */
+export function otpIssueRefused(issuedAt: readonly Date[], now: Date): DomainError {
+  return otpIssueError(issuedAt, now) ?? rateLimited('OTP_COOLDOWN', OTP_POLICY.resendCooldownSeconds * 1000);
+}
+
+/**
+ * Czy API wysyła kody SMS na ten numer (E.164, po `normalizePhone`). `prefixes` z konfiguracji
+ * (`SMS_ALLOWED_PREFIXES`, domyślnie `+48`) ogranicza koszt wysyłek na obce numery (S6, ADR 0079).
+ */
+export function ensurePhoneSupported(phone: string, prefixes: readonly string[]): void {
+  if (!prefixes.some((prefix) => phone.startsWith(prefix))) {
+    throw new DomainError('PHONE_NOT_SUPPORTED', { allowedPrefixes: prefixes.join(', ') });
   }
 }
 
