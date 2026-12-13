@@ -22,6 +22,7 @@ import {
 } from '@hulajnogi/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditedTransaction } from '../audit/audited-transaction.js';
+import { SessionRevocations } from '../auth/session-revocations.service.js';
 import { DB } from '../database/database.module.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { StaffService } from './staff.service.js';
@@ -46,6 +47,7 @@ export class AccountListsService {
     private readonly transaction: AuditedTransaction,
     private readonly staff: StaffService,
     private readonly notifications: NotificationsService,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   private repo(db: DbExecutor = this.db) {
@@ -109,7 +111,8 @@ export class AccountListsService {
 
   /**
    * Unieważnienie jednej rodziny sesji klienta (`id` z listy to `family_id`, ADR 0076): odświeżenie przestaje działać,
-   * tokeny push rodziny znikają jak przy wylogowaniu, a token dostępu działa do wygaśnięcia (do 15 min, ADR 0035).
+   * tokeny push rodziny znikają jak przy wylogowaniu, gniazda sesji się rozłączają, a token dostępu REST działa do
+   * wygaśnięcia (do 15 min; sesji klienta nie sprawdza się przy każdym żądaniu, ADR 0080).
    */
   async revokeSession(actorId: string, familyId: string, reason?: string): Promise<SessionListItem> {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
@@ -125,10 +128,14 @@ export class AccountListsService {
         data: { sessionId: familyId, sessionsRevoked: revoked, ...(reason ? { reason } : {}) },
       });
     });
+    this.revocations.ended({ kind: 'customer-session', familyId, reason: 'session_revoked' });
     return this.one('id', familyId, (q) => this.repo().sessions(q));
   }
 
-  /** Unieważnienie jednej rodziny sesji operatora (`staff.manage`); wpis `session.revoked` na operatorze. */
+  /**
+   * Unieważnienie jednej rodziny sesji operatora (`staff.manage`); wpis `session.revoked` na operatorze. Token dostępu
+   * tej sesji przestaje działać od razu, a jej gniazda się rozłączają (ADR 0080).
+   */
   async revokeStaffSession(actorId: string, familyId: string, reason?: string): Promise<StaffSessionListItem> {
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const family = await this.repo(tx).staffSessionFamily(familyId);
@@ -142,6 +149,7 @@ export class AccountListsService {
         data: { sessionId: familyId, sessionsRevoked: revoked, ...(reason ? { reason } : {}) },
       });
     });
+    this.revocations.ended({ kind: 'staff-session', familyId, reason: 'session_revoked' });
     return this.one('id', familyId, (q) => this.repo().staffSessions(q));
   }
 

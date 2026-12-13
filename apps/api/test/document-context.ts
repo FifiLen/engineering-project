@@ -44,7 +44,7 @@ export async function documentContext(prefix: string, fleetSize = 6) {
   await ctx.pool.query(`INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`, [
     editorId,
   ]);
-  const editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+  const editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
   const renderer = ctx.app.get<FakeRenderer>(DOCUMENT_RENDERER);
   const ready = vi.spyOn(ctx.app.get(FleetGateway), 'documentReady');
   const templates = {} as Record<TemplateDocumentType, string>;

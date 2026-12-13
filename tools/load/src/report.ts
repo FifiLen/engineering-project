@@ -58,8 +58,11 @@ function main() {
       const values = series.map((r) => r.result.checks[i]?.value);
       const numeric = values.every((v) => typeof v === 'number');
       const value = numeric ? median(values as number[]) : String(values.at(-1));
+      // Nazwa oceny może zawierać punkt (najwolniejszy punkt Q6 bywa inny w każdym przebiegu): bierzemy ją z przebiegu,
+      // którego wartość jest medianą, żeby podpis pasował do liczby.
+      const name = series.find((r) => r.result.checks[i]?.value === value)?.result.checks[i]?.name ?? c.name;
       lines.push(
-        `| ${i === 0 ? (TITLES[scenario] ?? scenario) : ''} | ${c.name} | ${value} | ${c.target} | ${i === 0 ? `${passed}/${series.length}` : ''} | ${i === 0 ? `${latest.environment.commit}${latest.environment.dirty ? ' (zmiany)' : ''}, ${latest.startedAt.slice(0, 10)}` : ''} |`,
+        `| ${i === 0 ? (TITLES[scenario] ?? scenario) : ''} | ${name} | ${value} | ${c.target} | ${i === 0 ? `${passed}/${series.length}` : ''} | ${i === 0 ? `${latest.environment.commit}${latest.environment.dirty ? ' (zmiany)' : ''}, ${latest.startedAt.slice(0, 10)}` : ''} |`,
       );
     }
   }

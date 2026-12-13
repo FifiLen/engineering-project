@@ -108,7 +108,7 @@ export class SessionsController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Unieważnienie rodziny sesji (id z listy) z opcjonalnym powodem; token dostępu działa do 15 min; wpis session.revoked',
+      'Unieważnienie rodziny sesji (id z listy) z opcjonalnym powodem; gniazda sesji rozłączone, token dostępu REST działa do 15 min; wpis session.revoked',
   })
   revoke(
     @CurrentStaff() staff: StaffPrincipal,
@@ -232,7 +232,7 @@ export class StaffSessionsController {
   @Post(':id/revoke')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Unieważnienie rodziny sesji operatora; token dostępu działa do 15 min; wpis session.revoked',
+    summary: 'Unieważnienie rodziny sesji operatora; token dostępu i gniazda sesji przestają działać od razu (ADR 0080); wpis session.revoked',
   })
   revoke(
     @CurrentStaff() staff: StaffPrincipal,

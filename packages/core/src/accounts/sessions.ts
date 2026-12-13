@@ -71,3 +71,11 @@ export function assessRefresh(session: RefreshSessionState, now: Date): RefreshD
 export function unauthenticated(reason: string): DomainError {
   return new DomainError('UNAUTHENTICATED', { reason });
 }
+
+/**
+ * Sesja operatora z tokenu unieważniona albo wygasła (ADR 0080). Osobny kod, bo panel nie próbuje wtedy odświeżyć
+ * tokenu, tylko kończy sesję z komunikatem; odświeżenie i tak by się nie udało.
+ */
+export function sessionRevoked(): DomainError {
+  return new DomainError('SESSION_REVOKED');
+}

@@ -1210,6 +1210,16 @@ dialog.confirm .actions {
   line-height: 1.5;
   color: var(--muted);
 }
+.auth-notice {
+  margin: 16px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warning-tint);
+  color: var(--warning);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
 .auth-error {
   margin-top: 12px;
   display: flex;

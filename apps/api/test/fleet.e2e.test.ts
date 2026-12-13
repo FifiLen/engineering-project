@@ -82,7 +82,7 @@ describe.skipIf(!adminUrl)('API: flota, telemetria, komendy', () => {
     );
     await app.listen({ port: 0, host: '127.0.0.1' });
     const adminId = (await pool.query<{ id: string }>(`SELECT id FROM staff WHERE email = 'a@test.local'`)).rows[0]!.id;
-    token = staffToken(app, adminId);
+    token = await staffToken(app, adminId);
     api = asStaff(app, token);
     socket = io(await app.getUrl(), { transports: ['websocket'], auth: { token } });
     socket.on('fleet.updates', (u: shared.FleetMapScooter[]) => received.push(u));

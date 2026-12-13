@@ -29,7 +29,7 @@ describe.skipIf(!hasDb)('pulpit z kafelkami i wykresami (pytanie 9, plansze 33-p
       `INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`,
       [editorId],
     );
-    editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+    editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
 
     // Przejazd zakończony (paragon dziś) i drugi w toku; hulajnoga 3 z niską baterią, 4 z krytyczną, 6 bez łączności.
     const anna = await ctx.register('+48500900100', 'Anna Pulpitowa');

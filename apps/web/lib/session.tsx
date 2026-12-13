@@ -23,8 +23,13 @@ export function useSession(): SessionValue {
   return value;
 }
 
-export function loginPath(next?: string): string {
-  return next && next !== '/admin' ? `/admin/logowanie?next=${encodeURIComponent(next)}` : '/admin/logowanie';
+/** Adres logowania z adresem powrotu; `ended`: sesję zakończył serwer, logowanie pokaże komunikat (ADR 0080). */
+export function loginPath(next?: string, ended = false): string {
+  const params = new URLSearchParams();
+  if (next && next !== '/admin') params.set('next', next);
+  if (ended) params.set('ended', '1');
+  const query = params.toString();
+  return query ? `/admin/logowanie?${query}` : '/admin/logowanie';
 }
 
 /**
@@ -36,9 +41,9 @@ export function SessionProvider({ children, fallback }: { children: ReactNode; f
   const [state, setState] = useState<{ staff: StaffMe; expiresAt: number } | null>(null);
 
   useEffect(() => {
-    const unsubscribe = onSessionChange((session) => {
+    const unsubscribe = onSessionChange((session, ended) => {
       if (session) setState({ staff: session.staff, expiresAt: Date.now() + session.expiresInSeconds * 1000 });
-      else router.replace(loginPath(window.location.pathname + window.location.search));
+      else router.replace(loginPath(window.location.pathname + window.location.search, ended));
     });
     // Token z logowania jest już w pamięci; po przeładowaniu strony odtwarzamy go z ciasteczka.
     if (getAccessToken()) {

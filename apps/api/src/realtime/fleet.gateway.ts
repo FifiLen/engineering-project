@@ -3,6 +3,7 @@ import {
   RENTALS_ROOM,
   SERVICE_ROOM,
   SIMULATOR_ROOM,
+  sessionRoom,
   staffRoom,
   TICKETS_ROOM,
   userRoom,
@@ -18,6 +19,7 @@ import {
   type ReportReady,
   type ServerToClientEvents,
   type ServiceTaskUpdated,
+  type SessionEndReason,
   type SimulatorResult,
   type SimulatorStatusView,
   type SubscribeAck,
@@ -34,14 +36,27 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import { type Database, DrizzleCustomerSessionRepository } from '@hulajnogi/db';
 import { JWT } from '../auth/auth.tokens.js';
-import type { JwtCodec } from '../auth/crypto/jwt.js';
+import type { JwtCodec, TokenClaims, TokenType } from '../auth/crypto/jwt.js';
+import { type SessionEnd, SessionRevocations } from '../auth/session-revocations.service.js';
 import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
 import { CONFIG, type AppConfig } from '../config.js';
+import { DB } from '../database/database.module.js';
 
 interface SocketData {
   staffId?: string;
   userId?: string;
+  /** `sid` z tokenu operatora: subskrypcja pokoju sprawdza sesję jak REST (ADR 0080). */
+  sessionId?: string;
+}
+
+function tryVerify(jwt: JwtCodec, token: string, type: TokenType, now: Date): TokenClaims | null {
+  try {
+    return jwt.verify(token, type, now);
+  } catch {
+    return null;
+  }
 }
 
 type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, SocketData>;
@@ -53,41 +68,93 @@ type ClientSocket = Socket<ClientToServerEvents, ServerToClientEvents, object, S
  * z tokenem klienta i od razu trafia do pokoju `user:{id}` ze zmianami swoich przejazdów, zgłoszeń, powiadomień,
  * wydruków i eksportu danych (ADR 0035, ADR 0036, ADR 0055, ADR 0058, ADR 0066, ADR 0069). Operator trafia przy
  * połączeniu do pokoju `staff:{id}` ze swoimi wydrukami i raportami (ADR 0071).
+ *
+ * Sesja (ADR 0080): połączenie wymaga aktywnej sesji z tokenu (operator także aktywnego konta), gniazdo dołącza do
+ * pokoju rodziny sesji `session:{id}`, a serwer rozłącza je z `session.ended` po upływie `exp` tokenu, po końcu
+ * sesji, dezaktywacji, blokadzie klienta i zmianie ról. Panel i aplikacja po rozłączeniu odświeżają token i łączą się
+ * ponownie.
  */
 // CORS i pochodzenie ustawia `OriginCheckedIoAdapter` w bootstrap.ts z listy `CORS_ORIGINS` (ADR 0079).
 @WebSocketGateway()
 export class FleetGateway implements OnGatewayConnection {
   @WebSocketServer()
   private readonly server?: Server<ClientToServerEvents, ServerToClientEvents>;
+  /**
+   * Uwierzytelnienie gniazda w toku: sprawdzenie sesji przy połączeniu czyta bazę, a klient może wysłać subskrypcję
+   * zaraz po `connect`, więc subskrypcja czeka na wynik.
+   */
+  private readonly authenticated = new WeakMap<ClientSocket, Promise<TokenClaims | null>>();
 
   constructor(
     @Inject(JWT) private readonly jwt: JwtCodec,
     @Inject(CONFIG) private readonly config: AppConfig,
+    @Inject(DB) private readonly db: Database,
     private readonly permissions: StaffPermissionsService,
-  ) {}
+    revocations: SessionRevocations,
+  ) {
+    revocations.listen((event) => this.sessionEnded(event));
+  }
 
   async handleConnection(socket: ClientSocket): Promise<void> {
     const token = (socket.handshake.auth as { token?: unknown }).token;
     const now = new Date();
-    if (typeof token === 'string') {
-      try {
-        socket.data.staffId = this.jwt.verify(token, 'staff', now).sub;
-        // Własny pokój operatora: gotowe wydruki (`document.ready`, ADR 0066) bez osobnej subskrypcji.
-        await socket.join(staffRoom(socket.data.staffId));
-        return;
-      } catch {
-        // Nie jest tokenem operatora; sprawdzamy token klienta.
-      }
-      try {
-        socket.data.userId = this.jwt.verify(token, 'customer', now).sub;
-        await socket.join(userRoom(socket.data.userId));
-        return;
-      } catch {
-        // Nieważny token: rozłączenie niżej.
-      }
+    const pending = typeof token === 'string' ? this.authenticate(socket, token, now) : Promise.resolve(null);
+    this.authenticated.set(socket, pending);
+    const claims = await pending;
+    if (!claims) {
+      // Panel i aplikacja po rozłączeniu odświeżają token i łączą się ponownie.
+      socket.disconnect(true);
+      return;
     }
-    // Panel i aplikacja po rozłączeniu odświeżają token i łączą się ponownie.
+    // Gniazdo nie żyje dłużej niż token: odebrana rola albo sesja unieważniona w innej instancji przestaje działać
+    // najpóźniej po 15 min.
+    const timer = setTimeout(() => this.end(socket, 'token_expired'), Math.max(0, claims.exp * 1000 - Date.now()));
+    timer.unref();
+    socket.once('disconnect', () => clearTimeout(timer));
+  }
+
+  /** Token operatora albo klienta z aktywną sesją; dołącza gniazdo do pokoju właściciela i rodziny sesji. */
+  private async authenticate(socket: ClientSocket, token: string, now: Date): Promise<TokenClaims | null> {
+    const staff = tryVerify(this.jwt, token, 'staff', now);
+    if (staff) {
+      const [session, state] = await Promise.all([
+        this.permissions.session(staff.sub, staff.sid, now.getTime()),
+        this.permissions.get(staff.sub, now.getTime()),
+      ]);
+      if (!session.active || !session.familyId || !state.active) return null;
+      socket.data.staffId = staff.sub;
+      socket.data.sessionId = staff.sid;
+      // Własny pokój operatora: gotowe wydruki (`document.ready`, ADR 0066) bez osobnej subskrypcji.
+      await socket.join([staffRoom(staff.sub), sessionRoom(session.familyId)]);
+      return staff;
+    }
+    const customer = tryVerify(this.jwt, token, 'customer', now);
+    if (!customer?.sid) return null;
+    // Klient: sesja tylko przy połączeniu (REST bez zmian, pytanie 5 planu iteracji 9); blokada unieważnia sesje.
+    const session = await new DrizzleCustomerSessionRepository(this.db).familyState(customer.sid, customer.sub, now);
+    if (!session?.active) return null;
+    socket.data.userId = customer.sub;
+    await socket.join([userRoom(customer.sub), sessionRoom(session.familyId)]);
+    return customer;
+  }
+
+  /** Powód przed rozłączeniem; klient po `token_expired` łączy się ponownie, po końcu sesji wraca do logowania. */
+  private end(socket: ClientSocket, reason: SessionEndReason): void {
+    socket.emit('session.ended', { reason });
     socket.disconnect(true);
+  }
+
+  /** Koniec sesji z `SessionRevocations` (po zatwierdzeniu transakcji): rozłącza gniazda właściciela albo sesji. */
+  private sessionEnded(event: SessionEnd): void {
+    if (!this.server) return;
+    const room =
+      event.kind === 'staff'
+        ? staffRoom(event.staffId)
+        : event.kind === 'customer'
+          ? userRoom(event.userId)
+          : sessionRoom(event.familyId);
+    this.server.to(room).emit('session.ended', { reason: event.reason });
+    this.server.in(room).disconnectSockets(true);
   }
 
   @SubscribeMessage('fleet.subscribe')
@@ -118,10 +185,14 @@ export class FleetGateway implements OnGatewayConnection {
   }
 
   private async joinStaffRoom(socket: ClientSocket, room: string, permission: Permission): Promise<SubscribeAck> {
+    await this.authenticated.get(socket);
     const staffId = socket.data.staffId;
-    if (!staffId) return { ok: false, code: 'UNAUTHENTICATED' };
-    const state = await this.permissions.get(staffId);
-    if (!state.active) return { ok: false, code: 'UNAUTHENTICATED' };
+    if (!staffId || socket.disconnected) return { ok: false, code: 'UNAUTHENTICATED' };
+    const [session, state] = await Promise.all([
+      this.permissions.session(staffId, socket.data.sessionId),
+      this.permissions.get(staffId),
+    ]);
+    if (!session.active || !state.active) return { ok: false, code: 'UNAUTHENTICATED' };
     if (!state.permissions.has(permission)) return { ok: false, code: 'FORBIDDEN' };
     await socket.join(room);
     return { ok: true };

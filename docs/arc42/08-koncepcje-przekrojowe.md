@@ -12,6 +12,12 @@ Użytkownicy logują się kodem SMS i dostają krótki token dostępowy (15 min)
 - **Pochodzenie:** CORS i Socket.IO tylko z `CORS_ORIGINS` (poza produkcją porty z `.claude/launch.json`); klient bez `Origin` (aplikacja natywna) albo z adresem API (WebSocket na iOS) przechodzi. `POST /admin/auth/refresh` i `/logout` wymagają `Origin` z listy (`403 ORIGIN_NOT_ALLOWED`).
 - **Stan i dokumentacja:** `GET /health` zwraca tylko `{ status }` z ostatniego sprawdzenia bazy (co 30 s). Bazę, PostGIS, silnik dokumentów i broker operator widzi w `GET /admin/health`. `/docs` tylko poza produkcją.
 
+**Sesja operatora przy każdym żądaniu (od iteracji 9, [ADR 0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)):**
+- **Strażnik:** przed uprawnieniami sprawdza stan rodziny sesji z `sid` tokenu (`familyState` w repozytorium sesji, zapytanie po indeksie częściowym sesji nieunieważnionych). Pamięć w instancji trzyma wynik 10 s, jak uprawnienia. Sesja unieważniona albo wygasła daje `401 SESSION_REVOKED`, a panel wraca wtedy do logowania z komunikatem, bez próby odświeżenia.
+- **Rodzina, nie wiersz:** rotacja tokenu odświeżającego unieważnia wiersz poprzednika, a druga karta panelu ma jeszcze token sprzed rotacji. Dlatego liczy się rodzina: aktywna, gdy ma wiersz nieunieważniony i niewygasły.
+- **Koniec sesji od razu:** wylogowanie, „Unieważnij sesje”, unieważnienie z listy, reset TOTP, nowy e-mail, dezaktywacja i ponowne użycie tokenu odświeżającego wołają po zatwierdzeniu `SessionRevocations.ended`. Usługa czyści pamięć w instancji i rozłącza gniazda. Inne instancje widzą zmianę najpóźniej po 10 s, a ich gniazda rozłącza zegar tokenu.
+- **Klient:** token REST bez zmian (pytanie 5 planu iteracji 9); sesję klienta sprawdza tylko bramka Socket.IO przy połączeniu.
+
 **Aktor systemu w dzienniku audytu (od iteracji 6, [ADR 0055](../adr/0055-zgloszenia-i-proces-serwisowy.md)):** zmiany bez operatora zapisuje system z `actor = SYSTEM` i `staff_id = NULL` (`CHECK ((actor = 'STAFF') = (staff_id IS NOT NULL))`). Tak zapisują się:
 - zgłoszenia automatyczne i ich automatyczne zamknięcie;
 - automatyczne `MAINTENANCE` po przejeździe (wyzwalacz `scooters_status`, wpis `scooter.sent_to_service`);
@@ -57,6 +63,12 @@ Od iteracji 7 ([kontrakt Socket.IO 1.6.1](../kontrakty/asyncapi-realtime.yaml)):
 - pokój operatora `staff:{id}` (dołączenie przy połączeniu, bez subskrypcji) z `document.ready`; ten sam `document.ready` i `data-export.ready` w pokoju `user:{id}`.
 
 Od iteracji 8 ([kontrakt Socket.IO 1.7.0](../kontrakty/asyncapi-realtime.yaml)) `report.ready` w pokoju `staff:{id}` zlecającego po stanie końcowym uruchomienia raportu. Pulpit odświeża się co 60 s i po zdarzeniach `fleet`.
+
+Od iteracji 9 ([kontrakt Socket.IO 1.8.0](../kontrakty/asyncapi-realtime.yaml), [ADR 0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)):
+- **Połączenie i subskrypcja:** połączenie wymaga aktywnej sesji z tokenu (operator także aktywnego konta), a subskrypcja pokoju sprawdza sesję jak REST i czeka na wynik uwierzytelnienia gniazda;
+- **Pokój sesji:** gniazdo dołącza do `session:{familyId}`, więc unieważnienie jednej sesji rozłącza tylko jej gniazda;
+- **Rozłączanie:** serwer rozłącza gniazdo po `exp` tokenu (`token_expired`), po końcu sesji (`session_revoked`), dezaktywacji (`account_inactive`), zmianie ról albo odebraniu uprawnienia roli (`permissions_changed`) i blokadzie klienta (`account_blocked`). Powód przychodzi w `session.ended` tuż przed rozłączeniem;
+- **Klienci:** panel obsługuje rozłączenie w jednym miejscu dla każdego gniazda (`followServerDisconnects` w `apps/web/lib/realtime.ts`, także mapa floty). Aplikacja po rozłączeniu odświeża token jak dotąd, a po końcu sesji odświeżenie się nie udaje.
 
 ## 8.8. Obsługa błędów
 API zwraca błędy w jednym formacie: kod maszynowy (np. `OUTSIDE_PARKING`), komunikat i szczegóły. Klienci reagują na kod, nie na treść komunikatu.

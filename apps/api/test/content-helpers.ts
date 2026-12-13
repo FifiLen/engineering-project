@@ -97,7 +97,7 @@ export async function contentContext(prefix: string, fleetSize = 2) {
   await ctx.pool.query(`INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`, [
     editorId,
   ]);
-  const editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+  const editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
   const events = vi.spyOn(ctx.app.get(FleetGateway), 'contentUpdated');
   const upload =
     (who: (options: InjectOptions) => ReturnType<NestFastifyApplication['inject']>) =>

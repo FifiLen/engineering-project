@@ -22,6 +22,7 @@ import type {
 } from '@hulajnogi/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditedTransaction } from '../audit/audited-transaction.js';
+import { SessionRevocations } from '../auth/session-revocations.service.js';
 import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
 import { DB } from '../database/database.module.js';
 
@@ -32,6 +33,7 @@ export class RolesService {
     @Inject(DB) private readonly db: Database,
     private readonly transaction: AuditedTransaction,
     private readonly permissions: StaffPermissionsService,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   list(query: ListQuery, db: DbExecutor = this.db): Promise<ListResponse<RoleListItem>> {
@@ -68,6 +70,7 @@ export class RolesService {
 
   async update(actorId: string, id: string, { version, permissions: codes, ...changes }: RoleUpdate): Promise<RoleDetails> {
     const permissions = codes ? parseRolePermissions(codes) : undefined;
+    let affected: string[] = [];
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const roles = new DrizzleRoleRepository(tx);
       const role = await roles.findById(id);
@@ -85,6 +88,8 @@ export class RolesService {
       if (permissions && permissionsChanged) {
         if (permissionDiff.removed.length > 0) await this.ensureManagerRemains(tx, id, permissions);
         if (!(await roles.setPermissions(id, current, permissions))) ensureVersion(version, (await roles.findById(id))!.version);
+        // Odebrane uprawnienie może dotyczyć pokoju Socket.IO, do którego gniazdo już dołączyło (ADR 0080).
+        if (permissionDiff.removed.length > 0) affected = (await roles.staffWithRole(id)).map((s) => s.id);
       }
       if (Object.keys(diff).length === 0 && !permissionsChanged) return;
       await audit({
@@ -96,6 +101,7 @@ export class RolesService {
     });
     // Rola dotyczy wielu operatorów: czyścimy całą pamięć podręczną uprawnień.
     this.permissions.invalidate();
+    this.revocations.ended(...affected.map((staffId) => ({ kind: 'staff' as const, staffId, reason: 'permissions_changed' as const })));
     return this.details(id);
   }
 

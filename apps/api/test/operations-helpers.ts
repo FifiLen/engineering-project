@@ -88,7 +88,9 @@ export async function operationsContext(prefix: string, fleetSize: number, env: 
     staffIds[who] = (await pool.query<{ id: string }>(`SELECT id FROM staff WHERE email = $1`, [email])).rows[0]!.id;
   }
   const staffAs = Object.fromEntries(
-    (Object.keys(staffIds) as Staff[]).map((who) => [who, asStaff(app, staffToken(app, staffIds[who]))]),
+    await Promise.all(
+      (Object.keys(staffIds) as Staff[]).map(async (who) => [who, asStaff(app, await staffToken(app, staffIds[who]))] as const),
+    ),
   ) as Record<Staff, (options: InjectOptions) => ReturnType<NestFastifyApplication['inject']>>;
 
   async function register(phone: string, name: string): Promise<{ id: string; token: string }> {

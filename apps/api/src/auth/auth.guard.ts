@@ -1,4 +1,4 @@
-import { DomainError, unauthenticated } from '@hulajnogi/core';
+import { DomainError, sessionRevoked, unauthenticated } from '@hulajnogi/core';
 import { type CanActivate, type ExecutionContext, Inject, Injectable, Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ACCESS_KEY, type Access, type AuthenticatedRequest } from './decorators.js';
@@ -24,8 +24,9 @@ function tokenType(token: string): unknown {
 }
 
 /**
- * Jeden strażnik dla całego API (ADR 0035): czyta deklarację dostępu z dekoratora, weryfikuje token
- * i uprawnienia. Punkt HTTP bez deklaracji jest odrzucany, żeby brak `@RequirePermission` był błędem.
+ * Jeden strażnik dla całego API (ADR 0035): czyta deklarację dostępu z dekoratora, weryfikuje token, sesję
+ * operatora (ADR 0080) i uprawnienia. Token klienta nie jest sprawdzany z sesją przy każdym żądaniu (pytanie 5
+ * planu iteracji 9). Punkt HTTP bez deklaracji jest odrzucany, żeby brak `@RequirePermission` był błędem.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -62,7 +63,12 @@ export class AuthGuard implements CanActivate {
     }
 
     const claims = this.jwt.verify(token, 'staff', now);
-    const state = await this.staffPermissions.get(claims.sub);
+    // Sesja przed uprawnieniami (ADR 0080): token po wylogowaniu albo unieważnieniu nie działa do swojego końca.
+    const [session, state] = await Promise.all([
+      this.staffPermissions.session(claims.sub, claims.sid, now.getTime()),
+      this.staffPermissions.get(claims.sub, now.getTime()),
+    ]);
+    if (!session.active) throw sessionRevoked();
     if (!state.active) throw unauthenticated('STAFF_INACTIVE');
     for (const permission of access.kind === 'staff' ? access.permissions : []) state.permissions.require(permission);
     request.principal = { kind: 'staff', staffId: claims.sub, sessionId: claims.sid! };

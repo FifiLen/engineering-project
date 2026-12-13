@@ -10,6 +10,7 @@ import { CustomerAuthService } from './customer-auth.service.js';
 import { LoggingSmsGateway, SmsGateway } from './sms.gateway.js';
 import { StaffAuthController } from './staff-auth.controller.js';
 import { StaffAuthService } from './staff-auth.service.js';
+import { SessionRevocations } from './session-revocations.service.js';
 import { StaffPermissionsService } from './staff-permissions.service.js';
 
 /**
@@ -27,10 +28,11 @@ import { StaffPermissionsService } from './staff-permissions.service.js';
     LoggingSmsGateway,
     { provide: SmsGateway, useExisting: LoggingSmsGateway },
     StaffPermissionsService,
+    SessionRevocations,
     CustomerAuthService,
     StaffAuthService,
     { provide: APP_GUARD, useClass: AuthGuard },
   ],
-  exports: [JWT, StaffPermissionsService, SmsGateway, LoggingSmsGateway],
+  exports: [JWT, StaffPermissionsService, SessionRevocations, SmsGateway, LoggingSmsGateway],
 })
 export class AuthModule {}

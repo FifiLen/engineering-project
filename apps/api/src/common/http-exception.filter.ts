@@ -18,6 +18,7 @@ const DOMAIN_STATUS: Record<string, HttpStatus> = {
   NOT_FOUND: HttpStatus.NOT_FOUND,
   // Uwierzytelnianie (ADR 0035): brak sesji i błędne dane logowania.
   UNAUTHENTICATED: HttpStatus.UNAUTHORIZED,
+  SESSION_REVOKED: HttpStatus.UNAUTHORIZED,
   INVALID_CREDENTIALS: HttpStatus.UNAUTHORIZED,
   TOTP_INVALID: HttpStatus.UNAUTHORIZED,
   OTP_INVALID: HttpStatus.UNAUTHORIZED,

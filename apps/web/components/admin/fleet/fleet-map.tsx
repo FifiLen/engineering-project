@@ -20,7 +20,8 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { api, API_URL, errorMessage, getAccessToken, refreshSession } from '../../../lib/api';
+import { api, API_URL, errorMessage, getAccessToken } from '../../../lib/api';
+import { followServerDisconnects } from '../../../lib/realtime';
 import { useSession } from '../../../lib/session';
 import { formatKm, formatRelative, formatTime, t } from '../../../lib/i18n';
 import { BellIcon, CloseIcon, LockIcon, WrenchIcon } from '../icons';
@@ -110,11 +111,8 @@ export function FleetMap() {
         if (!ack.ok) setError(t.dynamic(`error.${ack.code}`));
       });
     });
-    socket.on('disconnect', (reason) => {
-      setLive(false);
-      // Serwer rozłączył po wygaśnięciu tokenu: odświeżamy sesję i łączymy się ponownie.
-      if (reason === 'io server disconnect') void refreshSession().then((s) => s && socket.connect());
-    });
+    // Wygasły token: odświeżenie i ponowne połączenie; koniec sesji: logowanie z komunikatem (ADR 0080).
+    followServerDisconnects(socket, () => setLive(false));
     socket.on('fleet.updates', (updates) =>
       setScooters((current) => {
         const next = new Map(current);

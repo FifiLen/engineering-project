@@ -33,6 +33,7 @@ import { DB } from '../database/database.module.js';
 import { JWT, SECRET_BOX } from './auth.tokens.js';
 import type { JwtCodec } from './crypto/jwt.js';
 import { passwords, type SecretBox } from './crypto/secrets.js';
+import { SessionRevocations } from './session-revocations.service.js';
 import { generateTotpSecret, matchTotpStep, otpauthUrl } from './crypto/totp.js';
 
 const MFA_TOKEN_SECONDS = 5 * 60;
@@ -59,6 +60,7 @@ export class StaffAuthService {
     @Inject(DB) private readonly db: Database,
     @Inject(JWT) private readonly jwt: JwtCodec,
     @Inject(SECRET_BOX) private readonly box: SecretBox,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   async login(email: string, password: string, remember: boolean): Promise<StaffLoginStep> {
@@ -170,12 +172,16 @@ export class StaffAuthService {
     if (!session) throw unauthenticated('SESSION_UNKNOWN');
     const decision = assessRefresh(session, now);
     if (decision.action === 'REJECT') {
-      if (decision.revokeFamily) await sessions.revokeFamily(session.familyId, now);
+      if (decision.revokeFamily) {
+        await sessions.revokeFamily(session.familyId, now);
+        this.revocations.ended({ kind: 'staff-session', familyId: session.familyId, reason: 'session_revoked' });
+      }
       throw decision.error;
     }
     const record = await new DrizzleStaffRepository(this.db).findAuthById(session.ownerId);
     if (!record?.active) {
       await sessions.revokeAllForOwner(session.ownerId);
+      this.revocations.ended({ kind: 'staff', staffId: session.ownerId, reason: 'account_inactive' });
       throw unauthenticated('STAFF_INACTIVE');
     }
     // Sesja zachowuje swój termin: odświeżanie nie przedłuża zmiany ani zapamiętanego urządzenia.
@@ -196,7 +202,10 @@ export class StaffAuthService {
     if (!refreshToken) return;
     const sessions = new DrizzleStaffSessionRepository(this.db);
     const session = await sessions.findByTokenHash(hashToken(refreshToken));
-    if (session) await sessions.revokeFamily(session.familyId, new Date());
+    if (!session) return;
+    await sessions.revokeFamily(session.familyId, new Date());
+    // Token dostępu tej sesji przestaje działać od razu, a jej gniazda się rozłączają (ADR 0080).
+    this.revocations.ended({ kind: 'staff-session', familyId: session.familyId, reason: 'session_revoked' });
   }
 
   async me(staffId: string, db: DbExecutor = this.db): Promise<StaffMe> {

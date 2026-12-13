@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Zdarzenia na żywo (Socket.IO)
-  version: 1.7.0
+  version: 1.8.0
   description: |
     Kontrakt zdarzeń Socket.IO między backendem a panelem operatora i aplikacją (ADR 0012).
     Operacje opisane z perspektywy backendu. Typy w kodzie: packages/shared/src/realtime.ts.
@@ -16,6 +16,10 @@ info:
       subskrypcji.
     * Dołączenie do pokoju operatora odpowiada potwierdzeniem (ack) { ok: true } albo
       { ok: false, code: UNAUTHENTICATED | FORBIDDEN } (SubscribeAck).
+    * Od 1.8.0 (ADR 0080) połączenie wymaga aktywnej sesji z tokenu (operator także aktywnego konta); gniazdo
+      dołącza też do pokoju rodziny sesji session:{familyId}. Serwer rozłącza gniazdo po upływie exp tokenu i po
+      końcu sesji, a tuż przed rozłączeniem wysyła session.ended z powodem. Po token_expired i permissions_changed
+      klient odświeża token i łączy się ponownie, po pozostałych powodach wraca do logowania.
 
     Historia:
     * 1.0.0 (iteracja 1): pokój fleet (panel).
@@ -52,6 +56,9 @@ info:
     * 1.7.0 (iteracja 8, ADR 0071): zdarzenie report.ready w pokoju staff:{id} zlecającego po stanie końcowym
       uruchomienia raportu (SUCCEEDED z plikiem PDF albo XLSX z adresem z podpisem na 10 min, FAILED z errorCode);
       ładunek to widok uruchomienia jak w GET /admin/report-runs/{id}, a panel odpytuje ten punkt jako zapas.
+    * 1.8.0 (iteracja 9, ADR 0080): sesja sprawdzana przy połączeniu i subskrypcji, pokój session:{familyId},
+      zdarzenie session.ended (pokoje staff:{id}, user:{id} i session:{familyId}) z powodem rozłączenia:
+      token_expired, permissions_changed, session_revoked, account_inactive albo account_blocked.
 
 servers:
   lokalny:
@@ -110,6 +117,8 @@ channels:
         $ref: '#/components/messages/DocumentReady'
       dataExportReady:
         $ref: '#/components/messages/DataExportReady'
+      sessionEnded:
+        $ref: '#/components/messages/SessionEnded'
 
   staff:
     address: staff:{staffId}
@@ -124,6 +133,8 @@ channels:
         $ref: '#/components/messages/DocumentReady'
       reportReady:
         $ref: '#/components/messages/ReportReady'
+      sessionEnded:
+        $ref: '#/components/messages/SessionEnded'
 
   tickets:
     address: tickets
@@ -157,7 +168,40 @@ channels:
       result:
         $ref: '#/components/messages/SimulatorResult'
 
+  session:
+    address: session:{familyId}
+    description: >-
+      Pokój rodziny sesji operatora albo klienta (ADR 0080); gniazdo dołącza przy połączeniu. Rodzina, a nie sid
+      z tokenu, bo rotacja tokenu odświeżającego tworzy nowy wiersz sesji w tej samej rodzinie.
+    parameters:
+      familyId:
+        description: Rodzina sesji (family_id) wiersza wskazanego przez sid tokenu dostępowego
+    messages:
+      sessionEnded:
+        $ref: '#/components/messages/SessionEnded'
+
 operations:
+  sendSessionEnded:
+    action: send
+    channel:
+      $ref: '#/channels/session'
+    summary: 'session.ended: koniec jednej sesji (wylogowanie, unieważnienie z listy, ponowne użycie tokenu)'
+    messages:
+      - $ref: '#/channels/session/messages/sessionEnded'
+  sendSessionEndedToStaff:
+    action: send
+    channel:
+      $ref: '#/channels/staff'
+    summary: 'session.ended: wszystkie gniazda operatora (unieważnienie sesji, dezaktywacja, zmiana ról, nowy e-mail)'
+    messages:
+      - $ref: '#/channels/staff/messages/sessionEnded'
+  sendSessionEndedToUser:
+    action: send
+    channel:
+      $ref: '#/channels/user'
+    summary: 'session.ended: wszystkie gniazda klienta (blokada, unieważnienie sesji w panelu)'
+    messages:
+      - $ref: '#/channels/user/messages/sessionEnded'
   receiveRentalsSubscribe:
     action: receive
     channel:
@@ -315,6 +359,30 @@ operations:
 
 components:
   messages:
+    SessionEnded:
+      name: session.ended
+      summary: Powód rozłączenia gniazda przez serwer, wysyłany tuż przed rozłączeniem (ADR 0080)
+      payload:
+        description: SessionEnded z packages/shared/src/realtime.ts
+        type: object
+        required: [reason]
+        additionalProperties: false
+        properties:
+          reason:
+            type: string
+            enum: [token_expired, permissions_changed, session_revoked, account_inactive, account_blocked]
+            description: |
+              * token_expired: minął exp tokenu dostępu; klient odświeża token i łączy się ponownie.
+              * permissions_changed: zmiana ról operatora albo odebrane uprawnienie roli; po ponownym połączeniu
+                pokoje subskrybuje się od nowa.
+              * session_revoked: wylogowanie, „Unieważnij sesje”, unieważnienie z listy, reset TOTP, nowy e-mail
+                albo ponowne użycie tokenu odświeżającego.
+              * account_inactive: dezaktywacja operatora.
+              * account_blocked: blokada klienta.
+      examples:
+        - name: wygasły token
+          payload:
+            reason: token_expired
     FleetSubscribe:
       name: fleet.subscribe
       payload:

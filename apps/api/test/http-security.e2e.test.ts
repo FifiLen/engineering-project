@@ -54,7 +54,7 @@ describe.skipIf(!adminUrl)('API: limity żądań, nagłówki i pochodzenie (ADR 
     );
     await app.listen({ port: 0, host: '127.0.0.1' });
     const id = (await pool.query<{ id: string }>(`SELECT id FROM staff WHERE email = 'a@test.local'`)).rows[0]!.id;
-    adminToken = staffToken(app, id);
+    adminToken = await staffToken(app, id);
   });
 
   afterAll(async () => {

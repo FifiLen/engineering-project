@@ -153,8 +153,8 @@ describe.skipIf(!adminUrl)('API: strefy', () => {
     customer = await register('+48500200100', 'Celina');
     const staffId = async (email: string) =>
       (await pool.query<{ id: string }>('SELECT id FROM staff WHERE email = $1', [email])).rows[0]!.id;
-    asAdmin = asStaff(app, staffToken(app, await staffId('a@test.local')));
-    asDispatcher = asStaff(app, staffToken(app, await staffId('d@test.local')));
+    asAdmin = asStaff(app, await staffToken(app, await staffId('a@test.local')));
+    asDispatcher = asStaff(app, await staffToken(app, await staffId('d@test.local')));
   }, 30_000);
 
   afterAll(async () => {

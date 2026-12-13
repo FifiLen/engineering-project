@@ -32,6 +32,34 @@ export const userRoom = (userId: string): string => `user:${userId}`;
  * połączeniu (ADR 0066, ADR 0071).
  */
 export const staffRoom = (staffId: string): string => `staff:${staffId}`;
+/**
+ * Pokój rodziny sesji operatora albo klienta (ADR 0080): unieważnienie jednej sesji rozłącza tylko jej gniazda.
+ * Rodzina, a nie `sid` z tokenu, bo rotacja tokenu odświeżającego tworzy nowy wiersz sesji w tej samej rodzinie.
+ */
+export const sessionRoom = (familyId: string): string => `session:${familyId}`;
+
+/**
+ * Powód rozłączenia gniazda przez serwer (ADR 0080), wysyłany w `session.ended` tuż przed rozłączeniem:
+ * - `token_expired`: minął czas tokenu dostępu; klient odświeża token i łączy się ponownie;
+ * - `permissions_changed`: zmiana ról operatora; po ponownym połączeniu pokoje subskrybuje się od nowa;
+ * - `session_revoked`: wylogowanie, „Unieważnij sesje” albo ponowne użycie tokenu odświeżającego;
+ * - `account_inactive`: dezaktywacja operatora;
+ * - `account_blocked`: blokada klienta.
+ *
+ * Po trzech ostatnich odświeżenie tokenu się nie uda, więc klient kończy sesję.
+ */
+export const SESSION_END_REASONS = [
+  'token_expired',
+  'permissions_changed',
+  'session_revoked',
+  'account_inactive',
+  'account_blocked',
+] as const;
+export type SessionEndReason = (typeof SESSION_END_REASONS)[number];
+
+export interface SessionEnded {
+  reason: SessionEndReason;
+}
 
 /** Hulajnoga na mapie floty: punkt początkowy z `GET /admin/fleet/map` i aktualizacje na żywo. */
 export interface FleetMapScooter {
@@ -87,6 +115,8 @@ export interface ServerToClientEvents {
    * z podpisem na 10 min; panel odpytuje `GET /admin/report-runs/{id}` jako zapas.
    */
   'report.ready': (run: ReportReady) => void;
+  /** Gniazdo operatora albo klienta tuż przed rozłączeniem przez serwer (ADR 0080). */
+  'session.ended': (event: SessionEnded) => void;
 }
 
 /** `report.ready`: widok uruchomienia jak w `GET /admin/report-runs/{id}` (stan `SUCCEEDED` albo `FAILED`). */

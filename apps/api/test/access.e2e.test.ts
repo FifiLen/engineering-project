@@ -31,7 +31,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
     (await pool.query<{ id: string }>('SELECT id FROM staff WHERE email = $1', [email])).rows[0]!.id;
   const roleId = async (name: string) =>
     (await pool.query<{ id: string }>('SELECT id FROM roles WHERE name = $1', [name])).rows[0]!.id;
-  const as = async (email: string) => asStaff(app, staffToken(app, await idOf(email)));
+  const as = async (email: string) => asStaff(app, await staffToken(app, await idOf(email)));
 
   /** Klient z aplikacji: kod SMS i zakończona rejestracja. */
   async function customer(phone: string): Promise<shared.CustomerSession> {
@@ -91,7 +91,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
     adminId = await idOf('a@test.local');
-    adminApi = asStaff(app, staffToken(app, adminId));
+    adminApi = asStaff(app, await staffToken(app, adminId));
   });
 
   afterAll(async () => {
@@ -205,9 +205,8 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       expect((await dispatcher({ method: 'GET', url: '/admin/scooters' })).statusCode).toBe(200);
       const res = await adminApi({ method: 'DELETE', url: `/admin/staff/${await idOf('d@test.local')}?version=1` });
       expect(res.json()).toEqual({ outcome: 'ARCHIVED' });
-      expect((await dispatcher({ method: 'GET', url: '/admin/scooters' })).json()).toMatchObject({
-        details: { reason: 'STAFF_INACTIVE' },
-      });
+      // Dezaktywacja unieważnia sesje, a strażnik sprawdza sesję przed stanem konta (ADR 0080).
+      expect((await dispatcher({ method: 'GET', url: '/admin/scooters' })).json()).toMatchObject({ code: 'SESSION_REVOKED' });
     });
 
     it('macierz uprawnień: rola własna, wersja rekordu, nieznane uprawnienie, usuwanie', async () => {
@@ -290,7 +289,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
         `INSERT INTO staff (email, name, password_hash) VALUES ('kadry@test.local', 'Kadry', 'x') RETURNING id`,
       );
       await pool.query('INSERT INTO staff_roles (staff_id, role_id) VALUES ($1, $2)', [rows[0]!.id, hr.json().id]);
-      const hrApi = asStaff(app, staffToken(app, rows[0]!.id));
+      const hrApi = asStaff(app, await staffToken(app, rows[0]!.id));
       const version = (await adminApi({ method: 'GET', url: `/admin/staff/${adminId}` })).json<shared.StaffDetails>()
         .version;
       const lastAdmin = await hrApi({ method: 'DELETE', url: `/admin/staff/${adminId}?version=${version}` });
@@ -454,7 +453,7 @@ describe.skipIf(!adminUrl)('API: zasoby panelu Dostęp i dziennik audytu', () =>
       ]);
       const service = await asStaff(
         app,
-        staffToken(app, await idOf('kadry@test.local')),
+        await staffToken(app, await idOf('kadry@test.local')),
       )({ method: 'GET', url: '/admin/users' });
       expect(service.json()).toMatchObject({ code: 'FORBIDDEN', details: { permission: 'users.read' } });
     });

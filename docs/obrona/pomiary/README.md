@@ -20,8 +20,8 @@ Metoda: [ADR 0077](../../adr/0077-metoda-testow-wydajnosci.md). Plik generuje `p
 |  | wzrost p95 ostatniego okna wobec pierwszego | -1% | ≤ 20% |  |  |
 |  | brakujące odczyty | 0.02% | ≤ 0,1% |  |  |
 |  | wzrost pamięci API (ostatnie 5 min wobec pierwszych) | -19% | ≤ +25% |  |  |
-| Q6 czasy odpowiedzi REST | p95 wszystkich żądań [ms] | 420.7 | < 300 | 0/3 | 06911b9 (zmiany), 2026-12-13 |
-|  | p95 najwolniejszego punktu (GET /admin/dashboard/summary) [ms] | 586.3 | < 300 |  |  |
+| Q6 czasy odpowiedzi REST | p95 wszystkich żądań [ms] | 426.8 | < 300 | 0/3 | 074886f (zmiany), 2026-12-13 |
+|  | p95 najwolniejszego punktu (GET /admin/dashboard/summary) [ms] | 598.4 | < 300 |  |  |
 |  | odpowiedzi 5xx | 0 | = 0 |  |  |
 |  | odpowiedzi 429 (limit żądań) | 0 | = 0 |  |  |
 |  | błędy połączeń i przekroczenia czasu | 0 | = 0 |  |  |

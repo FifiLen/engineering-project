@@ -51,6 +51,7 @@ import { JWT, OTP_CODES } from './auth.tokens.js';
 import type { JwtCodec } from './crypto/jwt.js';
 import type { OtpCodes } from './crypto/secrets.js';
 import { SmsGateway } from './sms.gateway.js';
+import { SessionRevocations } from './session-revocations.service.js';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -74,6 +75,7 @@ export class CustomerAuthService {
     @Inject(CONFIG) private readonly config: AppConfig,
     private readonly sms: SmsGateway,
     private readonly notifications: NotificationsService,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   async requestOtp(rawPhone: string): Promise<OtpRequestResult> {
@@ -135,7 +137,10 @@ export class CustomerAuthService {
     const decision = assessRefresh(session, now);
     if (decision.action === 'REJECT') {
       // Poza transakcją: unieważnienie rodziny musi zostać zapisane mimo błędu odpowiedzi.
-      if (decision.revokeFamily) await sessions.revokeFamily(session.familyId, now);
+      if (decision.revokeFamily) {
+        await sessions.revokeFamily(session.familyId, now);
+        this.revocations.ended({ kind: 'customer-session', familyId: session.familyId, reason: 'session_revoked' });
+      }
       throw decision.error;
     }
     return this.db.transaction(async (tx) => {
@@ -172,6 +177,7 @@ export class CustomerAuthService {
       await new DrizzleCustomerSessionRepository(tx).revokeFamily(session.familyId, new Date());
       await this.notifications.forgetSessionFamily(tx, session.familyId);
     });
+    this.revocations.ended({ kind: 'customer-session', familyId: session.familyId, reason: 'session_revoked' });
   }
 
   async me(userId: string, db: DbExecutor = this.db): Promise<MeResponse> {

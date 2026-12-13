@@ -286,8 +286,13 @@ sequenceDiagram
     API-->>P: token dostępowy 15 min + Set-Cookie hj_staff_refresh (12 h albo 7 dni)
     Note over P,API: POST /admin/auth/refresh i /logout tylko z Origin z CORS_ORIGINS (ADR 0079)
     P->>API: żądania z Authorization: Bearer
-    API->>DB: uprawnienia z v_staff_permissions (pamięć 10 s)
-    Note over P,API: Socket.IO: token w auth.token, pokój fleet wymaga scooters.read
+    API->>DB: stan rodziny sesji z sid i uprawnienia z v_staff_permissions (pamięć 10 s, ADR 0080)
+    Note over P,API: Socket.IO: token w auth.token, aktywna sesja, pokój fleet wymaga scooters.read
+    P->>API: POST /admin/auth/logout albo inny operator: „Unieważnij sesje”, dezaktywacja
+    API->>DB: revoked_at w rodzinie sesji (albo we wszystkich sesjach operatora)
+    API-->>P: session.ended (session_revoked) i rozłączenie gniazd sesji
+    API-->>P: następne żądanie z tym tokenem: 401 SESSION_REVOKED
+    Note over P: logowanie z komunikatem „Sesja została zakończona” (bez próby odświeżenia)
 ```
 
 ## 6.8. Komenda z panelu

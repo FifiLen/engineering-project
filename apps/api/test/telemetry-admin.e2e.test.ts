@@ -114,7 +114,7 @@ describe.skipIf(!adminUrl)('API: Flota → Telemetria (ADR 0076)', () => {
       `INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`,
       [editorId],
     );
-    const editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+    const editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
     expect((await editor({ method: 'GET', url: url({ scooterId, ...range }) })).statusCode).toBe(403);
     expect(
       (

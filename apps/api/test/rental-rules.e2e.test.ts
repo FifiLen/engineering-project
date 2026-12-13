@@ -212,7 +212,7 @@ describe.skipIf(!adminUrl)('API: przejazd bez łączności, bateria i odholowani
     customers.anna = await register('+48500200100', 'Anna');
     customers.bartek = await register('+48500200200', 'Bartek');
     const { rows } = await pool.query<{ id: string }>(`SELECT id FROM staff WHERE email = 'd@test.local'`);
-    dispatcher = asStaff(app, staffToken(app, rows[0]!.id));
+    dispatcher = asStaff(app, await staffToken(app, rows[0]!.id));
   });
 
   afterAll(async () => {

@@ -25,6 +25,7 @@ import type {
   ListQuery,
   ListResponse,
   RemovalResult,
+  SessionEndReason,
   StaffDetails,
   StaffInvitationResult,
   StaffInvite,
@@ -33,6 +34,7 @@ import type {
 } from '@hulajnogi/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditedTransaction, type AuditScope } from '../audit/audited-transaction.js';
+import { SessionRevocations } from '../auth/session-revocations.service.js';
 import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
 import { CONFIG, type AppConfig } from '../config.js';
 import { DB } from '../database/database.module.js';
@@ -48,6 +50,7 @@ export class StaffService {
     @Inject(CONFIG) private readonly config: AppConfig,
     private readonly transaction: AuditedTransaction,
     private readonly permissions: StaffPermissionsService,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   list(query: ListQuery, db: DbExecutor = this.db): Promise<ListResponse<StaffListItem>> {
@@ -118,6 +121,7 @@ export class StaffService {
   }
 
   async update(actorId: string, id: string, { version, roleIds, ...changes }: StaffUpdate): Promise<StaffDetails> {
+    let ended: SessionEndReason | null = null;
     await this.transaction.run(actorId, async ({ tx, audit }) => {
       const record = await this.load(tx, id, version);
       const staff = new DrizzleStaffRepository(tx);
@@ -138,6 +142,8 @@ export class StaffService {
       }
       // Nowy adres e-mail to nowe dane logowania: wszystkie sesje operatora wygasają.
       if (diff.email) await new DrizzleStaffSessionRepository(tx).revokeAllForOwner(id);
+      // Pokoje Socket.IO zależą od uprawnień, więc zmiana ról rozłącza gniazda operatora (ADR 0080).
+      ended = diff.email ? 'session_revoked' : roles ? 'permissions_changed' : null;
       if (Object.keys(diff).length > 0 || roles) {
         await audit({
           action: roles && Object.keys(diff).length === 0 ? 'staff.roles_changed' : 'staff.updated',
@@ -148,6 +154,7 @@ export class StaffService {
       }
     });
     this.permissions.invalidate(id);
+    if (ended) this.revocations.ended({ kind: 'staff', staffId: id, reason: ended });
     return this.details(id);
   }
 
@@ -169,7 +176,7 @@ export class StaffService {
         data: { changes: { active: [true, false] }, sessionsRevoked: sessions },
       });
     });
-    this.permissions.invalidate(id);
+    this.revocations.ended({ kind: 'staff', staffId: id, reason: 'account_inactive' });
     return { outcome: 'ARCHIVED' };
   }
 
@@ -181,6 +188,7 @@ export class StaffService {
       const sessions = await new DrizzleStaffSessionRepository(tx).revokeAllForOwner(id);
       await audit({ action: 'staff.totp_reset', entityType: 'staff', entityId: id, data: { sessionsRevoked: sessions } });
     });
+    this.revocations.ended({ kind: 'staff', staffId: id, reason: 'session_revoked' });
     return this.details(id);
   }
 
@@ -190,6 +198,7 @@ export class StaffService {
       const sessions = await new DrizzleStaffSessionRepository(tx).revokeAllForOwner(id);
       await audit({ action: 'staff.sessions_revoked', entityType: 'staff', entityId: id, data: { sessionsRevoked: sessions } });
     });
+    this.revocations.ended({ kind: 'staff', staffId: id, reason: 'session_revoked' });
     return this.details(id);
   }
 

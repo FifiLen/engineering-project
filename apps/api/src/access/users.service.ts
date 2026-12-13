@@ -9,6 +9,7 @@ import {
 import type { ListQuery, ListResponse, UserBlock, UserDetails, UserListItem, UserUpdate } from '@hulajnogi/shared';
 import { Inject, Injectable } from '@nestjs/common';
 import { AuditedTransaction } from '../audit/audited-transaction.js';
+import { SessionRevocations } from '../auth/session-revocations.service.js';
 import { DB } from '../database/database.module.js';
 
 /**
@@ -20,6 +21,7 @@ export class UsersService {
   constructor(
     @Inject(DB) private readonly db: Database,
     private readonly transaction: AuditedTransaction,
+    private readonly revocations: SessionRevocations,
   ) {}
 
   list(query: ListQuery, db: DbExecutor = this.db): Promise<ListResponse<UserListItem>> {
@@ -62,6 +64,8 @@ export class UsersService {
         data: redactSecrets({ reason, note, sessionsRevoked: sessions }),
       });
     });
+    // Gniazda klienta rozłączają się od razu (S8, ADR 0080); ponowne połączenie odrzuca bramka bez aktywnej sesji.
+    this.revocations.ended({ kind: 'customer', userId: id, reason: 'account_blocked' });
     return this.details(id);
   }
 
@@ -82,6 +86,7 @@ export class UsersService {
       const sessions = await new DrizzleCustomerSessionRepository(tx).revokeAllForOwner(id);
       await audit({ action: 'user.sessions_revoked', entityType: 'user', entityId: id, data: { sessionsRevoked: sessions } });
     });
+    this.revocations.ended({ kind: 'customer', userId: id, reason: 'session_revoked' });
     return this.details(id);
   }
 

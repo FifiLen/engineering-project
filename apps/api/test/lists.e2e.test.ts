@@ -49,7 +49,7 @@ describe.skipIf(!adminUrl)('API: nowe listy i polecenia z domknięcia macierzy o
       `INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`,
       [editorId],
     );
-    editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+    editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
 
     // Klient z aplikacji: urządzenie, platforma i wersja przy logowaniu, zgoda marketingowa przy rejestracji.
     await ctx.app.inject({ method: 'POST', url: '/auth/otp', payload: { phone } });
@@ -508,7 +508,7 @@ describe.skipIf(!adminUrl)('API: nowe listy i polecenia z domknięcia macierzy o
       )
     ).rows[0]!.id;
     await ctx.pool.query(`INSERT INTO staff_roles (staff_id, role_id) VALUES ($1, $2)`, [viewerId, role]);
-    const viewer = asStaff(ctx.app, staffToken(ctx.app, viewerId));
+    const viewer = asStaff(ctx.app, await staffToken(ctx.app, viewerId));
     const masked = await items<shared.RentalEventListItem>(viewer, `/admin/rental-events?rentalId=${rentalId}`);
     expect(masked.every((e) => e.userName === null)).toBe(true);
     expect((await viewer({ method: 'GET', url: '/admin/rental-events?sort=userName' })).statusCode).toBe(403);

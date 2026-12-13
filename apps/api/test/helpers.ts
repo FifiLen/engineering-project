@@ -3,16 +3,13 @@ import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { SESSION_POLICY } from '@hulajnogi/core';
 import { scooterIdFromTopic } from '@hulajnogi/shared';
 import type { InjectOptions } from 'fastify';
+import { type Database, DrizzleStaffSessionRepository } from '@hulajnogi/db';
 import { JWT } from '../src/auth/auth.tokens.js';
+import { DB } from '../src/database/database.module.js';
 import { CommandsService } from '../src/fleet/commands.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import type { JwtCodec } from '../src/auth/crypto/jwt.js';
 
-/**
- * Token dostępowy operatora podpisany kluczem aplikacji. Strażnik sprawdza podpis, ważność i uprawnienia
- * z bazy (ADR 0035), więc testy modułów panelu nie muszą przechodzić całego logowania z TOTP; sam
- * przepływ logowania sprawdza `auth.e2e.test.ts`.
- */
 /**
  * Adres bazy testowej dla API z rolą aplikacji (ADR 0083): właściciel z `role=hulajnogi_app` w parametrze `options`,
  * więc testy działają na uprawnieniach aplikacji bez hasła roli, a brak uprawnienia kończy test błędem.
@@ -23,10 +20,21 @@ export function appDatabaseUrl(databaseUrl: string | URL): string {
   return url.toString();
 }
 
-export function staffToken(app: NestFastifyApplication, staffId: string): string {
+/**
+ * Token dostępowy operatora podpisany kluczem aplikacji z prawdziwą sesją w bazie: strażnik sprawdza podpis, sesję
+ * (ADR 0080) i uprawnienia, więc testy modułów panelu nie muszą przechodzić całego logowania z TOTP; sam przepływ
+ * logowania sprawdza `auth.e2e.test.ts`.
+ */
+export async function staffToken(app: NestFastifyApplication, staffId: string): Promise<string> {
+  const session = await new DrizzleStaffSessionRepository(app.get<Database>(DB)).create({
+    ownerId: staffId,
+    tokenHash: `test:${randomUUID()}`,
+    expiresAt: new Date(Date.now() + 12 * 3600_000),
+    device: 'vitest',
+  });
   return app
     .get<JwtCodec>(JWT)
-    .sign({ sub: staffId, typ: 'staff', sid: randomUUID() }, SESSION_POLICY.accessTokenSeconds, new Date());
+    .sign({ sub: staffId, typ: 'staff', sid: session.id }, SESSION_POLICY.accessTokenSeconds, new Date());
 }
 
 /** `app.inject` z nagłówkiem `Authorization` operatora. */

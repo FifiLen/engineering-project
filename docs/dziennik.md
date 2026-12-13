@@ -2491,3 +2491,59 @@ Krok 6 planu, grupa 5 według [ADR 0079](adr/0079-limity-zadan-i-naglowki.md). P
 5. `pnpm --filter @hulajnogi/api exec vitest run test/http-security.e2e.test.ts`.
 
 **Następny krok:** grupa 6, sesja operatora przy każdym żądaniu i Socket.IO po unieważnieniu (S8, [ADR 0080](adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)), z ponownym Q6.
+
+## Iteracja 9: grupa 6 poprawek, sesja operatora przy każdym żądaniu (13 grudnia 2026)
+
+Krok 6 planu, grupa 6 według [ADR 0080](adr/0080-sesja-operatora-przy-kazdym-zadaniu.md). Poprawia S8 z [przeglądu bezpieczeństwa](obrona/bezpieczenstwo.md).
+
+**Co powstało**
+- **Strażnik REST:** przed uprawnieniami sprawdza stan rodziny sesji z `sid` tokenu operatora (`familyState` w repozytorium sesji, pamięć 10 s w `StaffPermissionsService`). Sesja unieważniona, wygasła, nieistniejąca albo cudza daje `401 SESSION_REVOKED`. Token klienta bez zmian (pytanie 5).
+- **`SessionRevocations`** (moduł Auth): usługi kont wołają ją po zatwierdzeniu transakcji. Czyści pamięć stanu w instancji i przekazuje zdarzenie bramce Socket.IO, więc moduł kont nie zależy od modułu czasu rzeczywistego. Wołają ją:
+  - wylogowanie i ponowne użycie tokenu odświeżającego (operator i klient);
+  - „Unieważnij sesje”, reset TOTP, nowy e-mail, dezaktywacja, zmiana ról operatora;
+  - odebranie uprawnienia roli (operatorzy z tą rolą);
+  - unieważnienie sesji z list sesji operatorów i klientów;
+  - blokada klienta i „Unieważnij sesje” klienta.
+- **Bramka Socket.IO:**
+  - połączenie wymaga aktywnej sesji (operator także aktywnego konta; klient: sesja tylko przy połączeniu);
+  - gniazdo dołącza do pokoju rodziny sesji `session:{familyId}`;
+  - zegar na `exp` tokenu;
+  - przed rozłączeniem przez serwer wysyła `session.ended` z powodem: `token_expired`, `permissions_changed`, `session_revoked`, `account_inactive` albo `account_blocked`;
+  - subskrypcja pokoju sprawdza sesję jak REST.
+- **Kontrakt Socket.IO 1.8.0** (kanał `session`, wiadomość `SessionEnded`, operacje do pokoi `staff`, `user` i `session`); typy w `packages/shared/src/realtime.ts` (`sessionRoom`, `SESSION_END_REASONS`).
+- **Panel:**
+  - `SESSION_REVOKED` z REST i `session.ended` z powodem końca sesji kończą sesję bez próby odświeżenia;
+  - logowanie pokazuje komunikat „Sesja została zakończona…” (`?ended=1`, `role="status"`, kolor ostrzeżenia);
+  - obsługa rozłączenia przez serwer jest w jednym miejscu (`followServerDisconnects`), także dla gniazda mapy floty;
+  - okno unieważnienia sesji operatora mówi, że panel wyloguje się od razu.
+- **Testy:**
+  - `staff-session.e2e.test.ts` (7 testów): unieważnienie jednej sesji z listy (token i gniazda tej sesji, druga sesja działa, ten sam token nie otworzy gniazda), „Unieważnij sesje” i reset TOTP, dezaktywacja, zmiana ról i odebranie uprawnienia roli, zegar tokenu, token z nieistniejącą albo cudzą sesją, blokada klienta z odrzuceniem ponownego połączenia;
+  - `auth.e2e`: token sprzed rotacji działa dalej, a po wylogowaniu oba tokeny dostają `SESSION_REVOKED`;
+  - `staffToken` w testach API jest asynchroniczny i zakłada sesję w bazie (wszystkie wywołania z `await`).
+  - razem 1024 testy przechodzą (shared 165, core 338, simulator 54, db 133, api 334); lint i typecheck przechodzą.
+- **Zestawienie pomiarów** (`load:report`) bierze nazwę oceny z przebiegu, którego wartość jest medianą. Najwolniejszy punkt Q6 bywa inny w każdym przebiegu, więc wcześniej podpis mógł nie pasować do liczby.
+
+**Uściślenia przy wdrożeniu:**
+- **Rodzina zamiast wiersza `sid`:** ADR mówi o `revoked_at` sesji `sid`. Rotacja tokenu odświeżającego unieważnia jednak wiersz poprzednika, a druga karta panelu (wspólne ciasteczko) ma jeszcze token z poprzednim `sid`. Sprawdzanie samego wiersza wylogowywałoby tę kartę po każdym odświeżeniu w pierwszej. Sesja jest więc aktywna, gdy rodzina ma wiersz nieunieważniony i niewygasły. Wylogowanie i unieważnienia działają na całą rodzinę albo na wszystkie sesje operatora, więc niczego to nie osłabia. Z tego samego powodu pokój Socket.IO to `session:{familyId}`, a nie `session:{sid}`.
+- **Pamięć stanu sesji** jest w `StaffPermissionsService` obok uprawnień, a nie w osobnym `StaffSessionStateService`: ten sam czas życia i to samo czyszczenie po operatorze.
+- **Dezaktywowany operator** dostaje teraz `SESSION_REVOKED`, a nie `UNAUTHENTICATED STAFF_INACTIVE`, bo dezaktywacja unieważnia sesje, a sesję strażnik sprawdza pierwszą. `STAFF_INACTIVE` zostaje dla konta wyłączonego bez unieważnienia sesji (zmiana w bazie poza API).
+- **Wyścig subskrypcji:** sprawdzenie sesji przy połączeniu czyta bazę, a panel wysyła subskrypcję zaraz po `connect`. Subskrypcja czeka więc na wynik uwierzytelnienia gniazda (`WeakMap` w bramce). Bez tego testy dostawały `UNAUTHENTICATED`.
+- **Gniazdo mapy floty** miało własną obsługę rozłączenia: odświeżało sesję przed gniazdem wspólnym i przekierowywało bez komunikatu (wyszło przy sprawdzaniu w przeglądarce).
+- **Klient:** ADR wymienia rozłączenie przy blokadzie. Tym samym mechanizmem rozłączają się gniazda przy „Unieważnij sesje” klienta, unieważnieniu sesji z listy, wylogowaniu i ponownym użyciu tokenu odświeżającego. Bramka sprawdza też sesję klienta przy połączeniu, inaczej zablokowany klient z ważnym tokenem połączyłby się ponownie.
+- **Odłożone do grupy 14 (U16):** `sessionExpiresAt` w odpowiedzi logowania, ostrzeżenie 5 min przed końcem sesji, `POST /admin/auth/reauth` i okno „Sesja wygasła”. **Odłożone do grupy 16 (pytanie 10):** „Ta sesja” na liście sesji. Plan przypisuje U16 do grupy 14, a listę sesji do grupy 16.
+
+**Sprawdzone na komputerze autora**
+- **Panel w przeglądarce** (`api-history`, `web-reports`): mapa floty zalogowana sesją A. Unieważnienie A z sesji B (`POST /admin/staff-sessions/{id}/revoke`) przeniosło panel od razu na `/admin/logowanie?next=%2Fadmin%2Fmapa&ended=1` z komunikatem, bez próby odświeżenia. Pierwsza próba wykryła osobne gniazdo mapy floty (poprawione wyżej). Sesje podglądu unieważnione po sprawdzeniu.
+- **Klient Socket.IO w Node** na tym samym API: `session.ended {"reason":"session_revoked"}` przed `io server disconnect`.
+- **Q6** (`api-load`, `simulator-load`, Node v24.22.2), trzy przebiegi:
+  - p95 łącznie 404, 427 i 440 ms przy 224–251 żądaniach/s, bez `429` i `5xx`;
+  - przed tą grupą 421 ms (sam limit, 248 żądań/s), CPU API średnio 38% zamiast 36%;
+  - sprawdzanie sesji mieści się w rozrzucie przebiegów, a cel 300 ms jest nadal nieosiągnięty (grupy 10–11);
+  - wyniki w `docs/obrona/pomiary/2026-12-13-q6-*.json` (nadpisały wyniki grupy 5 z tego samego dnia; te są w commicie `074886f`), zestawienie odświeżone.
+
+**Scenariusz demo**
+1. Panel w dwóch przeglądarkach na tym samym koncie. W drugiej: Dostęp → Sesje operatorów → „Unieważnij” przy pierwszej sesji. Pierwsza przechodzi od razu do logowania z komunikatem „Sesja została zakończona…”.
+2. Operator z otwartą mapą floty. Administrator zmienia mu rolę na Redaktora: mapa łączy się ponownie, a pokój floty odmawia (`FORBIDDEN`).
+3. `pnpm --filter @hulajnogi/api exec vitest run test/staff-session.e2e.test.ts`.
+
+**Następny krok:** grupa 7, maskowanie i położenie w REST i Socket.IO (S9, S10, S11, S24).

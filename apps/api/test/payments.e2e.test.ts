@@ -229,9 +229,9 @@ describe.skipIf(!adminUrl)('API: płatności (atrapa operatora)', () => {
     const staffId = async (email: string) =>
       (await pool.query<{ id: string }>(`SELECT id FROM staff WHERE email = $1`, [email])).rows[0]!.id;
     staff = {
-      admin: asStaff(app, staffToken(app, await staffId('a@test.local'))),
-      dispatcher: asStaff(app, staffToken(app, await staffId('d@test.local'))),
-      service: asStaff(app, staffToken(app, await staffId('s@test.local'))),
+      admin: asStaff(app, await staffToken(app, await staffId('a@test.local'))),
+      dispatcher: asStaff(app, await staffToken(app, await staffId('d@test.local'))),
+      service: asStaff(app, await staffToken(app, await staffId('s@test.local'))),
     };
   });
 

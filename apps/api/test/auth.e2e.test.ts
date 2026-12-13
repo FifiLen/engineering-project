@@ -89,7 +89,7 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
     });
 
     it('operator bez uprawnienia dostaje 403 z nazwą uprawnienia, a dezaktywowany 401', async () => {
-      const dispatcher = asStaff(app, staffToken(app, await staffId('d@test.local')));
+      const dispatcher = asStaff(app, await staffToken(app, await staffId('d@test.local')));
       expect((await dispatcher({ method: 'GET', url: '/admin/scooters' })).statusCode).toBe(200);
       const create = await dispatcher({ method: 'POST', url: '/admin/scooter-models', payload: { code: 'X-1', name: 'X' } });
       expect(create.statusCode).toBe(403);
@@ -98,7 +98,7 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       const { rows } = await pool.query<{ id: string }>(
         `INSERT INTO staff (email, name, password_hash, active) VALUES ('off@test.local', 'Off', 'x', false) RETURNING id`,
       );
-      const inactive = await asStaff(app, staffToken(app, rows[0]!.id))({ method: 'GET', url: '/admin/scooters' });
+      const inactive = await asStaff(app, await staffToken(app, rows[0]!.id))({ method: 'GET', url: '/admin/scooters' });
       expect(inactive.statusCode).toBe(401);
       expect(inactive.json()).toMatchObject({ details: { reason: 'STAFF_INACTIVE' } });
     });
@@ -115,7 +115,7 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       const url = await app.getUrl();
       const anonymous = io(url, { transports: ['websocket'] });
       await new Promise<void>((resolve) => anonymous.on('disconnect', () => resolve()));
-      const staffSocket = io(url, { transports: ['websocket'], auth: { token: staffToken(app, await staffId('d@test.local')) } });
+      const staffSocket = io(url, { transports: ['websocket'], auth: { token: await staffToken(app, await staffId('d@test.local')) } });
       expect(await staffSocket.emitWithAck('fleet.subscribe')).toEqual({ ok: true });
       staffSocket.disconnect();
     });
@@ -289,9 +289,18 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       // Sesja z konfiguracji TOTP (bez zapamiętania), logowanie z zapamiętaniem i jego następca po rotacji.
       expect(remembered.rows.map((r) => r.remembered).slice(-2)).toEqual([true, true]);
 
+      // Token dostępu sprzed rotacji (druga karta panelu) działa dalej: liczy się rodzina sesji, nie wiersz `sid` (ADR 0080).
+      const before = asStaff(app, ok.json<shared.StaffSession>().accessToken);
+      const after = asStaff(app, refreshed.json<shared.StaffSession>().accessToken);
+      expect((await before({ method: 'GET', url: '/admin/auth/me' })).statusCode).toBe(200);
+
       const next = cookieOf(refreshed)!;
       expect((await app.inject({ method: 'POST', url: '/admin/auth/logout', headers: { origin: PANEL }, cookies: { [next.name]: next.value } })).statusCode).toBe(204);
       expect((await app.inject({ method: 'POST', url: '/admin/auth/refresh', headers: { origin: PANEL }, cookies: { [next.name]: next.value } })).statusCode).toBe(401);
+      // Po wylogowaniu oba tokeny dostępu przestają działać od razu, a nie po 15 min.
+      for (const token of [before, after]) {
+        expect((await token({ method: 'GET', url: '/admin/auth/me' })).json()).toMatchObject({ code: 'SESSION_REVOKED' });
+      }
 
       const audit = await pool.query(`SELECT action FROM audit_log WHERE entity_id = $1 ORDER BY id`, [await staffId(email)]);
       expect(audit.rows.map((r) => r.action)).toEqual(['staff.invitation_accepted', 'staff.totp_enabled', 'staff.signed_in', 'staff.signed_in']);

@@ -16,6 +16,7 @@ import type {
   ReportReady,
   ServerToClientEvents,
   ServiceTaskUpdated,
+  SessionEndReason,
   SimulatorResult,
   SimulatorStatusView,
   TicketUpdated,
@@ -23,7 +24,7 @@ import type {
 } from '@hulajnogi/shared';
 import { useEffect, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { API_URL, getAccessToken, refreshSession } from './api';
+import { API_URL, endSession, getAccessToken, refreshSession } from './api';
 
 interface StaffFeed {
   /** Zmiana przejazdu (pokój `rentals`, uprawnienie `rentals.read`). */
@@ -84,6 +85,30 @@ function join(room: Room): Promise<boolean> {
   return pending;
 }
 
+/**
+ * Rozłączenie przez serwer dla każdego gniazda panelu (ADR 0080). Serwer wysyła `session.ended` z powodem tuż przed
+ * rozłączeniem. Po końcu sesji odświeżenie i tak się nie uda, więc panel wraca do logowania z komunikatem. Po
+ * wygaśnięciu tokenu albo zmianie ról odświeża sesję (z nowymi uprawnieniami) i łączy się ponownie. `onDisconnect`
+ * dostaje każde rozłączenie, także z powodu sieci.
+ */
+export function followServerDisconnects(s: AppSocket, onDisconnect?: () => void): void {
+  let ended: SessionEndReason | null = null;
+  s.on('session.ended', (event) => {
+    ended = event.reason;
+  });
+  s.on('disconnect', (reason) => {
+    onDisconnect?.();
+    const why = ended;
+    ended = null;
+    if (reason !== 'io server disconnect') return;
+    if (why === 'session_revoked' || why === 'account_inactive') {
+      endSession();
+      return;
+    }
+    void refreshSession().then((session) => session && s.connect());
+  });
+}
+
 function connect(): AppSocket {
   if (closeTimer) {
     clearTimeout(closeTimer);
@@ -99,11 +124,9 @@ function connect(): AppSocket {
     if (connections++ > 0) each((f) => f.reconnected?.());
     notify();
   });
-  s.on('disconnect', (reason) => {
+  followServerDisconnects(s, () => {
     joined.clear();
     notify();
-    // Serwer rozłączył po wygaśnięciu tokenu: odświeżamy sesję i łączymy się ponownie.
-    if (reason === 'io server disconnect') void refreshSession().then((session) => session && s.connect());
   });
   s.on('rentals.changed', (rental) => each((f) => f.rentals?.(rental)));
   s.on('fleet.updates', (updates) => each((f) => f.fleet?.(updates)));

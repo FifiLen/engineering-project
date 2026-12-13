@@ -121,6 +121,27 @@ abstract class DrizzleSessionRepository implements SessionRepository {
     });
   }
 
+  /**
+   * Stan rodziny sesji z tokenu dostępu (ADR 0080). `sid` wskazuje wiersz z chwili wydania tokenu, który rotacja
+   * mogła już unieważnić (druga karta panelu ma jeszcze token sprzed odświeżenia w pierwszej), więc liczy się
+   * rodzina: aktywna, gdy ma wiersz nieunieważniony i niewygasły. Wylogowanie i „Unieważnij sesje” unieważniają
+   * całą rodzinę albo wszystkie sesje właściciela. Podzapytanie idzie po indeksie częściowym sesji nieunieważnionych
+   * właściciela. `null`: sesja nie istnieje albo należy do kogoś innego niż token.
+   */
+  async familyState(sessionId: string, ownerId: string, now: Date): Promise<SessionFamilyState | null> {
+    const table = sql.raw(this.lockName);
+    const owner = sql.raw(this.lockName === 'sessions' ? 'user_id' : 'staff_id');
+    const result = await this.db.execute<{ family_id: string; active: boolean }>(sql`
+      SELECT s.family_id, EXISTS (
+        SELECT 1 FROM ${table} f
+        WHERE f.${owner} = s.${owner} AND f.family_id = s.family_id AND f.revoked_at IS NULL AND f.expires_at > ${now.toISOString()}::timestamptz
+      ) AS active
+      FROM ${table} s
+      WHERE s.id = ${sessionId} AND s.${owner} = ${ownerId}`);
+    const row = result.rows[0];
+    return row ? { familyId: row.family_id, active: row.active } : null;
+  }
+
   /** Aktywne sesje właściciela do karty klienta albo operatora w panelu. */
   async active(ownerId: string, now: Date): Promise<SessionView[]> {
     const t = this.table;
@@ -142,6 +163,11 @@ abstract class DrizzleSessionRepository implements SessionRepository {
       expiresAt: r.expiresAt.toISOString(),
     }));
   }
+}
+
+export interface SessionFamilyState {
+  familyId: string;
+  active: boolean;
 }
 
 function sqlCall(procedure: 'sp_revoke_user_sessions' | 'sp_revoke_staff_sessions', ownerId: string) {

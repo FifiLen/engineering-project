@@ -136,8 +136,8 @@ describe.skipIf(!adminUrl)('API: pliki (ADR 0057)', () => {
     customers.anna = await register('+48500300100', 'Anna');
     customers.bartek = await register('+48500300200', 'Bartek');
     const { rows } = await pool.query<{ id: string; email: string }>(`SELECT id, email FROM staff`);
-    staff.admin = staffToken(app, rows.find((r) => r.email === 'a@test.local')!.id);
-    staff.service = staffToken(app, rows.find((r) => r.email === 's@test.local')!.id);
+    staff.admin = await staffToken(app, rows.find((r) => r.email === 'a@test.local')!.id);
+    staff.service = await staffToken(app, rows.find((r) => r.email === 's@test.local')!.id);
 
     // Zakończony przejazd Anny w strefie P-01.
     const start = await as('anna')({

@@ -23,19 +23,40 @@ export class ApiRequestError extends Error {
 
 let accessToken: string | null = null;
 let refreshing: Promise<StaffSession | null> | null = null;
-const listeners = new Set<(session: StaffSession | null) => void>();
+const listeners = new Set<(session: StaffSession | null, ended: boolean) => void>();
 
 export function getAccessToken(): string | null {
   return accessToken;
 }
 
-/** Sesja z logowania albo odświeżenia; powiadamia dostawcę sesji (nawigacja, uprawnienia). */
-export function applySession(session: StaffSession | null): void {
+/**
+ * Sesja z logowania albo odświeżenia; powiadamia dostawcę sesji (nawigacja, uprawnienia). `ended`: sesję zakończył
+ * serwer (wylogowanie na innym urządzeniu, unieważnienie, dezaktywacja, ADR 0080), więc logowanie pokaże komunikat.
+ */
+export function applySession(session: StaffSession | null, ended = false): void {
   accessToken = session?.accessToken ?? null;
-  for (const listener of listeners) listener(session);
+  for (const listener of listeners) listener(session, ended);
 }
 
-export function onSessionChange(listener: (session: StaffSession | null) => void): () => void {
+/** Koniec sesji z `401 SESSION_REVOKED` albo `session.ended` z Socket.IO; odświeżenie i tak by się nie udało. */
+export function endSession(): void {
+  if (accessToken) applySession(null, true);
+}
+
+/**
+ * Po błędzie żądania: `true`, gdy token odświeżono i żądanie można ponowić. `SESSION_REVOKED` kończy sesję bez próby
+ * odświeżenia; `refresh = false` (punkty `/admin/auth`) nie odświeża po `UNAUTHENTICATED`.
+ */
+async function recovered(error: unknown, refresh = true): Promise<boolean> {
+  if (!(error instanceof ApiRequestError)) return false;
+  if (error.code === 'SESSION_REVOKED') {
+    endSession();
+    return false;
+  }
+  return refresh && error.code === 'UNAUTHENTICATED' && (await refreshSession()) !== null;
+}
+
+export function onSessionChange(listener: (session: StaffSession | null, ended: boolean) => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
@@ -62,8 +83,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
     return await request<T>(path, init);
   } catch (error) {
     // Wygasły token dostępowy: jedno odświeżenie i ponowienie; brak sesji kończy się powrotem do logowania.
-    if (!(error instanceof ApiRequestError) || error.code !== 'UNAUTHENTICATED' || path.startsWith(AUTH_PATH)) throw error;
-    if (!(await refreshSession())) throw error;
+    if (!(await recovered(error, !path.startsWith(AUTH_PATH)))) throw error;
     return request<T>(path, init);
   }
 }
@@ -94,8 +114,7 @@ export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blo
   try {
     return await once();
   } catch (error) {
-    if (!(error instanceof ApiRequestError) || error.code !== 'UNAUTHENTICATED') throw error;
-    if (!(await refreshSession())) throw error;
+    if (!(await recovered(error))) throw error;
     return once();
   }
 }
@@ -149,8 +168,7 @@ export async function apiDownload(
   try {
     return await once();
   } catch (error) {
-    if (!(error instanceof ApiRequestError) || error.code !== 'UNAUTHENTICATED') throw error;
-    if (!(await refreshSession())) throw error;
+    if (!(await recovered(error))) throw error;
     return once();
   }
 }

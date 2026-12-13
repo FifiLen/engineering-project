@@ -390,11 +390,11 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
   it('panel: lista z licznikami, szczegóły z osią czasu i zdalne zakończenie z wpisem w dzienniku audytu', async () => {
     const dispatcher = asStaff(
       app,
-      staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 'd@test.local'`)).rows[0].id),
+      await staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 'd@test.local'`)).rows[0].id),
     );
     const service = asStaff(
       app,
-      staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 's@test.local'`)).rows[0].id),
+      await staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 's@test.local'`)).rows[0].id),
     );
 
     const rental = (
@@ -489,7 +489,7 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
         method: 'GET',
         url: `/admin/rentals/${rental.id}`,
         headers: {
-          authorization: `Bearer ${staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 'd@test.local'`)).rows[0].id)}`,
+          authorization: `Bearer ${await staffToken(app, (await pool.query(`SELECT id FROM staff WHERE email = 'd@test.local'`)).rows[0].id)}`,
         },
       })
     ).json();

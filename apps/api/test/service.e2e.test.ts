@@ -551,7 +551,7 @@ describe.skipIf(!process.env.DATABASE_URL)('API: serwis, magazyn i pulpit', () =
     const attention = async (who: (o: { method: 'GET'; url: string }) => ReturnType<typeof ctx.app.inject>) =>
       (await who({ method: 'GET', url: '/admin/dashboard/attention' })).json<shared.DashboardAttention>();
     try {
-      const masked = await attention(asStaff(ctx.app, staffToken(ctx.app, viewerId)));
+      const masked = await attention(asStaff(ctx.app, await staffToken(ctx.app, viewerId)));
       expect(masked.offlineInRental!.items.find((i) => i.rentalId === rentalId)).toMatchObject({ userName: null });
       expect(masked.failedPayments!.items.length).toBeGreaterThanOrEqual(1);
       expect(masked.failedPayments!.items.every((i) => i.userName === null)).toBe(true);

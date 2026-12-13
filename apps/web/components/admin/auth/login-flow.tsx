@@ -82,6 +82,8 @@ export function TotpStep({ step, onBack }: { step: StaffLoginStep; onBack?: () =
 
 /** Logowanie operatora: hasło, potem kod TOTP (ADR 0019, ADR 0035). */
 export function LoginFlow() {
+  // Sesję zakończył serwer (ADR 0080): komunikat do pierwszej próby logowania.
+  const ended = useSearchParams().get('ended') === '1';
   const [step, setStep] = useState<StaffLoginStep | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -111,6 +113,11 @@ export function LoginFlow() {
         <form onSubmit={(e) => void submit(e)}>
           <h1>{t('admin.auth.loginTitle')}</h1>
           <p className="auth-lead">{t('admin.auth.loginLead')}</p>
+          {ended && !error ? (
+            <p className="auth-notice" role="status">
+              {t('admin.auth.sessionEnded')}
+            </p>
+          ) : null}
           <div className="auth-fields">
             <label className="auth-field">
               <span>{t('admin.auth.email')}</span>

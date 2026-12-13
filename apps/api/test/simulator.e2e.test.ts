@@ -166,11 +166,17 @@ describe.skipIf(!process.env.DATABASE_URL)('API: symulator z panelu', () => {
 
   it('dołączenie do pokoju simulator wymaga simulator.manage', async () => {
     const gateway = app.get(FleetGateway);
-    const socket = (staffId: string) => ({ data: { staffId }, join: vi.fn(() => Promise.resolve()) });
-    const admin = socket(ctx.staffIds.admin);
+    // Subskrypcja sprawdza sesję z tokenu jak REST (ADR 0080), więc gniazdo ma `sid` prawdziwej sesji.
+    const sid = (token: string) =>
+      (JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString('utf8')) as { sid: string }).sid;
+    const socket = async (staffId: string) => ({
+      data: { staffId, sessionId: sid(await staffToken(app, staffId)) },
+      join: vi.fn(() => Promise.resolve()),
+    });
+    const admin = await socket(ctx.staffIds.admin);
     expect(await gateway.subscribeSimulator(admin as never)).toEqual({ ok: true });
     expect(admin.join).toHaveBeenCalledWith(shared.SIMULATOR_ROOM);
-    const dispatcher = socket(ctx.staffIds.dispatcher);
+    const dispatcher = await socket(ctx.staffIds.dispatcher);
     expect(await gateway.subscribeSimulator(dispatcher as never)).toEqual({ ok: false, code: 'FORBIDDEN' });
     expect(dispatcher.join).not.toHaveBeenCalled();
   });
@@ -189,7 +195,7 @@ describe.skipIf(!process.env.DATABASE_URL)('API: symulator z panelu', () => {
     );
     await disabled.init();
     try {
-      const admin = asStaff(disabled, staffToken(disabled, ctx.staffIds.admin));
+      const admin = asStaff(disabled, await staffToken(disabled, ctx.staffIds.admin));
       const get = await admin({ method: 'GET', url: '/admin/simulator/status' });
       expect(get.statusCode).toBe(404);
       const post = await admin({

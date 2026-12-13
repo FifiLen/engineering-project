@@ -69,7 +69,7 @@ describe.skipIf(!hasDb)('raporty (ADR 0071)', () => {
       `INSERT INTO staff_roles (staff_id, role_id) SELECT $1, id FROM roles WHERE name = 'Redaktor'`,
       [editorId],
     );
-    editor = asStaff(ctx.app, staffToken(ctx.app, editorId));
+    editor = asStaff(ctx.app, await staffToken(ctx.app, editorId));
     renderer = ctx.app.get<FakeRenderer>(DOCUMENT_RENDERER);
     ready = vi.spyOn(ctx.app.get(FleetGateway), 'reportReady');
     today = localDateOf(new Date());

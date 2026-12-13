@@ -72,7 +72,7 @@ describe.skipIf(!adminUrl)('API: eksport list do XLSX i CSV (ADR 0073)', () => {
       accountantId,
       role.rows[0]!.id,
     ]);
-    accountantApi = asStaff(ctx.app, staffToken(ctx.app, accountantId));
+    accountantApi = asStaff(ctx.app, await staffToken(ctx.app, accountantId));
     await ctx.pool.query(
       `INSERT INTO payment_customers (user_id, provider, provider_customer_id) VALUES ($1, 'fake', 'cus_test_anna')`,
       [customer.id],
