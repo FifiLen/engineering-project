@@ -267,7 +267,7 @@
 .site-md a,
 .site-faq-answer a,
 .site-hero-lead a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 3px;
   text-decoration-thickness: 1px;
@@ -378,7 +378,7 @@
   font-weight: 500;
   letter-spacing: -0.04em;
   line-height: 1;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .site-step-title {
   font-size: 26px;
@@ -516,8 +516,8 @@
 }
 .site-zone-mark.parking {
   background: rgba(43, 63, 245, 0.14);
-  border: 1.5px solid var(--accent);
-  color: var(--accent);
+  border: 1.5px solid var(--accent-text);
+  color: var(--accent-text);
 }
 .site-zone-mark.zone-slow {
   background: #8f55001f;
@@ -735,7 +735,7 @@
   color: var(--muted);
 }
 a.site-ver > span {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 500;
 }
 .site-ver:not(a) > span {
@@ -796,7 +796,7 @@ a.site-ver > span {
   gap: 4px 12px;
 }
 .site-archive a {
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .site-doc-body {
@@ -863,7 +863,7 @@ a.site-ver > span {
 .site-news-more {
   font-size: 16px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   margin-top: 6px;
 }
 .site-date {
@@ -1076,7 +1076,7 @@ a.site-ver > span {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: var(--accent);
+  color: var(--accent-text);
   align-self: flex-start;
 }
 .site-scooter-prices {

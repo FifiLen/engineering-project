@@ -71,7 +71,7 @@ export default function SearchScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={styles.page}>
         <View style={styles.bar}>
-          <View style={[styles.field, { backgroundColor: theme.surface, borderColor: theme.accent }]}>
+          <View style={[styles.field, { backgroundColor: theme.surface, borderColor: theme.accentText }]}>
             <Icon name="search" color={theme.muted} size={20} />
             <TextInput
               autoFocus
@@ -97,14 +97,14 @@ export default function SearchScreen() {
             ) : null}
           </View>
           <Pressable accessibilityRole="button" onPress={close} hitSlop={6} style={styles.cancel}>
-            <Text style={[styles.link16, { color: theme.accent }]}>{t('search.cancel')}</Text>
+            <Text style={[styles.link16, { color: theme.accentText }]}>{t('search.cancel')}</Text>
           </Pressable>
         </View>
 
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
           {loading && (
             <View accessible accessibilityLabel={t('search.loading')} style={{ paddingVertical: 28 }}>
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.accentText} />
             </View>
           )}
 
@@ -162,7 +162,7 @@ export default function SearchScreen() {
                   hitSlop={6}
                   style={{ height: 44, justifyContent: 'center' }}
                 >
-                  <Text style={{ fontSize: 14, fontWeight: '500', color: theme.accent }}>
+                  <Text style={{ fontSize: 14, fontWeight: '500', color: theme.accentText }}>
                     {t('search.recentClear')}
                   </Text>
                 </Pressable>

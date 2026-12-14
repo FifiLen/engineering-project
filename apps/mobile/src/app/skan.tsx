@@ -20,8 +20,15 @@ function Frame({ color }: { color: string }) {
     <View style={styles.frame} pointerEvents="none">
       <View style={[corner, { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 32 }]} />
       <View style={[corner, { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 32 }]} />
-      <View style={[corner, { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 32 }]} />
-      <View style={[corner, { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 32 }]} />
+      <View
+        style={[corner, { left: 0, bottom: 0, borderLeftWidth: 4, borderBottomWidth: 4, borderBottomLeftRadius: 32 }]}
+      />
+      <View
+        style={[
+          corner,
+          { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 32 },
+        ]}
+      />
       <View style={styles.scanLine} />
     </View>
   );
@@ -90,7 +97,7 @@ export default function ScanScreen() {
             {permission && <Icon name="cameraOff" color="rgba(246,246,243,0.45)" size={36} />}
           </View>
           {(denied || Platform.OS === 'web') && permission && !permission.granted && (
-            <FloatingSheet>
+            <FloatingSheet onCamera>
               <AlertHeader icon="cameraOff" tone="neutral" title={t('scan.noCamera.title')} />
               <SheetText>{t('scan.noCamera.lead')}</SheetText>
               <View style={{ gap: 10 }}>
@@ -120,9 +127,31 @@ export default function ScanScreen() {
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(10,11,14,0.35)' },
-  frame: { position: 'absolute', width: FRAME, height: FRAME, left: '50%', top: '50%', marginLeft: -FRAME / 2, marginTop: -FRAME / 2 - 40 },
-  frameOff: { borderRadius: 32, borderWidth: 1.5, borderColor: 'rgba(246,246,243,0.35)', alignItems: 'center', justifyContent: 'center' },
-  scanLine: { position: 'absolute', left: 22, right: 22, top: 150, height: 3, borderRadius: 2, backgroundColor: '#2B3FF5' },
+  frame: {
+    position: 'absolute',
+    width: FRAME,
+    height: FRAME,
+    left: '50%',
+    top: '50%',
+    marginLeft: -FRAME / 2,
+    marginTop: -FRAME / 2 - 40,
+  },
+  frameOff: {
+    borderRadius: 32,
+    borderWidth: 1.5,
+    borderColor: 'rgba(246,246,243,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scanLine: {
+    position: 'absolute',
+    left: 22,
+    right: 22,
+    top: 150,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: '#2B3FF5',
+  },
   heading: { position: 'absolute', left: 24, right: 24, alignItems: 'center', gap: 8 },
   title: { fontSize: 26, fontWeight: '600', letterSpacing: -0.5, color: '#F6F6F3', textAlign: 'center' },
   lead: { fontSize: 15, lineHeight: 22, color: CAMERA_TEXT, textAlign: 'center' },

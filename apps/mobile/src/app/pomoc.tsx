@@ -57,7 +57,7 @@ export default function HelpScreen() {
   return (
     <PageScreen title={help?.title ?? t('help.title')} onBack={back}>
       {!content ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
       ) : (
         <>
           {offline && fetchedAt ? <OfflineBar fetchedAt={fetchedAt} /> : null}
@@ -137,7 +137,7 @@ function TicketsRow({ offline, tickets }: { offline: boolean; tickets: CustomerT
       : unread.length > 1
         ? t('help.tickets.newReplies', { count: unread.length })
         : null;
-  const disabled = theme.scheme === 'dark' ? theme.checkbox : '#A3A6AD';
+  const disabled = theme.scheme === 'dark' ? theme.lineStrong : '#A3A6AD';
   return (
     <ListGroup>
       <Pressable
@@ -155,12 +155,12 @@ function TicketsRow({ offline, tickets }: { offline: boolean; tickets: CustomerT
           <Text style={{ fontSize: 16, color: offline ? disabled : theme.ink }}>{t('help.tickets.title')}</Text>
           {subtitle ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              {!offline && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentMap }} />}
+              {!offline && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentText }} />}
               <Text style={{ fontSize: 13, color: theme.muted }}>{subtitle}</Text>
             </View>
           ) : null}
         </View>
-        {!offline && <Icon name="chevron" color={theme.checkbox} size={18} />}
+        {!offline && <Icon name="chevron" color={theme.lineStrong} size={18} />}
       </Pressable>
     </ListGroup>
   );

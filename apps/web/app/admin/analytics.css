@@ -55,7 +55,7 @@
   border-radius: 8px;
 }
 .chart-plot:focus-visible {
-  box-shadow: 0 0 0 2px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-text);
 }
 .chart-svg {
   display: block;
@@ -269,14 +269,14 @@
   letter-spacing: inherit;
 }
 .rp-report-title:hover {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .rp-report-ic {
   width: 40px;
   height: 40px;
   border-radius: 20px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -398,7 +398,7 @@
   height: 32px;
   padding: 0 11px;
   border-radius: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
   display: inline-flex;
@@ -419,7 +419,7 @@
 .rp-date:focus-visible,
 .rp-seg button:focus-visible,
 .rp-switch input:focus-visible + .rp-switch-track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .rp-date {
@@ -451,7 +451,7 @@
   outline: none;
 }
 .rp-select:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .rp-vsep {
   width: 1px;
@@ -505,7 +505,7 @@
   width: 36px;
   height: 22px;
   border-radius: 11px;
-  background: var(--line);
+  background: var(--line-strong);
   position: relative;
   flex-shrink: 0;
 }
@@ -907,7 +907,7 @@
 }
 .rp-grip {
   display: inline-flex;
-  color: var(--checkbox);
+  color: var(--line-strong);
 }
 .rp-def-pos {
   width: 16px;
@@ -928,7 +928,7 @@
   padding: 8px 0;
 }
 .rp-def-link:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -986,7 +986,7 @@
 }
 .textarea {
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   padding: 11px 14px;
   font: inherit;
@@ -997,7 +997,7 @@
 }
 .textarea:focus {
   outline: none;
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .rp-hint-row {
   display: flex;
@@ -1101,10 +1101,10 @@
   letter-spacing: normal;
 }
 .dash-tile:hover {
-  border-color: var(--checkbox);
+  border-color: var(--line-strong);
 }
 .dash-tile:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .dash-tile-label {
@@ -1212,7 +1212,7 @@ a.dash-task-row:hover {
 }
 .att-badge.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .att-badge.neutral {
   background: var(--neutral-tint);

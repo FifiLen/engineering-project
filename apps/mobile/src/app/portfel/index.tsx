@@ -236,7 +236,7 @@ export default function WalletScreen() {
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 17, fontWeight: '600', color: theme.ink }}>{t('wallet.history')}</Text>
         {entries === null ? (
-          <ActivityIndicator style={{ marginTop: 16 }} color={theme.accent} />
+          <ActivityIndicator style={{ marginTop: 16 }} color={theme.accentText} />
         ) : !entries.length ? (
           <Text style={{ marginTop: 6, fontSize: 15, lineHeight: 22, color: theme.muted }}>
             {t('wallet.historyEmpty')}
@@ -255,7 +255,7 @@ export default function WalletScreen() {
         onPress={() => router.push('/cennik')}
         style={{ alignSelf: 'center', padding: 8 }}
       >
-        <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accent }}>{t('wallet.tariff')}</Text>
+        <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accentText }}>{t('wallet.tariff')}</Text>
       </Pressable>
     </PageScreen>
   );
@@ -291,10 +291,10 @@ function EntryRow({ entry }: { entry: WalletEntry }) {
         <Text style={{ fontSize: 16, color: theme.ink }}>{title}</Text>
         <Text style={{ fontSize: 14, color: theme.muted }}>{subtitle}</Text>
       </View>
-      <Text style={{ fontSize: 16, fontWeight: '500', color: entry.amount > 0 ? theme.accentMap : theme.ink }}>
+      <Text style={{ fontSize: 16, fontWeight: '500', color: entry.amount > 0 ? theme.accentText : theme.ink }}>
         {signedPln(entry.amount)}
       </Text>
-      {receiptId && <Icon name="chevron" color={theme.checkbox} size={18} />}
+      {receiptId && <Icon name="chevron" color={theme.lineStrong} size={18} />}
     </>
   );
   const style = {

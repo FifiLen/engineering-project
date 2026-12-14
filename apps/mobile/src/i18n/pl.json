@@ -303,6 +303,7 @@
       "title": "Co oznaczają kolory",
       "back": "Wróć do mapy",
       "parkingMark": "P",
+      "noRideMark": "×",
       "PARKING": {
         "title": "Strefa parkowania",
         "lead": "Tu możesz zakończyć jazdę."

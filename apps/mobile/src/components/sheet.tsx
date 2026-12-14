@@ -28,10 +28,20 @@ export function glass(theme: Theme): ViewStyle {
 }
 
 /** Karta nad mapą (12 px od krawędzi, promień 32, odstęp 16). */
-export function FloatingSheet({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+/**
+ * Karta nad mapą. Nad ciemnym podglądem aparatu (`onCamera`) tło jest pełne: szkło przyciemnione aparatem daje
+ * opisowi `muted` około 3,4:1 (ICK U9).
+ */
+export function FloatingSheet({ children, style, onCamera }: { children: ReactNode; style?: ViewStyle; onCamera?: boolean }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  return <View style={[styles.sheet, glass(theme), { bottom: 12 + insets.bottom }, style]}>{children}</View>;
+  return (
+    <View
+      style={[styles.sheet, glass(theme), onCamera && { backgroundColor: theme.bg }, { bottom: 12 + insets.bottom }, style]}
+    >
+      {children}
+    </View>
+  );
 }
 
 export type BadgeTone = 'neutral' | 'danger' | 'warning' | 'accent';
@@ -39,7 +49,7 @@ export type BadgeTone = 'neutral' | 'danger' | 'warning' | 'accent';
 export function IconBadge({ icon, tone, size = 48, iconSize = 21 }: { icon: IconName; tone: BadgeTone; size?: number; iconSize?: number }) {
   const theme = useTheme();
   const bg = { neutral: theme.line, danger: theme.dangerTint, warning: theme.warningTint, accent: theme.accentTint }[tone];
-  const fg = { neutral: theme.ink, danger: theme.danger, warning: theme.warning, accent: theme.accentMap }[tone];
+  const fg = { neutral: theme.ink, danger: theme.danger, warning: theme.warning, accent: theme.accentText }[tone];
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
       <Icon name={icon} color={fg} size={iconSize} strokeWidth={2} />
@@ -117,7 +127,7 @@ export function Pill({ children, icon, dot }: { children: ReactNode; icon?: Icon
   const theme = useTheme();
   return (
     <View style={[styles.pill, glass(theme)]}>
-      {dot && <View style={[styles.pillDot, { backgroundColor: theme.accentMap }]} />}
+      {dot && <View style={[styles.pillDot, { backgroundColor: theme.accentText }]} />}
       {icon && <Icon name={icon} color={theme.ink} size={16} />}
       <Text style={[styles.pillText, { color: theme.ink }]}>{children}</Text>
     </View>
@@ -164,7 +174,7 @@ export function BottomSheet({ visible, onClose, children }: { visible: boolean; 
     <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.scrim')} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} onPress={onClose} />
       <View style={[styles.bottomSheet, { backgroundColor: theme.bg, paddingBottom: 32 + insets.bottom }]}>
-        <View style={[styles.grabber, { backgroundColor: theme.checkbox }]} />
+        <View style={[styles.grabber, { backgroundColor: theme.lineStrong }]} />
         {children}
       </View>
     </Modal>
@@ -201,12 +211,12 @@ export function Steps({
             </View>
           ) : s.state === 'spin' ? (
             <View style={styles.stepDot}>
-              <ActivityIndicator color={theme.accent} />
+              <ActivityIndicator color={theme.accentText} />
             </View>
           ) : s.state === 'next' ? (
             <View style={[styles.stepDot, { borderWidth: 2, borderColor: theme.ink }]} />
           ) : (
-            <View style={[styles.stepDot, { borderWidth: 1.5, borderColor: theme.checkbox }]} />
+            <View style={[styles.stepDot, { borderWidth: 1.5, borderColor: theme.lineStrong }]} />
           )}
           <View style={[styles.flex, s.detail ? { gap: 2, paddingTop: 2 } : null]}>
             <Text

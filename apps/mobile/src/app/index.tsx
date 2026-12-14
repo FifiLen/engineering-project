@@ -16,7 +16,7 @@ export default function Gate() {
   if (status === 'loading' || (home === '/mapa' && !loaded)) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
-        <ActivityIndicator color={theme.accent} />
+        <ActivityIndicator color={theme.accentText} />
       </View>
     );
   }

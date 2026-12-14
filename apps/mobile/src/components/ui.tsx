@@ -85,7 +85,7 @@ export function TopBar({ onBack, step }: { onBack?: () => void; step?: { current
           accessibilityLabel={t('common.step', { current: step.current, total: step.total })}
         >
           {Array.from({ length: step.total }, (_, i) => (
-            <View key={i} style={[styles.stepBar, { backgroundColor: i < step.current ? theme.accent : theme.line }]} />
+            <View key={i} style={[styles.stepBar, { backgroundColor: i < step.current ? theme.accentText : theme.line }]} />
           ))}
         </View>
       )}
@@ -164,7 +164,7 @@ export function Field({ label, prefix, ...input }: TextInputProps & { label: str
       <View
         style={[
           styles.field,
-          { backgroundColor: theme.surface, borderColor: focused ? theme.accent : theme.line, borderWidth: focused ? 1.5 : 1 },
+          { backgroundColor: theme.surface, borderColor: focused ? theme.accentText : theme.line, borderWidth: focused ? 1.5 : 1 },
         ]}
       >
         <Text style={[styles.fieldLabel, { color: theme.muted }]}>{label}</Text>
@@ -244,7 +244,7 @@ export function CodeInput({
               styles.codeCell,
               {
                 backgroundColor: theme.surface,
-                borderColor: invalid ? theme.danger : active ? theme.accent : theme.line,
+                borderColor: invalid ? theme.danger : active ? theme.accentText : theme.line,
                 borderWidth: invalid || active ? 1.5 : 1,
               },
             ]}
@@ -252,7 +252,7 @@ export function CodeInput({
             {value[i] ? (
               <Text style={[styles.codeDigit, { color: invalid ? theme.muted : theme.ink }]}>{value[i]}</Text>
             ) : active ? (
-              <View style={[styles.caret, { backgroundColor: theme.accent }]} />
+              <View style={[styles.caret, { backgroundColor: theme.accentText }]} />
             ) : null}
           </View>
         );
@@ -299,7 +299,7 @@ export function Checkbox({
       <View
         style={[
           styles.checkBox,
-          checked ? { backgroundColor: theme.accent, borderWidth: 0 } : { borderColor: theme.checkbox, borderWidth: 1.5 },
+          checked ? { backgroundColor: theme.accent, borderWidth: 0 } : { borderColor: theme.lineStrong, borderWidth: 1.5 },
         ]}
       >
         {checked && <Text style={styles.checkMark}>{t('common.checkMark')}</Text>}

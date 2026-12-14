@@ -41,7 +41,11 @@ export default function DebtScreen() {
   if (!summary || !rental) {
     return (
       <PageScreen title={t('debt.title')} onBack={back}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        )}
       </PageScreen>
     );
   }

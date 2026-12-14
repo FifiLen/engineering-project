@@ -41,7 +41,7 @@ export function ActionButton({
       style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed ? 0.85 : 1 }]}
     >
       {busy ? (
-        <ActivityIndicator size="small" color={theme.accent} />
+        <ActivityIndicator size="small" color={theme.accentText} />
       ) : icon ? (
         <Icon name={icon} color={color} />
       ) : null}
@@ -90,7 +90,7 @@ export function StatusCard({
               { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.accentTint },
             ]}
           >
-            <ActivityIndicator color={theme.accent} />
+            <ActivityIndicator color={theme.accentText} />
           </View>
         ) : icon ? (
           <IconBadge icon={icon} tone={tone} size={size} iconSize={compact ? 20 : 22} />

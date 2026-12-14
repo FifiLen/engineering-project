@@ -68,7 +68,11 @@ export default function ScooterScreen() {
         <RoundButton label={t('scooter.back')} onPress={back}>
           <Icon name="back" color={theme.ink} />
         </RoundButton>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
+        )}
       </SafeAreaView>
     );
   }
@@ -78,7 +82,7 @@ export default function ScooterScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.camera }}>
         <View style={styles.frameOff} />
-        <FloatingSheet>
+        <FloatingSheet onCamera>
           <AlertHeader
             icon={reason.icon}
             tone={reason.tone}

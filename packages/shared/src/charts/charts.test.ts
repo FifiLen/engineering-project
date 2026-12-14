@@ -211,6 +211,8 @@ describe('oś czasu stanów', () => {
     const open = states.find((r) => r.index === 1)!;
     const plotEnd = 500;
     expect(open.x + open.width).toBeLessThan(plotEnd * 0.75);
+    // Sąsiednie stany oddziela obramowanie w kolorze tła (ICK U25).
+    expect(states.every((r) => r.stroke === CHART_COLORS.surface && r.strokeWidth === 1)).toBe(true);
     expect(model.shapes.some((s) => s.kind === 'text' && s.text === '14:35')).toBe(true);
     expect(model.targets.find((t) => t.index === 1)!.lines).toEqual(['02:00–14:35 (12 h 35 min)', 'Przejazd R-51854']);
     expect(model.table.rows[1]).toEqual(['W użyciu', '19.11 02:00', '', '12 h 35 min']);

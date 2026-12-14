@@ -97,7 +97,7 @@ export function ListRow({
       <Text style={[styles.rowLabel, { color: danger ? theme.danger : theme.ink }]}>{label}</Text>
       {value ? <Text style={[styles.rowValue, { color: theme.muted }]}>{value}</Text> : null}
       {right}
-      {chevron && <Icon name="chevron" color={theme.checkbox} size={18} />}
+      {chevron && <Icon name="chevron" color={theme.lineStrong} size={18} />}
     </>
   );
   const style = [styles.row, !first && { borderTopWidth: 1, borderColor: theme.line }];
@@ -141,7 +141,7 @@ export function ToggleRow({
           hitSlop={8}
           style={[
             styles.track,
-            { backgroundColor: value ? theme.accent : theme.scheme === 'dark' ? theme.line : '#D5D5CF', opacity: disabled ? 0.5 : 1 },
+            { backgroundColor: value ? theme.accent : theme.lineStrong, opacity: disabled ? 0.5 : 1 },
           ]}
         >
           <View style={[styles.thumb, value ? { right: 2 } : { left: 2 }]} />

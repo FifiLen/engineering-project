@@ -168,7 +168,7 @@ function Loading() {
   const theme = useTheme();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
-      <ActivityIndicator color={theme.accent} />
+      <ActivityIndicator color={theme.accentText} />
     </View>
   );
 }

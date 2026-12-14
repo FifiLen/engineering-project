@@ -32,3 +32,4 @@ export * from './admin/export.js';
 export * from './admin/registry.js';
 export * from './reports.js';
 export * from './charts/index.js';
+export * from './theme.js';

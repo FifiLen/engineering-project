@@ -30,7 +30,7 @@ export default function RulesScreen() {
         </RoundButton>
       </View>
       {!rules ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
       ) : (
         <>
           {rules.title ? (

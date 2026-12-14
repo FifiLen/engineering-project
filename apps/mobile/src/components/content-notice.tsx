@@ -86,7 +86,7 @@ export function ContentNotice({ notice, onDismiss }: { notice: PublicContentSect
             hitSlop={8}
             style={({ pressed }) => ({ alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}
           >
-            <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: '600', color: theme.accentMap }}>{label}</Text>
+            <Text style={{ fontSize: 14, lineHeight: 24, fontWeight: '600', color: theme.accentText }}>{label}</Text>
           </Pressable>
         ) : null}
       </View>

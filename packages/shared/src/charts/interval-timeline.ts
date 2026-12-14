@@ -199,6 +199,9 @@ export function intervalTimeline(input: IntervalTimelineInput): ChartModel {
         width: Math.max(0.5, px(x2 - x1)),
         height: rowHeight,
         fill: CHART_COLORS.status[interval.color],
+        // Obramowanie w kolorze tła oddziela sąsiednie stany, także te o niskim kontraście do tła (ICK U25).
+        stroke: CHART_COLORS.surface,
+        strokeWidth: 1,
         index: i,
       };
       if (interval.color === 'RETIRED') rect.hatch = true;

@@ -48,7 +48,7 @@ export default function ReceiptScreen() {
   const dashed = (key: string) => (
     <View
       key={key}
-      style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: theme.checkbox, marginVertical: 12 }}
+      style={{ borderTopWidth: 1, borderStyle: 'dashed', borderColor: theme.lineStrong, marginVertical: 12 }}
     />
   );
   const sum = (label: string, value: ReactNode, strong?: boolean) => (
@@ -86,7 +86,11 @@ export default function ReceiptScreen() {
   if (!receipt) {
     return (
       <PageScreen title={t('receipt.title')} onBack={back}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        )}
       </PageScreen>
     );
   }

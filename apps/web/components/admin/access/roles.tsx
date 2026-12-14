@@ -229,7 +229,7 @@ export function RoleEditor({ id }: { id?: string }) {
             <span className="hint" aria-live="polite">
               {t('access.roles.pending')}{' '}
               {added.length > 0 && (
-                <b style={{ color: 'var(--accent)' }}>
+                <b style={{ color: 'var(--accent-text)' }}>
                   {t('access.roles.added', { list: added.map(labelOf).join(', ') })}
                 </b>
               )}{' '}

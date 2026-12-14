@@ -44,7 +44,7 @@ export default function ConsentsScreen() {
       }
     >
       <Badge tone="accent">
-        <Text style={{ fontSize: 24, color: theme.accent }}>{t('consents.badge')}</Text>
+        <Text style={{ fontSize: 24, color: theme.accentText }}>{t('consents.badge')}</Text>
       </Badge>
       <Title>{docs.length === 1 && docs[0]!.consentType === 'PRIVACY' ? t('consents.titlePrivacy') : t('consents.title')}</Title>
       <Lead>{t('consents.lead')}</Lead>

@@ -20,8 +20,8 @@ function Illustration() {
         <Rect width="260" height="260" fill={theme.map} />
         <Path d="M0 90 L260 70 M90 0 L110 260 M0 190 L260 170 M200 0 L215 260" stroke={theme.surface} strokeWidth="9" fill="none" />
         <Path d="M0 40 L260 30 M40 0 L50 260 M0 140 L260 125" stroke={theme.bg} strokeWidth="4" fill="none" />
-        <Circle cx="130" cy="130" r="56" fill={theme.accentMap} fillOpacity="0.10" />
-        <Circle cx="130" cy="130" r="12" fill={theme.surface} stroke={theme.accentMap} strokeWidth="4" />
+        <Circle cx="130" cy="130" r="56" fill={theme.accentText} fillOpacity="0.10" />
+        <Circle cx="130" cy="130" r="12" fill={theme.surface} stroke={theme.accentText} strokeWidth="4" />
         <Circle cx="70" cy="100" r="7" fill={theme.ink} stroke={theme.surface} strokeWidth="2.5" />
         <Circle cx="185" cy="160" r="7" fill={theme.ink} stroke={theme.surface} strokeWidth="2.5" />
         <Circle cx="160" cy="70" r="7" fill={theme.ink} stroke={theme.surface} strokeWidth="2.5" />

@@ -27,7 +27,7 @@ export function CardFieldBox({
   flex?: number;
 }) {
   const theme = useTheme();
-  const border = invalid ? theme.danger : focused ? theme.accent : theme.line;
+  const border = invalid ? theme.danger : focused ? theme.accentText : theme.line;
   return (
     <View
       style={[
@@ -91,10 +91,10 @@ export function Radio({ on, disabled }: { on: boolean; disabled?: boolean }) {
       style={[
         styles.radio,
         on
-          ? { borderWidth: 6, borderColor: theme.accent }
+          ? { borderWidth: 6, borderColor: theme.accentText }
           : disabled
-            ? { borderWidth: 1.5, borderColor: theme.line, backgroundColor: theme.readonly }
-            : { borderWidth: 1.5, borderColor: theme.checkbox },
+            ? { borderWidth: 1.5, borderColor: theme.line, backgroundColor: theme.neutralTint }
+            : { borderWidth: 1.5, borderColor: theme.lineStrong },
       ]}
     />
   );
@@ -265,9 +265,9 @@ export function AddRow({ label, onPress, first }: { label: string; onPress: () =
       ]}
     >
       <View style={styles.addIcon}>
-        <Icon name="plus" color={theme.accent} />
+        <Icon name="plus" color={theme.accentText} />
       </View>
-      <Text style={[styles.addText, { color: theme.accent }]}>{label}</Text>
+      <Text style={[styles.addText, { color: theme.accentText }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -343,7 +343,7 @@ export function StatusScreen({
 }) {
   const theme = useTheme();
   const bg = { accent: theme.accentTint, solid: theme.accent, danger: theme.dangerTint }[tone];
-  const fg = { accent: theme.accentMap, solid: '#FFFFFF', danger: theme.danger }[tone];
+  const fg = { accent: theme.accentText, solid: '#FFFFFF', danger: theme.danger }[tone];
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <ScrollView contentContainerStyle={styles.statusContent}>

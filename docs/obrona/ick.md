@@ -84,6 +84,13 @@ Wzór WCAG 2.2 (luminancja względna), wartości z `docs/projekt/tokens.json`. T
 
 Pozostałe pary tekstowe spełniają próg z zapasem. Przykłady: `ink` na `bg` 16,4; `muted` na `surface` 5,11; `warning` na `warningTint` 5,44; biały na `accent` 6,70. Według D7 sprawdzanie przejmie test w `packages/shared`, więc zmiana koloru poniżej progu zatrzyma CI (poprawka w kroku 6).
 
+**Po poprawce (grupa 12, 14 grudnia 2026, [ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md)):**
+- **Źródło i test:** kolory są w `packages/shared/src/theme.ts` (kopia `tokens.json`). Test sprawdza 28 par z rolą (tekst 4,5:1, element interfejsu 3:1) w obu trybach oraz zgodność kopii w `globals.css`.
+- **Tekst akcji:** w trybie ciemnym `accentText` #7A88FF ma 5,74 na `bg`, 5,15 na `surface` i 4,71 na nowym `accentTint` #21264A.
+- **Obramowania pól:** `lineStrong` ma 3,36 i 3,10 w jasnym oraz 3,55 i 3,96 w ciemnym.
+- **Jasne tła:** `muted` na `neutralTint` #F2F2EF ma 4,55, a `danger` na `dangerTint` #FDEFEF 4,88.
+- **Wynik axe:** ponowny przegląd ([`2026-12-14.json`](ick/axe/2026-12-14.json)) nie zgłasza `color-contrast` na żadnej trasie (wcześniej 654 elementy).
+
 ## Automatyczny przegląd (axe-core)
 
 Pełne liczby: [podsumowanie](ick/axe/podsumowanie.md). Najważniejsze wyniki:

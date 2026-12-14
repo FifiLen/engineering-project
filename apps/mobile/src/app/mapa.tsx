@@ -682,13 +682,13 @@ function ParkingMark({ width = 36, height = 26 }: { width?: number; height?: num
         height,
         borderRadius: 7,
         borderWidth: 1.5,
-        borderColor: theme.accentMap,
+        borderColor: theme.accentText,
         backgroundColor: theme.accentTint,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <Text style={{ fontSize: width > 32 ? 13 : 12, fontWeight: '600', color: theme.accentMap }}>
+      <Text style={{ fontSize: width > 32 ? 13 : 12, fontWeight: '600', color: theme.accentText }}>
         {t('map.legend.parkingMark')}
       </Text>
     </View>
@@ -725,8 +725,16 @@ function LegendSheet({ zones }: { zones: ZoneCollection | null }) {
                 borderStyle: type === 'SLOW' ? 'dashed' : 'solid',
                 borderColor: type === 'SLOW' ? theme.warning : theme.danger,
                 backgroundColor: type === 'SLOW' ? theme.warningTint : theme.dangerTint,
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-            />
+            >
+              {type === 'NO_RIDE' && (
+                <Text style={{ fontSize: 16, fontWeight: '600', color: theme.danger }}>
+                  {t('map.legend.noRideMark')}
+                </Text>
+              )}
+            </View>
           )}
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ fontSize: 15, fontWeight: '600', color: theme.ink }}>
@@ -802,7 +810,7 @@ function DestinationCard({
         {result === undefined ? (
           <ActivityIndicator
             accessibilityLabel={t('map.destination.loading')}
-            color={theme.accent}
+            color={theme.accentText}
             style={{ marginTop: 6 }}
           />
         ) : minutes !== null ? (
@@ -958,7 +966,7 @@ function ScooterCard({
         }}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-          {walk && <Icon name="walk" color={theme.accentMap} size={18} strokeWidth={2} />}
+          {walk && <Icon name="walk" color={theme.accentText} size={18} strokeWidth={2} />}
           <Text style={{ fontSize: 14, color: theme.ink, flexShrink: 1 }}>
             {walk && !walk.data && !walk.failed ? t('map.card.walkLoading') : walkText}
           </Text>
@@ -973,7 +981,7 @@ function ScooterCard({
         </SheetText>
         {/* Zgłoszenie z karty hulajnogi bez przejazdu (makieta zgloszenie-z-przejazdu, link pod ceną). */}
         <Pressable accessibilityRole="link" onPress={onReport} hitSlop={8}>
-          <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '500', color: theme.accent }}>
+          <Text style={{ fontSize: 14, lineHeight: 22, fontWeight: '500', color: theme.accentText }}>
             {t('map.card.report')}
           </Text>
         </Pressable>
@@ -1017,7 +1025,7 @@ function ReservationCard({
     <FloatingSheet>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
         <View style={{ gap: 2, flex: 1 }}>
-          <Text style={{ fontSize: 14, fontWeight: '600', color: theme.accentMap }}>{t('map.reservation.label')}</Text>
+          <Text style={{ fontSize: 14, fontWeight: '600', color: theme.accentText }}>{t('map.reservation.label')}</Text>
           <Text
             accessibilityLabel={t('map.reservation.countdown', { time: clock(left) })}
             style={[sheetStyles.bigNumber, { color: theme.ink }]}

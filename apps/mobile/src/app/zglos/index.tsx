@@ -194,13 +194,15 @@ export default function ReportScreen() {
             </View>
             {subject.changeable && (
               <Pressable accessibilityRole="button" onPress={() => setChangeOpen(true)} hitSlop={8}>
-                <Text style={{ fontSize: 16, fontWeight: '500', color: theme.accent }}>{t('tickets.form.change')}</Text>
+                <Text style={{ fontSize: 16, fontWeight: '500', color: theme.accentText }}>
+                  {t('tickets.form.change')}
+                </Text>
               </Pressable>
             )}
           </View>
         </ListGroup>
       ) : !error && !changeOpen ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />
+        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
       ) : null}
 
       <View style={{ gap: 12 }}>
@@ -302,7 +304,7 @@ export default function ReportScreen() {
               borderRadius: 16,
               borderWidth: 1.5,
               borderStyle: 'dashed',
-              borderColor: theme.checkbox,
+              borderColor: theme.lineStrong,
               alignItems: 'center',
               justifyContent: 'center',
               gap: 4,
@@ -394,7 +396,7 @@ function DescriptionField({ label, value, onChange }: { label: string; value: st
         minHeight: 96,
         borderRadius: 16,
         borderWidth: focused ? 1.5 : 1,
-        borderColor: focused ? theme.accent : theme.line,
+        borderColor: focused ? theme.accentText : theme.line,
         backgroundColor: theme.surface,
         paddingVertical: 14,
         paddingHorizontal: 16,
@@ -503,9 +505,9 @@ function ScooterChooser({
                   </Text>
                 </View>
                 {busy === h.id ? (
-                  <ActivityIndicator color={theme.accent} />
+                  <ActivityIndicator color={theme.accentText} />
                 ) : (
-                  <Icon name="chevron" color={theme.checkbox} size={18} />
+                  <Icon name="chevron" color={theme.lineStrong} size={18} />
                 )}
               </Pressable>
             ))}

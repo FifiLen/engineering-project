@@ -48,7 +48,11 @@ export default function TicketScreen() {
   if (!ticket) {
     return (
       <PageScreen title={t('tickets.details.loading')} onBack={back}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        )}
       </PageScreen>
     );
   }
@@ -86,7 +90,7 @@ export default function TicketScreen() {
           {refund && (
             <View style={[refundRow, { borderColor: theme.line }]}>
               <Text style={{ flex: 1, fontSize: 15, color: theme.muted }}>{t('tickets.details.refund')}</Text>
-              <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accent }}>
+              <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accentText }}>
                 {t('tickets.details.refundValue', { amount: formatPln(refund.amount) })}
               </Text>
             </View>
@@ -98,7 +102,7 @@ export default function TicketScreen() {
               style={({ pressed }) => [refundRow, { borderColor: theme.line, opacity: pressed ? 0.7 : 1 }]}
             >
               <Text style={{ flex: 1, fontSize: 15, color: theme.ink }}>{t('tickets.details.correction')}</Text>
-              <Icon name="chevron" color={theme.checkbox} size={18} />
+              <Icon name="chevron" color={theme.lineStrong} size={18} />
             </Pressable>
           )}
         </ListGroup>
@@ -125,7 +129,7 @@ export default function TicketScreen() {
                 ? t('tickets.details.rideValue', { number: rental.number, when: shortDayTime(rental.endedAt) })
                 : t('tickets.rentalNumber', { number: rental.number })}
             </Text>
-            <Icon name="chevron" color={theme.checkbox} size={18} />
+            <Icon name="chevron" color={theme.lineStrong} size={18} />
           </Pressable>
         )}
         <Text
@@ -174,7 +178,7 @@ export default function TicketScreen() {
                     height: 12,
                     borderRadius: 6,
                     marginTop: 4,
-                    backgroundColor: i === 0 ? theme.ink : theme.checkbox,
+                    backgroundColor: i === 0 ? theme.ink : theme.lineStrong,
                   }}
                 />
                 {!last && <View style={{ width: 1.5, flex: 1, backgroundColor: theme.line }} />}

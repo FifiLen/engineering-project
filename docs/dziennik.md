@@ -2795,3 +2795,65 @@ Q6 zaliczony 3/3, bez `5xx`, `429` i błędów połączeń. API zużywa średnio
 2. `pnpm db:with hulajnogi_load pnpm load:run q6` przy `api-load` i `simulator-load`, zestawienie `pnpm load:report`.
 
 **Następny krok:** grupa 12, kolory, kontrast i test tokenów interfejsu (U1, U9, U25, ADR 0087).
+
+## Iteracja 9: grupa 12 poprawek, kolory, kontrast i test tokenów interfejsu (14 grudnia 2026)
+
+Krok 6 planu, grupa 12: ustalenia ICK U1 (wysokie), U9 (średnie) i U25 (niskie, ten sam test), decyzja w [ADR 0087](adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md), makiety `35-poprawki-jakosci/panel-ciemny-tekst-akcji` i `mobile-ciemny-tekst-akcji`.
+
+**Co powstało**
+- **Jedno źródło kolorów:** `UI_COLORS` w `packages/shared/src/theme.ts` to kopia `color.light` i `color.dark` z `tokens.json`, a oba tryby mają te same nazwy.
+  - Aplikacja bierze kolory wprost z shared (`apps/mobile/src/theme/tokens.ts` dokłada tylko kolory własne: szkło, aparat, przycisk grafitowy).
+  - Panel i strona mają kopię w zmiennych `globals.css`.
+  - Kolory spoza tokenów (`--checkbox`, `--neutral-tint`, `accentMap`, `checkbox`, `readonly`) zniknęły.
+- **Nowe tokeny:**
+  - `accentText`: jasny `#2B3FF5`, ciemny `#7A88FF`. Zastępuje `accentOnDark` i `accentMap`.
+  - `lineStrong`: jasny `#8A8C93`, ciemny `#737781`.
+  - `neutralTint` w obu trybach.
+  - Tryb ciemny ma też `accentPressed`, `accentTint` `#21264A`, `warningTint` i `dangerTint` (wcześniej tylko w CSS panelu, z innymi wartościami w aplikacji).
+  - Jasne `dangerTint` to `#FDEFEF`, a `neutralTint` `#F2F2EF`.
+- **Test kontrastu** (`theme.test.ts`, D7 planu):
+  - 28 par z rolą (tekst 4,5:1, element interfejsu 3:1) sprawdzanych w obu trybach;
+  - wzór WCAG 2.2 sprawdzony na wartościach z przeglądu;
+  - zgodność z `tokens.json` i ze zmiennymi `globals.css` (także brak zmiennych spoza tokenów).
+
+  Nowe połączenie tekstu z tłem to wpis w `CONTRAST_PAIRS`.
+- **Panel i strona:**
+  - **Kolor akcji:** 106 deklaracji z `--accent` przeszło na `--accent-text`. To kolor tekstu, obwódki fokusu, obramowania wybranego elementu, `accent-color` pól wyboru i drobne wskaźniki: kropka „Na żywo”, kursor kodu, kroki logowania, pasek postępu wydruku, kropki osi czasu. Tła przycisków, znak marki, przełącznik włączony i zaznaczone pole wyboru z białym znakiem zostały kobaltowe.
+  - **Obramowania pól:** 17 rodzajów pól (wyszukiwanie, pola, listy wyboru, pole kodu, edytory, pole z przedrostkiem, pole mediów) dostało obramowanie `--line-strong`, a wyłączone przełączniki tor `--line-strong`.
+  - **Pojedyncze kolory:** „bez zmian” w nowej wersji cennika i numery wierszy edytora są w `--muted`, a wyłączony wskaźnik widoczności FAQ ma tekst `--muted` z przerywanym obramowaniem `--line-strong`.
+- **Aplikacja:**
+  - **Kolor akcji:** tekst, wskaźniki ładowania, obramowanie pola w fokusie, zaznaczona metoda płatności, kursor kodu i pasek kroków używają `theme.accentText`.
+  - **Mapa:** strefy, trasy i znaczniki używają `accentText` zamiast `accentMap` (te same wartości).
+  - **Pola i przełączniki:** pola wyboru, strzałki list i wyłączony przełącznik mają `lineStrong`.
+- **Wykres stanów floty (U25):** odcinki osi czasu stanów mają obramowanie 1 px w kolorze tła (`surface`, w panelu `var(--surface)`), więc sąsiednie stany o niskim kontraście są rozdzielone. Pasek udziałów na pulpicie miał już odstęp 2 px.
+- **Strefa zakazu na mapie aplikacji (U25):** znak „×” w strefie (od przybliżenia 14, jak „P” parkowania) i w legendzie, więc zakaz nie różni się od parkowania tylko kolorem.
+- **Design system:** zasady 5 i 6, pole tekstowe, przełącznik i strefy na mapie opisują nowe tokeny.
+
+**Przegląd** (`pnpm db:with hulajnogi_history pnpm a11y:scan`, 242 trasy w dwóch trybach, wynik `docs/obrona/ick/axe/2026-12-14.json`):
+
+| `color-contrast` | 13 grudnia | 14 grudnia |
+|---|---|---|
+| panel, tryb jasny | 23 trasy, 127 elementów | 0 |
+| panel, tryb ciemny | 74 trasy, 481 elementów | 0 |
+| strona, tryb ciemny | 6 tras, 8 elementów | 0 |
+| aplikacja, oba tryby | 15 tras, 38 elementów | 0 |
+
+Trasy panelu bez żadnych naruszeń: w trybie jasnym 35 → 50, w ciemnym 3 → 49. `podsumowanie.md` zostaje z 13 grudnia jako dowód przeglądu ICK, a zestawienie po wszystkich grupach interfejsu powstanie po grupie 15.
+
+**Uściślenia przy wdrożeniu**
+- **Szkło nad aparatem:** pierwszy przegląd po zmianie zostawił „podpis na karcie hulajnogi 3,4:1” z ICK i dwa podobne miejsca. Przyczyną nie była karta, tylko szklany arkusz nad ciemnym podglądem aparatu (`/skan`, `/hulajnoga/{numer}`, `/zdjecie/{id}`). Tło wychodziło `#D3D3D1`, a `muted` miało na nim 3,4:1. `FloatingSheet onCamera` ma tam pełne tło `bg`.
+- **Odstępstwo od ADR (szare pigułki):** ADR przewidywał tło `surface`. Zamiast tego `neutralTint` jest jaśniejszy (`#F2F2EF`, `muted` 4,55:1), więc pigułka dalej wygląda jak pigułka na białym wierszu. Wynik jest ten sam: para jest w teście i spełnia próg.
+- **Pigułki filtrów:** zostają z obramowaniem `line`, jak na makiecie `panel-ciemny-tekst-akcji`. To przyciski z tekstem, więc WCAG 1.4.11 nie wymaga ich obramowania.
+- **`accentTint` w aplikacji:** makieta `mobile-ciemny-tekst-akcji` podaje `#252A4A`, a aplikacja używa `#21264A` jak panel (ADR 0087, 4,71:1 zamiast 4,50:1).
+- **Elementy wyłączone:** dawne `--checkbox` przeszło w całości na `--line-strong`, także dla wyłączonych przycisków narzędzi. WCAG nie wymaga kontrastu elementów wyłączonych, a różnica wobec aktywnych (`ink`) zostaje wyraźna.
+- **Mapy i legendy stref w panelu:** wypełnienia i linie stref zostają w kolorach z mapy, bo to grafika z legendą tekstową. Etykiety strefy zakazu na mapie panelu mają jaśniejsze tło `#FDEFEF`, jak `dangerTint`.
+- **Inne reguły w porównaniu:** 13 grudnia `/mapa` i `/zablokowane` w aplikacji zatrzymały się na nakładce błędu Expo, stąd wtedy `html-has-lang`, `landmark-one-main`, `svg-img-alt` i inne. Teraz ekrany się wyświetlają, więc tych naruszeń nie ma. Za to `/mapa` pokazuje znane `label-content-name-mismatch` („Strefy”, U26, grupa 14). Nowe `aria-progressbar-name` (4 trasy w trybie jasnym) to wskaźnik ładowania bez nazwy, uchwycony przed odpowiedzią API. Problem istniał wcześniej i należy do grupy 15 (role ARIA).
+
+**Testy:** pełny przebieg 1062 testów (shared 172 z nowymi testami tokenów i kontrastu oraz obramowaniem odcinków osi czasu, core 344, simulator 54, db 136, api 356), lint i typecheck przechodzą.
+
+**Scenariusz demo**
+1. Panel w trybie ciemnym systemu: Flota → Komendy. Odnośniki, pigułki „Potwierdzona”, aktywna pozycja menu i pole wyszukiwania jak na planszy `panel-ciemny-tekst-akcji`.
+2. Aplikacja w trybie ciemnym: Portfel, „Dodaj metodę płatności” i zaznaczona karta w `#7A88FF`.
+3. Zmiana `muted` w `tokens.json` i `theme.ts` na `#8A8C93` → `pnpm --filter @hulajnogi/shared test` zgłasza pary poniżej progu.
+
+**Następny krok:** grupa 13, przejazd i komendy (U2, U3, U4, U8).

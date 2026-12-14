@@ -69,7 +69,7 @@ export default function PaymentScreen() {
   if (!payment) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, padding: 24, paddingTop: 80 }}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator color={theme.accent} />}
+        {error ? <ErrorBox message={error} /> : <ActivityIndicator color={theme.accentText} />}
       </View>
     );
   }
@@ -167,7 +167,7 @@ export default function PaymentScreen() {
             first
             label={topup ? t('payment.topup') : t('payment.amount')}
             value={topup ? signedPln(payment.amount) : pln(payment.amount)}
-            color={topup ? theme.accentMap : undefined}
+            color={topup ? theme.accentText : undefined}
           />
           <ValueRow label={t('payment.method')} value={methodText} />
           <ValueRow label={t('payment.date')} value={dayTime(payment.updatedAt)} />

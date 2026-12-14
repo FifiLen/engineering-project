@@ -202,7 +202,9 @@ export function CardStartSheet({
                   onPress={() => setPicking(true)}
                   hitSlop={8}
                 >
-                  <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accent }}>{t('cardStart.change')}</Text>
+                  <Text style={{ fontSize: 15, fontWeight: '500', color: theme.accentText }}>
+                    {t('cardStart.change')}
+                  </Text>
                 </Pressable>
               ) : undefined
             }

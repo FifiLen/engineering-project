@@ -9,7 +9,7 @@ dialog.end-dialog.lx-dialog {
 }
 .lx-icon {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .lx-section {
   display: flex;
@@ -64,7 +64,7 @@ dialog.end-dialog.lx-dialog {
   color: var(--danger);
 }
 .notice.info .ic {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .lx-notice b {
   display: block;
@@ -321,12 +321,12 @@ dialog.end-dialog .actions {
   gap: 8px;
   height: 44px;
   padding: 0 12px 0 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 14px;
   background: var(--surface);
 }
 .tm-picker-input:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .tm-picker-input input {
   flex: 1;
@@ -405,7 +405,7 @@ dialog.end-dialog .actions {
   outline: none;
 }
 .tl-target:focus-visible {
-  stroke: var(--accent);
+  stroke: var(--accent-text);
   stroke-width: 2;
 }
 .tl-tip {

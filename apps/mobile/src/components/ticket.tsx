@@ -19,7 +19,7 @@ export function StatusChip({ status }: { status: TicketStatus }) {
         gap: 4,
         backgroundColor: resolved ? theme.surface : theme.line,
         borderWidth: resolved ? 1 : 0,
-        borderColor: theme.checkbox,
+        borderColor: theme.lineStrong,
       }}
     >
       {resolved && <Icon name="check" color={theme.ink} size={12} strokeWidth={2.6} />}

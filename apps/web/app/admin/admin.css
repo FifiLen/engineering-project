@@ -69,7 +69,7 @@
 }
 .nav-item[aria-current='page'] {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 600;
 }
 .nav-badge {
@@ -176,14 +176,14 @@
   text-decoration: none;
 }
 .btn:hover {
-  border-color: var(--checkbox);
+  border-color: var(--line-strong);
 }
 .btn:focus-visible,
 .chip:focus-visible,
 .nav-item:focus-visible,
 .page-btn:focus-visible,
 .th-sort:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .btn:disabled {
@@ -227,7 +227,7 @@
   height: 36px;
   border-radius: 18px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -244,7 +244,7 @@
   width: 100%;
 }
 .search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .chip {
   height: 36px;
@@ -287,7 +287,7 @@
   padding: 0 6px 0 12px;
   border-radius: 15px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -314,7 +314,7 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: none;
   background: none;
   border: none;
@@ -383,7 +383,7 @@
 .cb {
   width: 18px;
   height: 18px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
   cursor: pointer;
   margin: 0;
 }
@@ -401,7 +401,7 @@
 }
 .pill.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pill.muted {
   color: var(--muted);
@@ -490,7 +490,7 @@
   padding: 0 12px 0 14px;
   border-radius: 18px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -727,7 +727,7 @@ fieldset.filter legend {
 .input {
   height: 46px;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   padding: 0 14px;
   font: inherit;
@@ -743,7 +743,7 @@ textarea.input {
 }
 .input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .input[aria-invalid='true'] {
   border: 1.5px solid var(--danger);
@@ -772,7 +772,7 @@ textarea.input {
 .switch input {
   width: 40px;
   height: 24px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .banner {
   display: flex;
@@ -888,10 +888,10 @@ dialog.confirm .actions {
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .live-dot.off {
-  background: var(--checkbox);
+  background: var(--line-strong);
 }
 .map-top .chip {
   box-shadow: 0 2px 8px rgba(22, 24, 29, 0.06);
@@ -1082,7 +1082,7 @@ dialog.confirm .actions {
   height: 40px;
   border-radius: 10px;
   background: #ffffff;
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1142,7 +1142,7 @@ dialog.confirm .actions {
 .auth-field {
   height: 60px;
   border-radius: 16px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   display: flex;
   flex-direction: column;
@@ -1150,7 +1150,7 @@ dialog.confirm .actions {
   padding: 0 16px;
 }
 .auth-field:focus-within {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .auth-field.readonly {
   background: var(--map);
@@ -1179,7 +1179,7 @@ dialog.confirm .actions {
 .auth-check input {
   width: 20px;
   height: 20px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .auth-cta {
   margin-top: 24px;
@@ -1201,7 +1201,7 @@ dialog.confirm .actions {
   cursor: default;
 }
 .auth-cta:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .auth-note {
@@ -1236,7 +1236,7 @@ dialog.confirm .actions {
   margin-bottom: 24px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   background: none;
   border: none;
   padding: 0;
@@ -1255,7 +1255,7 @@ dialog.confirm .actions {
   background: var(--line);
 }
 .auth-steps i.on {
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .code-input {
   position: relative;
@@ -1275,7 +1275,7 @@ dialog.confirm .actions {
   height: 60px;
   border-radius: 16px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1283,7 +1283,7 @@ dialog.confirm .actions {
   font-weight: 500;
 }
 .code-cell.focus {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .code-cell.bad {
   border: 1.5px solid var(--danger);
@@ -1292,7 +1292,7 @@ dialog.confirm .actions {
   width: 2px;
   height: 26px;
   border-radius: 1px;
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .totp-card {
   display: flex;
@@ -1353,7 +1353,7 @@ dialog.confirm .actions {
 }
 .auth-reqs li.ok .dot {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 @media (max-width: 960px) {
   .auth-side {
@@ -1413,10 +1413,10 @@ dialog.confirm .actions {
   border-radius: 4px;
   margin-top: 6px;
   flex-shrink: 0;
-  background: var(--checkbox);
+  background: var(--line-strong);
 }
 .history .dot.recent {
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .person {
   display: flex;
@@ -1502,7 +1502,7 @@ dialog.confirm .actions {
   width: 18px;
   height: 18px;
   margin-top: 2px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .option-row .grow {
   flex: 1;
@@ -1578,7 +1578,7 @@ dialog.confirm .actions {
   color: var(--ink);
 }
 .perm.added {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .perm.removed {
   border: 1.5px dashed var(--danger);
@@ -1587,7 +1587,7 @@ dialog.confirm .actions {
   width: 16px;
   height: 16px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .perm-bar {
   display: inline-flex;
@@ -1661,7 +1661,7 @@ dialog.confirm .actions {
   width: 18px;
   height: 18px;
   margin-top: 2px;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .radio-option small {
   display: block;
@@ -1705,7 +1705,7 @@ dialog.confirm .dialog-fields {
 }
 .doc-item[aria-current='page'] {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .editor {
   display: grid;
@@ -1764,7 +1764,7 @@ dialog.confirm .dialog-fields {
 }
 .check-list svg {
   flex-shrink: 0;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .link-box {
   display: flex;
@@ -1914,7 +1914,7 @@ dialog.confirm .dialog-fields {
   background: var(--ink);
 }
 .timeline .dot.muted {
-  background: var(--checkbox);
+  background: var(--line-strong);
 }
 .timeline .dot.warn {
   background: var(--warning);
@@ -1923,7 +1923,7 @@ dialog.confirm .dialog-fields {
   background: var(--danger);
 }
 .timeline .dot.accent {
-  background: var(--accent);
+  background: var(--accent-text);
   box-shadow: 0 0 0 4px var(--accent-tint);
 }
 .timeline .line {
@@ -2144,7 +2144,7 @@ dialog.confirm .dialog-fields {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--accent-text);
   font-weight: 500;
 }
 .live::before {
@@ -2152,13 +2152,13 @@ dialog.confirm .dialog-fields {
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .live.off {
   color: var(--muted);
 }
 .live.off::before {
-  background: var(--checkbox);
+  background: var(--line-strong);
 }
 .map-legend {
   right: 14px;
@@ -2296,7 +2296,7 @@ dialog.confirm .dialog-fields {
   font-weight: 600;
 }
 a.person-link .name {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .av.big {
   width: 44px;
@@ -2459,7 +2459,7 @@ dialog.end-dialog .actions {
   height: 38px;
   border-radius: 19px;
   background: var(--bg);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -2467,7 +2467,7 @@ dialog.end-dialog .actions {
   color: var(--muted);
 }
 .zl-search:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--surface);
 }
 .zl-search input {
@@ -2544,7 +2544,7 @@ dialog.end-dialog .actions {
   height: 34px;
   border-radius: 17px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -2563,7 +2563,7 @@ dialog.end-dialog .actions {
   cursor: pointer;
 }
 .zl-select select:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 4px;
   border-radius: 4px;
 }
@@ -2610,7 +2610,7 @@ button.zi.sel:hover {
   background: var(--accent-tint);
 }
 .zi:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
 }
 .zi .ico {
@@ -2628,7 +2628,7 @@ button.zi.sel:hover {
 }
 .zi.draft .ico {
   background: var(--surface);
-  border: 1.5px dashed var(--accent);
+  border: 1.5px dashed var(--accent-text);
 }
 .zi .tx {
   display: flex;
@@ -2750,7 +2750,7 @@ button.zi.sel:hover {
   cursor: default;
 }
 .zm-tool:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 1px;
 }
 .zm-sep {
@@ -2883,7 +2883,7 @@ button.zi.sel:hover {
   color: #8f5500;
 }
 .zone-label.no_ride {
-  background: #fbe3e3;
+  background: #fdefef;
   color: #c62f2f;
 }
 .zone-label.service_area {
@@ -2969,7 +2969,7 @@ button.zi.sel:hover {
   background: var(--accent-tint);
 }
 .zc-notice.info .ic {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .zc-notice.danger {
   background: var(--danger-tint);
@@ -3040,7 +3040,7 @@ button.zi.sel:hover {
   color: #9a9ca1;
 }
 .zc-seg button:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
 }
 .zc-affix {
   position: relative;
@@ -3061,7 +3061,7 @@ button.zi.sel:hover {
 .zc-boundary {
   height: 44px;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -3079,10 +3079,10 @@ button.zi.sel:hover {
   color: var(--danger);
 }
 .zc-boundary.focus {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .zc-boundary.focus > svg:first-child {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .zc-boundary .num-text {
   overflow: hidden;
@@ -3125,7 +3125,7 @@ button.zi.sel:hover {
   width: 44px;
   height: 26px;
   border-radius: 13px;
-  background: var(--line);
+  background: var(--line-strong);
   position: relative;
   flex-shrink: 0;
   margin: 0;
@@ -3155,7 +3155,7 @@ button.zi.sel:hover {
   cursor: default;
 }
 .zc-toggle:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .zc-stats {
@@ -3286,7 +3286,7 @@ dialog.zone-dialog .end-icon.warn {
   align-items: center;
 }
 .notice.info .ic {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .notice.info > span:last-child {
   padding-top: 0;
@@ -3507,7 +3507,7 @@ dialog.zone-dialog .end-icon.warn {
   background: var(--accent-tint);
 }
 .ver:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
 }
 .ver-top {
   display: flex;
@@ -3680,7 +3680,7 @@ dialog.zone-dialog .end-icon.warn {
   padding: 0 8px;
   border-radius: 10px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 11px;
   font-weight: 600;
   margin-left: 6px;
@@ -3704,7 +3704,7 @@ dialog.zone-dialog .end-icon.warn {
   pointer-events: none;
 }
 .input.changed {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .input.changed[aria-invalid='true'] {
   border-color: var(--danger);
@@ -3745,7 +3745,7 @@ dialog.zone-dialog .end-icon.warn {
   color: var(--muted);
 }
 .cmp .same {
-  color: #9a9ca1;
+  color: var(--muted);
 }
 .cmp .new {
   font-weight: 600;
@@ -3904,7 +3904,7 @@ dialog.end-dialog.money-dialog.wide {
 }
 .end-icon.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .money-row {
   display: grid;
@@ -4060,7 +4060,7 @@ dialog.end-dialog.towing-dialog textarea.input {
   width: 20px;
   height: 20px;
   border-radius: 6px;
-  border: 1.5px solid var(--checkbox);
+  border: 1.5px solid var(--line-strong);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -4077,17 +4077,17 @@ dialog.end-dialog.towing-dialog textarea.input {
   cursor: pointer;
 }
 .towing-fee.on {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .towing-fee.on .cbx {
   background: var(--accent);
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .towing-fee .cbx {
   margin-top: 1px;
 }
 .towing-fee:focus-within {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .towing-fee .strong {
@@ -4223,7 +4223,7 @@ dialog.end-dialog.towing-dialog textarea.input {
   color: var(--ink);
 }
 .att-item:hover .strong {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .att-item .grow {
   flex-grow: 1;
@@ -4484,7 +4484,7 @@ button.tab {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
 }
 .stat-grid {
@@ -4629,7 +4629,7 @@ dialog.end-dialog.task-dialog textarea.input {
   min-width: 0;
 }
 .mycard.on {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
 }
 .mycard-pills {
   display: flex;
@@ -4853,11 +4853,11 @@ dialog.end-dialog.task-dialog textarea.input {
   font: inherit;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
   cursor: pointer;
 }
 .link-btn:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: 2px;
 }
 .search.narrow {
@@ -4970,7 +4970,7 @@ dialog.end-dialog.stock-dialog {
   background: var(--accent-tint);
 }
 .tpl:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
 }
 .tpl-top {
   display: flex;
@@ -4994,7 +4994,7 @@ dialog.end-dialog.stock-dialog {
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-text);
   margin-left: auto;
 }
 .tpl-title {
@@ -5070,7 +5070,7 @@ dialog.end-dialog.stock-dialog {
 .code-editor {
   position: relative;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   padding: 10px 0;
   font-family: ui-monospace, 'SF Mono', Menlo, monospace;
@@ -5079,7 +5079,7 @@ dialog.end-dialog.stock-dialog {
   color: var(--ink);
 }
 .code-editor:focus-within {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   padding: 9.5px 0;
 }
 .code-editor.invalid,
@@ -5100,7 +5100,7 @@ dialog.end-dialog.stock-dialog {
   width: 34px;
   text-align: right;
   padding-right: 12px;
-  color: #b0b2b6;
+  color: var(--muted);
   flex-shrink: 0;
   user-select: none;
 }
@@ -5115,7 +5115,7 @@ dialog.end-dialog.stock-dialog {
   flex: 1 1 0;
 }
 .ce-p {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .ce-k {
   color: var(--warning);
@@ -5173,7 +5173,7 @@ dialog.end-dialog.stock-dialog {
 .mini-select {
   height: 32px;
   border-radius: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   color: var(--ink);
   padding: 0 10px;
@@ -5189,7 +5189,7 @@ dialog.end-dialog.stock-dialog {
 .mini:focus,
 .mini-select:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .qc {
   height: 26px;
@@ -5415,14 +5415,14 @@ dialog.end-dialog.stock-dialog {
   grid-column: 1 / span 2;
 }
 .sc:has(input:checked) {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   padding: 9.5px 11.5px;
 }
 .sc input {
   width: 18px;
   height: 18px;
   margin: 7px 0 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
   flex-shrink: 0;
 }
 .sc .ic2 {
@@ -5484,7 +5484,7 @@ dialog.end-dialog.stock-dialog {
 .picker-box {
   height: 44px;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   background: var(--surface);
   display: flex;
   align-items: center;
@@ -5494,7 +5494,7 @@ dialog.end-dialog.stock-dialog {
   min-width: 0;
 }
 .picker-box:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .picker-input {
   border: none;
@@ -5685,7 +5685,7 @@ dialog.end-dialog.stock-dialog {
   font-weight: 600;
 }
 .ct-seg button:disabled {
-  color: var(--checkbox);
+  color: var(--line-strong);
   cursor: default;
 }
 .ct-seg button[aria-checked='true']:disabled {
@@ -5719,7 +5719,7 @@ dialog.end-dialog.stock-dialog {
   line-height: 1.55;
 }
 .ct-md a {
-  color: var(--accent);
+  color: var(--accent-text);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
@@ -5781,13 +5781,13 @@ dialog.end-dialog.stock-dialog {
   gap: 8px;
 }
 .md-box {
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 14px;
   overflow: hidden;
   background: var(--surface);
 }
 .md-box:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .md-box.invalid,
 .md-box.invalid:focus-within {
@@ -5816,7 +5816,7 @@ dialog.end-dialog.stock-dialog {
   background: var(--bg);
 }
 .md-tool:disabled {
-  color: var(--checkbox);
+  color: var(--line-strong);
   cursor: default;
 }
 .md-allowed {
@@ -5854,7 +5854,7 @@ dialog.end-dialog.stock-dialog {
   padding: 0 14px;
 }
 .md-m {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .md-input {
   position: absolute;
@@ -5930,7 +5930,7 @@ dialog.end-dialog.stock-dialog {
   align-items: center;
   gap: 10px;
   padding-left: 18px;
-  color: var(--checkbox);
+  color: var(--line-strong);
 }
 .ct-ipos .num {
   color: var(--ink);
@@ -5959,7 +5959,7 @@ dialog.end-dialog.stock-dialog {
   align-items: center;
   gap: 14px;
   padding: 10px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   border-radius: 16px;
   min-width: 0;
 }
@@ -5983,16 +5983,16 @@ dialog.end-dialog.stock-dialog {
   cursor: pointer;
 }
 .ct-iconsel button[aria-checked='true'] {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .rico {
   width: 32px;
   height: 32px;
   border-radius: 16px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6010,7 +6010,7 @@ dialog.end-dialog.stock-dialog {
   border-top: 1px solid var(--line);
 }
 .ct-item.open {
-  border: 1.5px solid var(--accent);
+  border: 1.5px solid var(--accent-text);
   border-radius: 16px;
   margin: 8px 0;
   padding: 0 14px 14px;
@@ -6025,7 +6025,7 @@ dialog.end-dialog.stock-dialog {
   min-height: 56px;
 }
 .ct-item .handle {
-  color: var(--checkbox);
+  color: var(--line-strong);
   cursor: grab;
   display: inline-flex;
 }
@@ -6136,7 +6136,7 @@ dialog.end-dialog.stock-dialog {
   font-size: 12px;
 }
 .ct-pv-no {
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 18px;
   width: 18px;
 }
@@ -6219,8 +6219,8 @@ dialog.end-dialog.stock-dialog {
 }
 .ct-vis.off {
   background: transparent;
-  color: var(--checkbox);
-  border: 1px dashed var(--line);
+  color: var(--muted);
+  border: 1px dashed var(--line-strong);
 }
 .ct-row-arrows {
   display: inline-flex;
@@ -6232,7 +6232,7 @@ dialog.end-dialog.stock-dialog {
   opacity: 1;
 }
 .row .handle {
-  color: var(--checkbox);
+  color: var(--line-strong);
   cursor: grab;
   display: inline-flex;
 }
@@ -6343,7 +6343,7 @@ dialog.end-dialog.stock-dialog {
 .ct-prefix {
   height: 46px;
   border-radius: 14px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-strong);
   display: flex;
   align-items: center;
   padding: 0 14px;
@@ -6359,7 +6359,7 @@ dialog.end-dialog.stock-dialog {
   min-width: 0;
 }
 .ct-prefix:focus-within {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 .ct-info {
   display: flex;
@@ -6373,7 +6373,7 @@ dialog.end-dialog.stock-dialog {
   color: var(--ink);
 }
 .ct-info svg {
-  color: var(--accent);
+  color: var(--accent-text);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -6397,7 +6397,7 @@ dialog.end-dialog.stock-dialog {
   cursor: pointer;
 }
 .mcard.on {
-  border: 2px solid var(--accent);
+  border: 2px solid var(--accent-text);
   padding: 5px;
   box-shadow: 0 0 0 3px var(--accent-tint);
 }
@@ -6561,7 +6561,7 @@ dialog.ct-dialog::backdrop {
   height: 44px;
   border-radius: 22px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6583,7 +6583,7 @@ dialog.ct-dialog::backdrop {
   flex: 1;
 }
 .ct-drop {
-  border: 1.5px dashed var(--checkbox);
+  border: 1.5px dashed var(--line-strong);
   border-radius: 16px;
   background: var(--bg);
   padding: 14px 16px;
@@ -6593,7 +6593,7 @@ dialog.ct-dialog::backdrop {
   font-size: 13px;
 }
 .ct-drop.on {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   background: var(--accent-tint);
 }
 .ct-drop .grow {
@@ -6666,7 +6666,7 @@ dialog.ct-dialog::backdrop {
   height: 20px;
   border-radius: 10px;
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -6821,7 +6821,7 @@ dialog.ct-dialog::backdrop {
   gap: 5px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pr-missing {
   display: flex;
@@ -6926,7 +6926,7 @@ dialog.pr-dialog::backdrop {
 }
 .pr-dlg-ic.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pr-dlg-ic.danger {
   background: var(--danger-tint);
@@ -6958,7 +6958,7 @@ dialog.pr-dialog::backdrop {
   width: 20px;
   height: 20px;
   margin: 1px 0 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
   flex-shrink: 0;
 }
 .pr-choice-name {
@@ -7004,7 +7004,7 @@ dialog.pr-dialog::backdrop {
   width: 20px;
   height: 20px;
   margin: 0;
-  accent-color: var(--accent);
+  accent-color: var(--accent-text);
 }
 .pr-param {
   display: flex;
@@ -7061,7 +7061,7 @@ dialog.pr-dialog::backdrop {
 }
 .pr-state-ic.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pr-state-ic.danger {
   background: var(--danger-tint);
@@ -7071,7 +7071,7 @@ dialog.pr-dialog::backdrop {
   width: 22px;
   height: 22px;
   background: var(--surface);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pr-state-ic.white.danger {
   color: var(--danger);
@@ -7092,7 +7092,7 @@ dialog.pr-dialog::backdrop {
   height: 22px;
   border-radius: 11px;
   border: 3px solid var(--accent-tint);
-  border-top-color: var(--accent);
+  border-top-color: var(--accent-text);
   flex-shrink: 0;
   animation: pr-spin 0.9s linear infinite;
 }
@@ -7111,7 +7111,7 @@ dialog.pr-dialog::backdrop {
   display: block;
   height: 100%;
   width: 90%;
-  background: var(--accent);
+  background: var(--accent-text);
   border-radius: 3px;
   animation: pr-bar 12s cubic-bezier(0.1, 0.7, 0.3, 1) both;
 }
@@ -7430,7 +7430,7 @@ dialog.pr-dialog::backdrop {
   border-top-color: transparent;
 }
 .pr-vrow:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--accent-text);
   outline-offset: -2px;
   border-radius: 14px;
 }
@@ -7478,7 +7478,7 @@ dialog.pr-dialog::backdrop {
 }
 .pr-ok.accent {
   background: var(--accent-tint);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 .pr-ok.warn {
   background: var(--warning-tint);
@@ -7610,7 +7610,7 @@ dialog.pr-dialog::backdrop {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -7619,7 +7619,7 @@ dialog.pr-dialog::backdrop {
   width: 8px;
   height: 8px;
   border-radius: 4px;
-  background: var(--accent);
+  background: var(--accent-text);
 }
 .pr-actions-cell {
   display: flex;

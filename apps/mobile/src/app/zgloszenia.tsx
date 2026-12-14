@@ -62,7 +62,7 @@ export default function TicketsScreen() {
     <PageScreen title={t('tickets.list.title')} onBack={back} footer={report}>
       {error && <ErrorBox message={error} />}
       {!items ? (
-        !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accent} />
+        !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
       ) : (
         <>
           <ListGroup>
@@ -105,7 +105,7 @@ export default function TicketsScreen() {
                       {categoryList(item.categories)}
                     </Text>
                     {item.hasUnreadReply && (
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentMap }} />
+                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentText }} />
                     )}
                     <StatusChip status={item.status} />
                   </View>
@@ -117,7 +117,7 @@ export default function TicketsScreen() {
                     })}
                   </Text>
                 </View>
-                <Icon name="chevron" color={theme.checkbox} size={18} />
+                <Icon name="chevron" color={theme.lineStrong} size={18} />
               </Pressable>
             ))}
           </ListGroup>

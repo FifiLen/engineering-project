@@ -164,7 +164,7 @@ export function ZoneList({
         {draftPoints !== null && (
           <div className="zi draft sel" aria-current="true">
             <span className="ico">
-              <PolygonIcon size={15} style={{ color: 'var(--accent)' }} />
+              <PolygonIcon size={15} style={{ color: 'var(--accent-text)' }} />
             </span>
             <span className="tx">
               <span className="t">{t('zones.card.newTitle')}</span>

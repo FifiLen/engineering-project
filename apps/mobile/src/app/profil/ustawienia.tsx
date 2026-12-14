@@ -99,7 +99,7 @@ export default function SettingsScreen() {
               hitSlop={8}
               style={{ marginTop: 6, alignSelf: 'flex-start' }}
             >
-              <Text style={{ fontSize: 15, fontWeight: '600', color: theme.accent }}>
+              <Text style={{ fontSize: 15, fontWeight: '600', color: theme.accentText }}>
                 {permission === 'denied' ? t('settings.pushOff.settings') : t('settings.pushOff.enable')}
               </Text>
             </Pressable>

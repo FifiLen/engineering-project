@@ -95,7 +95,7 @@ export default function TopupScreen() {
               height: 96,
               borderRadius: 20,
               borderWidth: focused ? 1.5 : 1,
-              borderColor: text && !valid ? theme.danger : focused ? theme.accent : theme.line,
+              borderColor: text && !valid ? theme.danger : focused ? theme.accentText : theme.line,
               backgroundColor: theme.surface,
               paddingHorizontal: 20,
               justifyContent: 'center',

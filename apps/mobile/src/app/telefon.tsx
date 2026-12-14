@@ -41,7 +41,7 @@ export default function PhoneScreen() {
     <Text
       accessibilityRole="link"
       onPress={() => router.push({ pathname: '/dokument/[slug]', params: { slug } })}
-      style={{ color: theme.accent, fontWeight: '500' }}
+      style={{ color: theme.accentText, fontWeight: '500' }}
     >
       {label}
     </Text>
@@ -69,7 +69,7 @@ export default function PhoneScreen() {
             <Pressable accessibilityRole="link" onPress={() => router.replace({ pathname: '/telefon', params: { tryb: 'rejestracja' } })}>
               <Text style={{ textAlign: 'center', fontSize: 15, color: theme.muted, marginTop: 8 }}>
                 {t('phone.noAccount')}
-                <Text style={{ color: theme.accent, fontWeight: '500' }}>{t('phone.createAccount')}</Text>
+                <Text style={{ color: theme.accentText, fontWeight: '500' }}>{t('phone.createAccount')}</Text>
               </Text>
             </Pressable>
           )}

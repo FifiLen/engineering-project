@@ -91,7 +91,7 @@ export default function CodeScreen() {
       <Title>{t('code.title')}</Title>
       <Lead>
         {t('code.lead', { phone: formatted })}
-        <Text accessibilityRole="link" onPress={() => router.back()} style={{ color: theme.accent, fontWeight: '500' }}>
+        <Text accessibilityRole="link" onPress={() => router.back()} style={{ color: theme.accentText, fontWeight: '500' }}>
           {t('code.change')}
         </Text>
       </Lead>
@@ -104,7 +104,7 @@ export default function CodeScreen() {
         </Body>
       )}
       {!error && wait <= 0 && (
-        <Text accessibilityRole="button" onPress={() => void resend()} style={{ color: theme.accent, fontWeight: '500', fontSize: 15 }}>
+        <Text accessibilityRole="button" onPress={() => void resend()} style={{ color: theme.accentText, fontWeight: '500', fontSize: 15 }}>
           {t('code.resend')}
         </Text>
       )}

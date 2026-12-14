@@ -39,7 +39,7 @@ export default function StartScreen() {
       <Text style={[styles.brand, { color: theme.ink }]}>{t('brand')}</Text>
       {status === 'loading' ? (
         <View style={[styles.flex, styles.center]}>
-          <ActivityIndicator color={theme.accent} />
+          <ActivityIndicator color={theme.accentText} />
         </View>
       ) : (
         <>

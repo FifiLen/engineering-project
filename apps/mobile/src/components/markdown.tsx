@@ -116,7 +116,7 @@ export function MarkdownView({
   return (
     <View style={{ gap }}>
       {blocks.map((block, i) => (
-        <Block key={i} block={block} text={text} linkColor={theme.accentMap} />
+        <Block key={i} block={block} text={text} linkColor={theme.accentText} />
       ))}
     </View>
   );
@@ -132,7 +132,7 @@ export function InlineMarkdown({ source, style }: { source: string; style: TextS
         block.type === 'paragraph' ? (
           <Fragment key={i}>
             {i ? '\n' : null}
-            <Inline nodes={block.children} linkColor={theme.accentMap} />
+            <Inline nodes={block.children} linkColor={theme.accentText} />
           </Fragment>
         ) : null,
       )}

@@ -19,7 +19,7 @@ export function SupportCallNote({ style }: { style?: TextStyle }) {
       style={[{ fontSize: 14, color: theme.muted, textAlign: 'center' }, style]}
     >
       {t('ride.helpPrefix')}
-      <Text style={{ fontWeight: '500', color: theme.accentMap }}>{phone}</Text>
+      <Text style={{ fontWeight: '500', color: theme.accentText }}>{phone}</Text>
     </Text>
   );
 }

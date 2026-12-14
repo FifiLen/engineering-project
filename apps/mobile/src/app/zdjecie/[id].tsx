@@ -175,7 +175,7 @@ export default function ParkingPhotoScreen() {
         {stage === 'failed' && failure ? (
           <>
             <View style={{ height: 170 + insets.bottom }} />
-            <FloatingSheet>
+            <FloatingSheet onCamera>
               <AlertHeader
                 icon="upload"
                 tone="danger"
@@ -251,7 +251,7 @@ export default function ParkingPhotoScreen() {
             <Icon name="close" color={ON_CAMERA} size={18} strokeWidth={2.2} />
           </RoundButton>
         </View>
-        <FloatingSheet>
+        <FloatingSheet onCamera>
           <AlertHeader
             icon="cameraOff"
             tone="neutral"

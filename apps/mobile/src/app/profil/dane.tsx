@@ -68,7 +68,7 @@ export default function PersonalDataScreen() {
             height: 60,
             borderRadius: radius.field,
             paddingHorizontal: 16,
-            backgroundColor: theme.readonly,
+            backgroundColor: theme.neutralTint,
             flexDirection: 'row',
             alignItems: 'center',
           }}

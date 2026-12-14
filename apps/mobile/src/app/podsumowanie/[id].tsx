@@ -80,7 +80,11 @@ export default function SummaryScreen() {
   if (!view) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, padding: 24, paddingTop: insets.top + 24 }}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
+        )}
       </View>
     );
   }
@@ -181,7 +185,7 @@ export default function SummaryScreen() {
     });
   }
   if (s.refundedAmount > 0)
-    rows.push({ label: t('summary.refunded'), value: signedPln(s.refundedAmount), color: theme.accentMap });
+    rows.push({ label: t('summary.refunded'), value: signedPln(s.refundedAmount), color: theme.accentText });
   if (s.state === 'WALLET_PAID' && balanceAfter !== null)
     rows.push({
       label: t('summary.balanceAfter'),
@@ -287,7 +291,7 @@ export default function SummaryScreen() {
                 accessibilityRole="progressbar"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 16 }}
               >
-                <ActivityIndicator color={theme.accent} />
+                <ActivityIndicator color={theme.accentText} />
                 <View style={{ flex: 1, gap: 2, paddingVertical: 10 }}>
                   <Text style={{ fontSize: 16, fontWeight: '600', color: theme.ink }}>{t('summary.cardPending')}</Text>
                   <Text style={{ fontSize: 13, color: theme.muted }}>
@@ -323,7 +327,7 @@ export default function SummaryScreen() {
                 )}
               </View>
               <Text style={{ flex: 1, fontSize: 15, color: theme.ink }}>{t('summary.photoAdded')}</Text>
-              <Icon name="check" color={theme.accentMap} size={20} strokeWidth={2.4} />
+              <Icon name="check" color={theme.accentText} size={20} strokeWidth={2.4} />
             </View>
           )}
           {notes ? <Note style={{ marginTop: 16 }}>{notes}</Note> : null}

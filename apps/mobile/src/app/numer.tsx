@@ -76,7 +76,7 @@ export default function NumberScreen() {
           paddingHorizontal: 16,
           justifyContent: 'center',
           backgroundColor: theme.surface,
-          borderColor: focused ? theme.accent : theme.line,
+          borderColor: focused ? theme.accentText : theme.line,
           borderWidth: focused ? 1.5 : 1,
         }}
       >
@@ -104,7 +104,7 @@ export default function NumberScreen() {
           />
         </View>
       </View>
-      {loading && !scooter && <ActivityIndicator style={{ marginTop: 20 }} color={theme.accent} />}
+      {loading && !scooter && <ActivityIndicator style={{ marginTop: 20 }} color={theme.accentText} />}
       {scooter && (
         <View
           style={{
@@ -132,7 +132,7 @@ export default function NumberScreen() {
             )}
           </View>
           {scooter.available || scooter.reservedByMe ? (
-            <Icon name="check" color={theme.accentMap} strokeWidth={2.4} />
+            <Icon name="check" color={theme.accentText} strokeWidth={2.4} />
           ) : (
             <Icon name="alert" color={theme.warning} />
           )}

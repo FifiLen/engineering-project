@@ -1,26 +1,17 @@
-/** Tokeny z design systemu (ADR 0007, docs/projekt/tokens.json); wspólne źródło dla wszystkich ekranów aplikacji. */
+import { UI_COLORS } from '@hulajnogi/shared';
+
+/**
+ * Tokeny z design systemu (ADR 0007, ADR 0087, docs/projekt/tokens.json). Kolory interfejsu idą wprost z
+ * `UI_COLORS` w `packages/shared` (tam test kontrastu par w obu trybach), tutaj są tylko kolory własne aplikacji.
+ * `accent` to tło przycisków, `accentText` to tekst, ikony, obrysy i linie na mapie w kolorze akcji (w trybie
+ * ciemnym jaśniejszy); `lineStrong` to obramowanie pól i pól wyboru, `line` to linie podziału.
+ */
 export const colors = {
   light: {
-    bg: '#F6F6F3',
-    surface: '#FFFFFF',
-    line: '#E3E3DE',
-    ink: '#16181D',
-    muted: '#6B6E75',
-    accent: '#2B3FF5',
-    accentTint: '#EEF0FE',
-    /** Kolor akcji na mapie i w znacznikach (w trybie ciemnym jaśniejszy). */
-    accentMap: '#2B3FF5',
-    onAccent: '#FFFFFF',
-    checkbox: '#B9B9B2',
-    danger: '#C62F2F',
-    dangerTint: '#FBE3E3',
-    warning: '#8F5500',
-    warningTint: '#FFF1DB',
+    ...UI_COLORS.light,
     /** Przycisk grafitowy (Zakończ, Anuluj rezerwację, Gotowe). */
     dark: '#16181D',
     onDark: '#FFFFFF',
-    readonly: '#EDEDE9',
-    map: '#EFEFEC',
     glass: 'rgba(246,246,243,0.84)',
     glassBorder: 'rgba(255,255,255,0.7)',
     scrim: 'rgba(22,24,29,0.32)',
@@ -29,30 +20,13 @@ export const colors = {
     inkDisabled: '#A3A6AD',
   },
   dark: {
-    bg: '#16181D',
-    surface: '#1F2229',
-    line: '#2E323B',
-    ink: '#F6F6F3',
-    muted: '#A3A6AD',
-    accent: '#2B3FF5',
-    accentTint: '#252A4A',
-    accentMap: '#7A88FF',
-    onAccent: '#FFFFFF',
-    checkbox: '#5C606A',
-    danger: '#FF7A70',
-    dangerTint: '#3A2224',
-    warning: '#F2B455',
-    // Brak w tokens.json: odcień ostrzeżenia na ciemnym tle dobrany jak dangerTint.
-    warningTint: '#3A2F1F',
+    ...UI_COLORS.dark,
     dark: '#F6F6F3',
     onDark: '#16181D',
-    readonly: '#2A2E36',
-    map: '#121418',
     glass: 'rgba(31,34,41,0.80)',
     glassBorder: 'rgba(255,255,255,0.08)',
     scrim: 'rgba(0,0,0,0.5)',
     camera: '#1B1C20',
-    // Brak w tokens.json: w trybie ciemnym kolor pola wyboru, czytelny na tle `line`.
     inkDisabled: '#5C606A',
   },
 } as const;

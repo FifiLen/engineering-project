@@ -68,6 +68,8 @@ const THEMED: Record<string, string> = {
   [CHART_COLORS.axis]: 'var(--line)',
 };
 const themed = (color: string) => THEMED[color] ?? color;
+/** Obramowanie w kolorze tła (odcinki osi czasu stanów) idzie za tłem motywu; biały tekst na mapie ciepła nie. */
+const themedStroke = (color: string) => (color === CHART_COLORS.surface ? 'var(--surface)' : themed(color));
 
 /** Szerokość elementu (ResizeObserver); 0 przed pierwszym pomiarem. */
 export function useElementWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
@@ -315,7 +317,8 @@ function Shape({ shape, id, active }: { shape: ChartShape; id: string; active: n
           height={Math.max(0, shape.height)}
           rx={shape.rx}
           fill={shape.hatch ? `url(#${hatchId(id, shape.fill)})` : recolor ? CHART_COLORS.current : shape.fill}
-          stroke={outline ? CHART_COLORS.current : shape.stroke}
+          style={outline ? undefined : shape.stroke ? { stroke: themedStroke(shape.stroke) } : undefined}
+          stroke={outline ? CHART_COLORS.current : undefined}
           strokeWidth={outline ? 2 : shape.strokeWidth}
         />
       );

@@ -75,7 +75,7 @@ export default function DeleteAccountScreen() {
   let body;
   let footer;
   if (!conditions) {
-    body = error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 80 }} color={theme.accent} />;
+    body = error ? <ErrorBox message={error} /> : <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />;
   } else if (blocked) {
     const row = (ok: boolean, title: string, detail: string, first?: boolean) => (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, padding: 16, borderTopWidth: first ? 0 : 1, borderColor: theme.line }}>
