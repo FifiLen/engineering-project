@@ -199,3 +199,18 @@ Od iteracji 9 (grupa 11 poprawek, migracja 0020). Mechanizm list ([ADR 0031](../
 - **Indeks w porządku listy:** lista na dużej tabeli dostaje indeks zgodny z sortowaniem domyślnym, np. `(created_at DESC NULLS LAST, id)`. Indeks `DESC` bez `NULLS LAST` i bez `id` nie pasuje, więc baza wylicza widok listy dla wszystkich wierszy i dopiero sortuje (przejazdy 2,3 s, historia stanów 51 s na danych z 366 dni). Z pasującym indeksem czyta tylko jedną stronę.
 - **Licznik z tabeli:** `ListSource.count` wskazuje tabelę główną widoku z kolumnami, które ma ona sama. Licznik idzie tamtędy, gdy każde pole filtra i wyszukiwania ma tam kolumnę. Wolno go podać tylko wtedy, gdy złączenia widoku nie zmieniają liczby wierszy: klucz obcy `NOT NULL` albo złączenie z co najwyżej jednym wierszem. Test w `db.test.ts` porównuje licznik listy z `count(*)` widoku.
 - **Liczniki szybkich filtrów** (`facets`) dalej idą po widoku, bo grupują po polach wyliczanych.
+
+## 8.23. Dostępność interfejsu
+Od iteracji 9 ([ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md), grupy 12–15 poprawek):
+- **Kolory:** jedno źródło w `packages/shared/src/theme.ts` z testem kontrastu par w obu trybach (szczegóły w `CLAUDE.md`, „Kolory”).
+- **Aplikacja:**
+  - Stany ról przez atrybuty `aria-*`, bo react-native-web 0.21 pomija `accessibilityState`. Każdy wskaźnik ładowania ma nazwę, a cele dotykowe mają co najmniej 44 pt.
+  - Duży tekst systemowy przełącza układ na kolumny i przewijanie (`useLargeText`), a animacje respektują ograniczenie ruchu (`useReducedMotion`).
+  - Zmiany stanu przejazdu i komunikaty stref idą do czytnika przez `announce`.
+  - Ekrany wymagające sesji czekają na jej odtworzenie (`useSessionGate`).
+- **Łączność w aplikacji:** `lib/connection.ts` łączy nieudane żądania i zerwane gniazdo w jeden stan. Pasek „Brak połączenia” wyłącza działania wymagające serwera, a powrót połączenia odświeża dane ekranów.
+- **Panel:**
+  - Szuflady i okna to natywny `<dialog>` z zarządzaniem fokusem.
+  - Grupy wyboru działają według wzorca `radiogroup` ze strzałkami.
+  - Wynik zadań w tle (raport, wydruk) pokazuje region komunikatów w rogu, a stan gniazda opisuje tekst, nie sam kolor.
+- **Pilnowanie:** `apps/web/test/quality.test.ts` (tłumaczenia, etykiety, tytuły, role i nazwy w aplikacji) i `pnpm a11y:scan` (axe-core w trzech klientach).

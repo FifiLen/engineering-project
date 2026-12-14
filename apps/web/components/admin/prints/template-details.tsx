@@ -274,33 +274,33 @@ export function TemplateDetailsPage({ id }: { id: string }) {
               </div>
             )}
             {versions.map((version) => (
+              // Wiersz nie jest przyciskiem (w środku są polecenia wersji, axe `nested-interactive`, ICK U12): wybór
+              // z klawiatury daje przycisk z numerem i plikiem, a kliknięcie w resztę wiersza to skrót dla myszy.
               <div
                 key={version.id}
                 className={version.id === selected?.id ? 'pr-vrow selected' : 'pr-vrow'}
-                role="button"
-                tabIndex={0}
-                aria-pressed={version.id === selected?.id}
                 onClick={(e) => {
                   if (!(e.target as HTMLElement).closest('button')) setSelectedId(version.id);
                 }}
-                onKeyDown={(e) => {
-                  if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                    e.preventDefault();
-                    setSelectedId(version.id);
-                  }
-                }}
               >
-                <span className="num pr-vno">{t('prints.version.short', { version: version.versionNo })}</span>
-                <span className="stack">
-                  <span className="pr-vfile">
-                    {t('prints.version.file', {
-                      name: version.fileName ?? t('prints.version.noName'),
-                      size: formatSize(version.sizeBytes),
-                    })}
+                <button
+                  type="button"
+                  className="pr-vsel"
+                  aria-pressed={version.id === selected?.id}
+                  onClick={() => setSelectedId(version.id)}
+                >
+                  <span className="num pr-vno">{t('prints.version.short', { version: version.versionNo })}</span>
+                  <span className="stack">
+                    <span className="pr-vfile">
+                      {t('prints.version.file', {
+                        name: version.fileName ?? t('prints.version.noName'),
+                        size: formatSize(version.sizeBytes),
+                      })}
+                    </span>
+                    <span className="small">{versionAuthor(version)}</span>
+                    {version.note && <span className="small pr-vnote">{version.note}</span>}
                   </span>
-                  <span className="small">{versionAuthor(version)}</span>
-                  {version.note && <span className="small pr-vnote">{version.note}</span>}
-                </span>
+                </button>
                 <span>
                   <span className={STATE_PILL[version.state]}>
                     {t.dynamic(`prints.version.states.${version.state}`)}

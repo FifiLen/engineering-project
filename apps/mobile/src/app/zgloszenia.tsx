@@ -62,7 +62,13 @@ export default function TicketsScreen() {
     <PageScreen title={t('tickets.list.title')} onBack={back} footer={report}>
       {error && <ErrorBox message={error} onRetry={load} />}
       {!items ? (
-        !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        !error && (
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 40 }}
+            color={theme.accentText}
+          />
+        )
       ) : (
         <>
           <ListGroup>

@@ -118,7 +118,6 @@ export function CustomerWalletTab({
             </span>
           </div>
           {!ledger && !ledgerError && <div className="lg" aria-busy="true" />}
-          {ledger?.items.length === 0 && <p className="muted empty-line">{t('wallet.ledger.empty')}</p>}
           {ledger?.items.map((entry) => (
             <div key={entry.id} className="lg" role="row">
               <span role="cell" className="num">
@@ -147,6 +146,7 @@ export function CustomerWalletTab({
             </div>
           ))}
         </div>
+        {ledger?.items.length === 0 && <p className="muted empty-line">{t('wallet.ledger.empty')}</p>}
         {ledger && (
           <div className="ledger-foot small">
             <span>

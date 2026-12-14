@@ -5,6 +5,7 @@
  */
 import type { CustomerTokens } from '@hulajnogi/shared';
 import { t } from '../i18n';
+import { reportNetworkError, reportResponse } from './connection';
 import { refreshDeviceFields } from './device-info';
 import { readRefreshToken, saveRefreshToken } from './storage';
 
@@ -87,8 +88,10 @@ async function request<T>(path: string, { method = 'GET', json, form }: ApiInit)
       body,
     });
   } catch {
+    reportNetworkError();
     throw new ApiError(0, 'NETWORK');
   }
+  reportResponse();
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, body?.code ?? 'INTERNAL_ERROR', body?.details);
   return body as T;

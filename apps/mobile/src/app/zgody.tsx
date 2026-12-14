@@ -1,20 +1,21 @@
 import type { MeResponse } from '@hulajnogi/shared';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Badge, Body, Button, Checkbox, ErrorBox, Group, Lead, Screen, Title, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, errorMessage } from '../lib/api';
-import { homeFor, useSession } from '../lib/session';
+import { homeFor, useSession, useSessionGate } from '../lib/session';
 
 /** Nowa wersja dokumentu (makieta konto-nowa-wersja): najważniejsze zmiany, pełna treść, akceptacja. */
 export default function ConsentsScreen() {
   const theme = useTheme();
-  const { me, setMe } = useSession();
+  const { setMe } = useSession();
+  const { me, gate } = useSessionGate();
   const [checked, setChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!me) return <Redirect href="/witaj" />;
+  if (gate || !me) return gate;
   const docs = me.pendingDocuments;
   const summary = docs.map((d) => d.changeSummary).filter(Boolean).join(' ');
   const names = docs.map((d) => t('consents.docVersion', { title: d.title, version: d.versionNo })).join(', ');

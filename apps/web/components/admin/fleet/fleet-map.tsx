@@ -29,6 +29,7 @@ import { formatKm, formatRelative, formatTime, t } from '../../../lib/i18n';
 import { ConfirmDialog } from '../confirm-dialog';
 import { BellIcon, CloseIcon, DocumentIcon, InfoIcon, LockIcon, StopIcon, WrenchIcon } from '../icons';
 import { valueLabel } from '../labels';
+import { LiveStatus } from '../live-status';
 import {
   addZoneLayers,
   boundsOf,
@@ -240,8 +241,7 @@ export function FleetMap() {
       <div className="map-top">
         <div className="map-title">
           {t('map.title')}
-          <span className={live ? 'live-dot' : 'live-dot off'} title={live ? t('map.live') : t('map.reconnecting')} />
-          <span className="visually-hidden">{live ? t('map.live') : t('map.reconnecting')}</span>
+          <LiveStatus live={live} label={t('map.live')} compact />
         </div>
         <button type="button" className="chip" aria-pressed={filter === null} onClick={() => setFilter(null)}>
           {t('common.all')}

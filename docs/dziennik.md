@@ -2975,3 +2975,68 @@ Krok 6 planu, grupa 14: ustalenia ICK U5, U6, U7 (wysokie), U16, U17 (średnie),
 5. Aplikacja z wyłączonym API: hulajnoga → „Nie udało się wczytać hulajnogi #0027” → włączenie API → „Spróbuj ponownie”.
 
 **Następny krok:** grupa 15 według planu iteracji 9.
+
+## Iteracja 9: grupa 15 poprawek, sesja aplikacji, fokus, role, cele, duży tekst, ruch, komunikaty i łączność (14 grudnia 2026)
+
+Krok 6 planu, grupa 15: ustalenia ICK U10–U15 i U18 (średnie), decyzja w [ADR 0087](adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md), makiety `35-poprawki-jakosci/mobile-w-poblizu`, `mobile-brak-polaczenia`, `mobile-przejazd-brak-polaczenia`, `mobile-duzy-tekst` i `panel-komunikaty-stan`.
+
+**Aplikacja**
+- **Sesja przy wejściu z adresu (U10):**
+  - `useSessionGate` w `lib/session.tsx` zwraca wskaźnik „Wczytywanie”, dopóki sesja się odtwarza, a bez sesji przekierowanie na `/witaj`. Używają go mapa, profil, `/dane`, `/zgody` i `/zablokowane`.
+  - `/witaj` przy zalogowanym kliencie przechodzi na `homeFor(me)`.
+- **Role i stany (U12):**
+  - Wszystkie `accessibilityState` zamienione na atrybuty `aria-*` (`selected` → `aria-checked`), bo react-native-web 0.21 pomija `accessibilityState`, a RN je obsługuje.
+  - `Checkbox textOutside`: pole wyboru 44 × 44 obok tekstu, więc odnośniki regulaminu na ekranie numeru nie są już wewnątrz pola wyboru.
+  - Każdy `ActivityIndicator` ma nazwę („Wczytywanie”); to `aria-progressbar-name` z przeglądu 13 grudnia.
+- **Cele dotykowe i duży tekst (U13):**
+  - 44 pt dla awatara, przycisku mapy, pigułek kategorii zgłoszenia i arkuszy, segmentów list, zamykania komunikatów, czyszczenia wyszukiwania. Na ekranie kodu „Zmień numer” i „Wyślij ponownie” są osobnymi przyciskami.
+  - `minHeight` zamiast stałych wysokości przycisków (56), pól, komórek kodu i wierszy.
+  - `useLargeText()` (skala tekstu od 1,35): `ButtonRow` układa przyciski w kolumnie, `Stats` pokazuje wiersze „etykieta – wartość”, arkusz przejazdu przewija treść nad stałą stopką z przyciskami.
+- **Komunikaty dla czytnika (U14):** `announce` w `lib/announce.ts` (`announceForAccessibility` w aplikacji natywnej, ukryty region `aria-live` w wersji web, bo react-native-web tej funkcji nie implementuje). Ogłasza zmianę stanu rezerwacji i przejazdu (od odblokowania po zakończenie, bez stanu zastanego przy uruchomieniu), komunikaty stref, baterii i dojazdu na ekranie przejazdu oraz pojawienie się paska braku połączenia.
+- **Brak połączenia (U15):**
+  - `lib/connection.ts` łączy dwa źródła bez nowej zależności: `api` zgłasza `NETWORK` i każdą odpowiedź, gniazdo Socket.IO zgłasza zerwanie przez sieć (błąd transportu, nie odmowę bramki).
+  - `ConnectionBar` („Brak połączenia · Dane z 12:04”, „Ponów”) jest nad pigułkami mapy i u góry ekranu przejazdu. „Ponów” i powrót połączenia pobierają hulajnogi, strefy i stan przejazdu od nowa.
+  - Na mapie karta hulajnogi mówi „Stan z 12:04. Zarezerwujesz i odblokujesz, gdy połączenie wróci.”, a „Zarezerwuj” i „Skanuj i jedź” są wyłączone. W przejeździe prędkość to „–”, pauza, wznowienie i zakończenie są wyłączone z opisem z makiety.
+- **W pobliżu i ruch (U18):**
+  - Pigułka „W pobliżu” obok „Strefy” (grafitowa, gdy lista jest otwarta; bez rezerwacji i przy co najmniej jednej hulajnodze) otwiera arkusz z listą z tej samej odpowiedzi `/scooters/nearby` co znaczniki.
+  - Wiersz: render, „#0031 · Grafit”, odległość i minuty pieszo, bateria, zasięg. Dla czytnika to jeden przycisk z pełną etykietą („Hulajnoga 0031, Grafit, 90 m · 1 min pieszo, bateria 74%, zasięg około 20 km”). Wybór zamyka listę i pokazuje kartę hulajnogi.
+  - `useReducedMotion()` w `lib/motion.ts`: kamera mapy bez przelotu, arkusze i okno płatności bez przejścia, suwak odblokowania bez sprężyny.
+
+**Panel**
+- **Szuflady (U11):** wspólny `Drawer` (natywny `<dialog>` z `showModal`) dla filtrów listy, panelu uprawnienia i wycofania zgody. Fokus wchodzi do środka i w nim zostaje, Escape i kliknięcie w zasłonę zamykają, a po zamknięciu fokus wraca do przycisku. Pole `.changed` ma obwódkę fokusu, a lista z zaznaczeniem ma odstęp pod paskiem akcji zbiorczych.
+- **Role (U12):** pigułki formularza zasobu to `radiogroup` z `aria-checked`, Tab trafia na wybraną, strzałki zmieniają wybór. Stany puste i błędy list są poza `role="table"`. Wiersz wersji szablonu nie jest już przyciskiem z przyciskiem w środku (osobny przycisk wyboru wersji).
+- **Komunikaty zadań (U14):** `JobToasts` w układzie panelu słucha `report.ready` i `document.ready`: karta w rogu z wynikiem, „Pobierz”, odnośnikiem do historii albo „Ponów” przy błędzie, ogłoszenie w regionie `role="status"`. Okno, które zleciło zadanie i jest otwarte, pokazuje wynik samo (`useOwnedJob`), więc komunikat się nie dubluje.
+- **Stan połączenia (U15):** `LiveStatus` na pulpicie, w szczegółach przejazdu i na mapie floty: „Na żywo”, „Łączenie…” przed pierwszym połączeniem i „Rozłączono, ponawiam…” (bursztyn, pusta kropka).
+
+**Błędy z grupy 14 znalezione przy sprawdzaniu i poprawione**
+- **Wersja web aplikacji bez JavaScriptu:** szablon `+html.tsx` z grupy 14 nie wstawiał `headNodes` i `bodyNodes` z `useServerDocumentContext` (wymóg Expo Router 58), więc strona nie ładowała skryptów ani stylów i stała na wskaźniku. Testy tego nie widziały, a sprawdzenie grupy 14 obejmowało panel. Teraz szablon wstawia oba.
+- **`/dane` nie przechodził dalej po zapisie:** strażnik `usePreventRemove` z grupy 14 wyłączał się dopiero po renderze, a po zapisie dostawcy przejazdu i portfela (klucz z `nextStep`) montują stos od nowa. Odroczone `replace` trafiało więc do nowej instancji ekranu i otwierało „Przerwać rejestrację?”. Teraz strażnik działa tylko w kroku `PROFILE`, zgoda na wyjście jest w refie, a zatrzymana akcja jest powtarzana. Sprawdzone na nowym koncie testowym: `/dane` → `/zasady`.
+
+**Odstępstwa od makiet i zakresu**
+- **Podtytuł pulpitu** przy rozłączeniu się nie zmienia („dane z HH:MM” byłoby nieprawdziwe, bo pulpit odpytuje REST co 60 s).
+- **Komunikaty zadań po przerwie:** panel nie dopytuje o zadania zakończone w czasie rozłączenia; wynik jest w historii.
+- **Klucze stanu połączenia w panelu:** `common.liveLost` i `common.liveConnecting` zamiast `dashboard.reconnecting` z makiety (stan jest wspólny dla trzech miejsc).
+- **Fokus w oknach `useModal`** (eksport, wydruk) po odmontowaniu nadal nie wraca do przycisku; to ten sam mechanizm co w szufladach, poza zakresem U11, do grupy 16.
+- **Lista „W pobliżu”** nie jest dostępna w trakcie rezerwacji (karta rezerwacji ma pierwszeństwo, jak znaczniki).
+
+**Weryfikacja**
+- **Przeglądarka, aplikacja** (`api-preview` i `mobile-web`; konta testowe z seeda i nowe konto +48 500 000 199 w lokalnej bazie):
+  - `/mapa` bez sesji kończy się na `/witaj`, a `/profil` z zapisaną sesją otwiera się wprost z adresu.
+  - Pola wyboru na `/dane` mają `aria-checked`; pole zgody na ekranie numeru ma 44 × 44, odnośniki są obok.
+  - „W pobliżu” i lista jak w makiecie. Hulajnogi podstawione w przeglądarce, bo lokalna baza bez symulatora nie ma wolnych; kod i baza bez zmian.
+  - Brak połączenia przez przerwane żądania w przeglądarce: pasek, opis na karcie, wyłączone przyciski, ogłoszenie „Brak połączenia. Dane z 11:03”. Pasek znika po „Ponów” i sam przy następnej udanej odpowiedzi.
+  - Wskaźnik ładowania ma `aria-label="Wczytywanie"`.
+- **Niesprawdzone w przeglądarce:**
+  - Ekran przejazdu bez połączenia (wymaga przejazdu z brokerem MQTT).
+  - Duży tekst i ograniczenie ruchu w symulatorze iOS.
+  - Część panelu (szuflady, komunikaty zadań, pigułka połączenia), bo wymaga sesji operatora. Pokrywają ją typecheck, lint i testy.
+- **Testy:** nowe w `apps/web/test/quality.test.ts`: brak `accessibilityState` w aplikacji, nazwa każdego wskaźnika ładowania, logika stanu połączenia. Pełny przebieg 1074 testów (shared 172, core 345, simulator 54, db 136, api 358, web 9). Lint i typecheck przechodzą.
+
+**Scenariusz demo**
+1. Aplikacja w przeglądarce: adres `/profil` w nowej karcie → profil zamiast ekranu powitalnego.
+2. Mapa → „W pobliżu” → lista → wybór hulajnogi → karta. VoiceOver czyta wiersz jako jedną pozycję.
+3. Mapa → wyłączenie API → po chwili pasek „Brak połączenia · Dane z …”, „Zarezerwuj” wyłączone → włączenie API → „Ponów”.
+4. Panel → lista → „Filtry” → Tab zostaje w szufladzie → Escape → fokus wraca na „Filtry”.
+5. Panel → raport → „Eksportuj” → zamknięcie okna → komunikat „Raport gotowy” z „Pobierz” w rogu.
+
+**Następny krok:** grupa 16 według planu iteracji 9.

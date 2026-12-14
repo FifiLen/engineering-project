@@ -11,11 +11,12 @@ import {
   type ConsentListItem,
 } from '@hulajnogi/shared';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api, errorMessage } from '../../../lib/api';
 import { t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
 import { UserTabs } from '../areas';
+import { Drawer } from '../drawer';
 import type { FilterSpec } from '../filter-drawer';
 import { CloseIcon, InfoIcon, LockIcon, MailIcon, PhoneIcon, ShieldIcon } from '../icons';
 import { valueLabel } from '../labels';
@@ -188,7 +189,6 @@ function RevokeConsentDrawer({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => input.current?.focus(), []);
 
   const submit = async () => {
     setBusy(true);
@@ -203,103 +203,100 @@ function RevokeConsentDrawer({
   };
 
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <aside className="drawer side-panel" role="dialog" aria-modal="true" aria-labelledby="consent-revoke-title">
-        <div className="drawer-head">
-          <div className="stack">
-            <h2 id="consent-revoke-title">{t('consents.revokeTitle')}</h2>
-            <small>
-              {t('consents.revokeSub', { name: consent.userName ?? t('access.users.noName'), id: consent.id.slice(0, 8) })}
-            </small>
-          </div>
-          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
-            <CloseIcon />
-          </button>
+    <Drawer labelledBy="consent-revoke-title" className="side-panel" initialFocus={input} onClose={onClose}>
+      <div className="drawer-head">
+        <div className="stack">
+          <h2 id="consent-revoke-title">{t('consents.revokeTitle')}</h2>
+          <small>
+            {t('consents.revokeSub', { name: consent.userName ?? t('access.users.noName'), id: consent.id.slice(0, 8) })}
+          </small>
         </div>
-        <div className="drawer-body">
-          <dl className="kv-grid">
-            <dt>{t('consents.document')}</dt>
-            <dd>
-              {consent.documentTitle ?? typeLabel(consent)}
-              {consent.versionNo ? `, ${t('consents.versionShort', { version: consent.versionNo })}` : ''}
-            </dd>
-            <dt>{t('consents.accepted')}</dt>
-            <dd>
-              <When at={consent.acceptedAt} />
-            </dd>
-            <dt>{t('resource.consents.fields.source')}</dt>
-            <dd>{consent.source ? valueLabel(consentsResource, 'source', consent.source) : t('consents.noSource')}</dd>
-          </dl>
-          <div className="end-conseq">
-            <div>
-              <span className="ci">
-                <MailIcon size={14} />
-              </span>
-              <span>{t('consents.effectStop')}</span>
-            </div>
-            <div>
-              <span className="ci">
-                <PhoneIcon size={14} />
-              </span>
-              <span>{t('consents.effectApp')}</span>
-            </div>
-            <div>
-              <span className="ci">
-                <ShieldIcon size={14} />
-              </span>
-              <span>{t('consents.effectAudit')}</span>
-            </div>
+        <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="drawer-body">
+        <dl className="kv-grid">
+          <dt>{t('consents.document')}</dt>
+          <dd>
+            {consent.documentTitle ?? typeLabel(consent)}
+            {consent.versionNo ? `, ${t('consents.versionShort', { version: consent.versionNo })}` : ''}
+          </dd>
+          <dt>{t('consents.accepted')}</dt>
+          <dd>
+            <When at={consent.acceptedAt} />
+          </dd>
+          <dt>{t('resource.consents.fields.source')}</dt>
+          <dd>{consent.source ? valueLabel(consentsResource, 'source', consent.source) : t('consents.noSource')}</dd>
+        </dl>
+        <div className="end-conseq">
+          <div>
+            <span className="ci">
+              <MailIcon size={14} />
+            </span>
+            <span>{t('consents.effectStop')}</span>
           </div>
-          <label className="field">
-            <span className="label">
-              {t('consents.reason')} <span className="opt">{t('consents.reasonHint')}</span>
+          <div>
+            <span className="ci">
+              <PhoneIcon size={14} />
             </span>
-            <input
-              ref={input}
-              className="input"
-              value={reason}
-              maxLength={300}
-              placeholder={t('consents.reasonPlaceholder')}
-              onChange={(e) => setReason(e.target.value)}
-            />
-          </label>
-          <label className="check-row">
-            <input
-              type="checkbox"
-              className="cb"
-              checked={confirmed}
-              onChange={(e) => setConfirmed(e.target.checked)}
-            />
-            {t('consents.confirm')}
-          </label>
-          <div className="notice info">
-            <span className="ic" aria-hidden="true">
-              <InfoIcon size={14} />
-            </span>
-            <span>{t('consents.onlyMarketing')}</span>
+            <span>{t('consents.effectApp')}</span>
           </div>
-          {error && (
-            <span className="err" role="alert">
-              {error}
+          <div>
+            <span className="ci">
+              <ShieldIcon size={14} />
             </span>
-          )}
+            <span>{t('consents.effectAudit')}</span>
+          </div>
         </div>
-        <div className="drawer-foot">
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn solid-danger"
-            disabled={busy || reason.trim().length < 3 || !confirmed}
-            onClick={() => void submit()}
-          >
-            <LockIcon size={16} />
-            {t('consents.revokeSubmit')}
-          </button>
+        <label className="field">
+          <span className="label">
+            {t('consents.reason')} <span className="opt">{t('consents.reasonHint')}</span>
+          </span>
+          <input
+            ref={input}
+            className="input"
+            value={reason}
+            maxLength={300}
+            placeholder={t('consents.reasonPlaceholder')}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </label>
+        <label className="check-row">
+          <input
+            type="checkbox"
+            className="cb"
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          />
+          {t('consents.confirm')}
+        </label>
+        <div className="notice info">
+          <span className="ic" aria-hidden="true">
+            <InfoIcon size={14} />
+          </span>
+          <span>{t('consents.onlyMarketing')}</span>
         </div>
-      </aside>
-    </>
+        {error && (
+          <span className="err" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      <div className="drawer-foot">
+        <button type="button" className="btn" onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn solid-danger"
+          disabled={busy || reason.trim().length < 3 || !confirmed}
+          onClick={() => void submit()}
+        >
+          <LockIcon size={16} />
+          {t('consents.revokeSubmit')}
+        </button>
+      </div>
+    </Drawer>
   );
 }

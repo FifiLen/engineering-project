@@ -139,7 +139,7 @@ export function PillSelect({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      aria-checked={selected}
       onPress={onPress}
       style={({ pressed }) => [
         inverted ? [styles.pillWide, { flex }] : styles.pill,
@@ -237,7 +237,8 @@ export function OptionRow({
   return onPress ? (
     <Pressable
       accessibilityRole={selected === undefined ? 'button' : 'radio'}
-      accessibilityState={{ disabled, selected }}
+      aria-disabled={disabled}
+      aria-checked={selected}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [style, { opacity: disabled ? 0.5 : pressed ? 0.7 : 1 }]}
@@ -349,7 +350,7 @@ export function StatusScreen({
       <ScrollView contentContainerStyle={styles.statusContent}>
         <View style={[styles.statusBadge, { backgroundColor: bg }]}>
           {spinner ? (
-            <ActivityIndicator color={fg} />
+            <ActivityIndicator accessibilityLabel={t('common.loading')} color={fg} />
           ) : (
             <Icon name={icon} color={fg} size={tone === 'solid' ? 32 : 28} strokeWidth={tone === 'solid' ? 2.6 : 1.9} />
           )}
@@ -366,14 +367,14 @@ export function StatusScreen({
 }
 
 const styles = StyleSheet.create({
-  fieldBox: { height: 60, borderRadius: radius.field, paddingHorizontal: 16, justifyContent: 'center' },
+  fieldBox: { minHeight: 60, borderRadius: radius.field, paddingHorizontal: 16, justifyContent: 'center' },
   fieldLabel: { fontSize: 12, marginBottom: 2 },
   mini: { width: 36, height: 24, borderRadius: 5, alignItems: 'center', justifyContent: 'center' },
   miniText: { fontSize: 8, fontWeight: '700', letterSpacing: 0.3 },
   radio: { width: 22, height: 22, borderRadius: 11 },
   chip: { height: 26, paddingHorizontal: 10, borderRadius: 13, justifyContent: 'center' },
   chipText: { fontSize: 12, fontWeight: '600' },
-  pill: { height: 40, paddingHorizontal: 16, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 6 },
   pillWide: {
     height: 44,
     paddingHorizontal: 6,

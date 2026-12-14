@@ -2,7 +2,7 @@ import type { DestinationView, NearbyResponse, NearbyScooter, RouteView } from '
 import * as Linking from 'expo-linking';
 import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/icons';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../components/map/map-layers';
 import { ContentNotice, useContentNotice } from '../components/content-notice';
 import { MapView } from '../components/map/map-view';
-import { OfflineState } from '../components/offline';
+import { ConnectionBar, OfflineState } from '../components/offline';
 import { ScooterRender } from '../components/scooter';
 import {
   AlertHeader,
@@ -35,14 +35,15 @@ import { usePaymentGate, type GateTarget } from '../components/start-payment';
 import { Button, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { ApiError, api, errorMessage } from '../lib/api';
-import { around, clock, dayTime, distance, money, pln, scooterNo, walkMinutes } from '../lib/format';
+import { around, clock, dayTime, distance, hourMinute, money, pln, scooterNo, walkMinutes } from '../lib/format';
+import { onConnectionRetry, useConnection } from '../lib/connection';
 import { useLocation } from '../lib/location';
 import { useMapIntent, type Place } from '../lib/map-intent';
 import { usePreferences } from '../lib/preferences';
 import { useNotifications } from '../lib/notifications';
 import { isOfflineEnding, reservationSecondsLeft, useNow, useRental, type TrackedRental } from '../lib/rental';
 import { loadWalk, routeMinutes, useLiveRoute, walkLabel } from '../lib/routes';
-import { homeFor, useSession } from '../lib/session';
+import { homeFor, useSessionGate } from '../lib/session';
 import { cardTitle, useWallet } from '../lib/wallet';
 import { LEGEND_TYPES, slowLimits, useZones } from '../lib/zones';
 
@@ -63,7 +64,7 @@ const ARRIVED_M = 20;
 export default function MapScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { me } = useSession();
+  const { me, gate: sessionGate } = useSessionGate();
   const location = useLocation();
   const { showZones } = usePreferences();
   const { rental, outcome, reserve, cancelReservation, clearOutcome } = useRental();
@@ -72,6 +73,7 @@ export default function MapScreen() {
   const { summary: wallet } = useWallet();
   const { askOnce } = useNotifications();
   const [nearby, setNearby] = useState<NearbyResponse | null>(null);
+  const connection = useConnection();
   const [offline, setOffline] = useState(false);
   const [manualCenter, setManualCenter] = useState<MapPoint | null>(null);
   // Wybór klienta obowiązuje w kontekście (cel, „Trasa”), w którym go dokonał; bez wyboru karta najbliższej
@@ -81,6 +83,8 @@ export default function MapScreen() {
   const [focusRequest, setFocusRequest] = useState<{ focus: MapFocus; base: string | number | null } | null>(null);
   const [cancelOpen, setCancelOpen] = useState(false);
   const [legend, setLegend] = useState(false);
+  // Lista „W pobliżu” (ICK U18): alternatywa dla znaczników, których czytnik ekranu nie widzi.
+  const [listOpen, setListOpen] = useState(false);
   const [noLocationDismissed, setNoLocationDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,6 +118,16 @@ export default function MapScreen() {
           if (e instanceof ApiError && e.code === 'NETWORK') setOffline(true);
         }),
     [],
+  );
+
+  // „Ponów” na pasku braku połączenia i powrót połączenia: hulajnogi i strefy od nowa (ICK U15).
+  useEffect(
+    () =>
+      onConnectionRetry(() => {
+        reloadZones();
+        if (searchCenter) void loadNearby(searchCenter);
+      }),
+    [reloadZones, searchCenter, loadNearby],
   );
 
   // Lista hulajnóg: po zmianie punktu wyszukiwania i co 15 s (pozycje i bateria się zmieniają).
@@ -204,7 +218,7 @@ export default function MapScreen() {
     return () => clearTimeout(timer);
   }, [outcome, clearOutcome]);
 
-  if (!me) return <Redirect href="/witaj" />;
+  if (sessionGate || !me) return sessionGate;
   if (me.nextStep === 'BLOCKED' || me.nextStep === 'PROFILE') return <Redirect href={homeFor(me)} />;
   if (location.permission === 'undetermined' && !location.skipped) return <Redirect href="/lokalizacja" />;
 
@@ -285,6 +299,17 @@ export default function MapScreen() {
   let sheet: ReactNode = null;
   if (legend) {
     sheet = <LegendSheet zones={zones} />;
+  } else if (listOpen && nearby && !reservation) {
+    sheet = (
+      <NearbySheet
+        nearby={nearby}
+        onClose={() => setListOpen(false)}
+        onChoose={(id) => {
+          setListOpen(false);
+          select(id);
+        }}
+      />
+    );
   } else if (ending) {
     sheet = (
       <FloatingSheet>
@@ -358,6 +383,7 @@ export default function MapScreen() {
         freeMinutes={tariff.freeReservationMinutes}
         busy={busy}
         error={error}
+        stateAt={connection.offline ? connection.lastOkAt : null}
         onReserve={() => void run(() => reserveAsking(selected.id), gateTarget(selected))}
         onScan={() => router.push('/skan')}
         onReport={() => router.push({ pathname: '/zglos', params: { number: String(selected.number) } })}
@@ -451,7 +477,7 @@ export default function MapScreen() {
             left: 16,
             right: 16,
             top,
-            height: 52,
+            minHeight: 52,
             borderRadius: 26,
             flexDirection: 'row',
             alignItems: 'center',
@@ -483,7 +509,7 @@ export default function MapScreen() {
           style={[
             glass(theme),
             {
-              height: 52,
+              minHeight: 52,
               borderRadius: 26,
               flexDirection: 'row',
               alignItems: 'center',
@@ -507,9 +533,9 @@ export default function MapScreen() {
             accessibilityLabel={t('map.profile')}
             onPress={() => router.push('/profil')}
             style={({ pressed }) => ({
-              width: 40,
-              height: 40,
-              borderRadius: 20,
+              width: 44,
+              height: 44,
+              borderRadius: 22,
               backgroundColor: theme.dark,
               alignItems: 'center',
               justifyContent: 'center',
@@ -523,19 +549,32 @@ export default function MapScreen() {
             )}
           </Pressable>
         </View>
+        <ConnectionBar />
         {showNotice && (
           <View onLayout={(e) => setNoticeHeight(Math.round(e.nativeEvent.layout.height))}>
             <ContentNotice notice={contentNotice.notice} onDismiss={contentNotice.dismiss} />
           </View>
         )}
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t('map.zonesLabel')}
-            onPress={() => setLegend(true)}
-          >
-            <Pill icon="map">{t('map.zonesChip')}</Pill>
-          </Pressable>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('map.zonesLabel')}
+              onPress={() => {
+                setListOpen(false);
+                setLegend(true);
+              }}
+            >
+              <Pill icon="map">{t('map.zonesChip')}</Pill>
+            </Pressable>
+            {!reservation && !!nearby?.scooters.length && (
+              <Pressable accessibilityRole="button" aria-expanded={listOpen} onPress={() => setListOpen(!listOpen)}>
+                <Pill icon="list" active={listOpen}>
+                  {t('map.nearbyList.chip')}
+                </Pill>
+              </Pressable>
+            )}
+          </View>
           {locate}
         </View>
       </View>
@@ -657,11 +696,10 @@ function BarButton({ label, icon, onPress }: { label: string; icon: 'back' | 'cl
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
-      hitSlop={4}
       style={({ pressed }) => ({
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        width: 44,
+        height: 44,
+        borderRadius: 22,
         alignItems: 'center',
         justifyContent: 'center',
         opacity: pressed ? 0.6 : 1,
@@ -696,6 +734,95 @@ function ParkingMark({ width = 36, height = 26 }: { width?: number; height?: num
 }
 
 /** Legenda stref (makieta mapa-strefy): tylko rodzaje stref widocznych w aplikacji. */
+/**
+ * Lista wolnych hulajnóg z tej samej odpowiedzi `GET /scooters/nearby` co znaczniki (makieta
+ * `35-poprawki-jakosci/mobile-w-poblizu`, ICK U18). Wiersz to jeden element z pełną etykietą dla czytnika; wybór
+ * pokazuje kartę hulajnogi jak dotknięcie znacznika.
+ */
+function NearbySheet({
+  nearby,
+  onClose,
+  onChoose,
+}: {
+  nearby: NearbyResponse;
+  onClose: () => void;
+  onChoose: (id: string) => void;
+}) {
+  const theme = useTheme();
+  const { height } = useWindowDimensions();
+  const count = nearby.scooters.length;
+  return (
+    <FloatingSheet style={{ gap: 12, maxHeight: height * 0.62 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '600', color: theme.ink }}>
+            {t('map.nearbyList.title')}
+          </Text>
+          <Text style={{ fontSize: 15, color: theme.muted }}>
+            {t('map.nearbyList.lead', { count, radius: distance(nearby.radiusM) })}
+          </Text>
+        </View>
+        <RoundButton label={t('map.nearbyList.close')} onPress={onClose}>
+          <Icon name="close" color={theme.ink} />
+        </RoundButton>
+      </View>
+      <ScrollView style={{ flexShrink: 1 }}>
+        {nearby.scooters.map((scooter) => {
+          const variant = t.dynamic(`variants.${scooter.variant}`);
+          const walk = t('map.card.walk', {
+            distance: distance(scooter.distanceM),
+            minutes: walkMinutes(scooter.distanceM),
+          });
+          const range = scooter.rangeKm !== null ? t('map.nearbyList.range', { km: scooter.rangeKm }) : null;
+          return (
+            <Pressable
+              key={scooter.id}
+              accessibilityRole="button"
+              accessibilityLabel={[
+                t('map.nearbyList.rowLabel', {
+                  number: scooterNo(scooter.number),
+                  variant,
+                  walk,
+                  battery: scooter.batteryPct,
+                }),
+                scooter.rangeKm !== null ? t('map.nearbyList.rangeLabel', { km: scooter.rangeKm }) : null,
+              ]
+                .filter(Boolean)
+                .join(', ')}
+              onPress={() => onChoose(scooter.id)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 14,
+                minHeight: 72,
+                paddingVertical: 10,
+                borderTopWidth: 1,
+                borderColor: theme.line,
+                opacity: pressed ? 0.7 : 1,
+              })}
+            >
+              <ScooterRender variant={scooter.variant} side style={{ width: 52, height: 44 }} label="" />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontSize: 17, fontWeight: '500', color: theme.ink }}>
+                  {t('map.nearbyList.name', { number: scooterNo(scooter.number), variant })}
+                </Text>
+                <Text style={{ fontSize: 14, color: theme.muted }}>{walk}</Text>
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                <Text style={{ fontSize: 17, fontWeight: '500', color: theme.ink }}>
+                  {t('units.percent', { value: scooter.batteryPct })}
+                </Text>
+                {range && <Text style={{ fontSize: 14, color: theme.muted }}>{range}</Text>}
+              </View>
+              <Icon name="chevron" color={theme.muted} size={18} />
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </FloatingSheet>
+  );
+}
+
 function LegendSheet({ zones }: { zones: ZoneCollection | null }) {
   const theme = useTheme();
   const present = new Set((zones?.features ?? []).map((f) => f.properties.type));
@@ -915,7 +1042,10 @@ function ScooterCard({
   onReserve,
   onScan,
   onReport,
+  stateAt,
 }: {
+  /** Bez połączenia (ICK U15): godzina danych; rezerwacja i skan czekają na połączenie. */
+  stateAt: number | null;
   scooter: NearbyScooter;
   user: MapPoint | null;
   walk: { data: RouteView | null; failed: boolean } | null;
@@ -986,10 +1116,19 @@ function ScooterCard({
           </Text>
         </Pressable>
       </View>
+      {stateAt !== null && (
+        <SheetText style={{ fontSize: 14 }}>{t('map.card.offline', { time: hourMinute(stateAt) })}</SheetText>
+      )}
       {error && <SheetText style={{ color: theme.danger, fontSize: 14 }}>{error}</SheetText>}
       <ButtonRow split>
-        <Button label={t('map.card.reserve')} kind="secondary" busy={busy} onPress={onReserve} />
-        <Button label={t('map.card.scan')} onPress={onScan} />
+        <Button
+          label={t('map.card.reserve')}
+          kind="secondary"
+          busy={busy}
+          disabled={stateAt !== null}
+          onPress={onReserve}
+        />
+        <Button label={t('map.card.scan')} disabled={stateAt !== null} onPress={onScan} />
       </ButtonRow>
     </FloatingSheet>
   );
@@ -1113,7 +1252,7 @@ function CancelSheet({
       <View
         style={{
           marginTop: 24,
-          height: 56,
+          minHeight: 56,
           borderRadius: 20,
           borderWidth: 1,
           borderColor: theme.line,

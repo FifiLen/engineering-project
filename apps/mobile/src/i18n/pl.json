@@ -12,7 +12,8 @@
     "chevron": "›",
     "close": "Zamknij",
     "retry": "Spróbuj ponownie",
-    "scrim": "Zamknij okno"
+    "scrim": "Zamknij okno",
+    "loading": "Wczytywanie"
   },
   "phone": {
     "registerTitle": "Podaj numer telefonu",
@@ -34,8 +35,8 @@
   },
   "code": {
     "title": "Wpisz kod z SMS-a",
-    "lead": "Wysłaliśmy go na numer {phone}. ",
-    "change": "Zmień",
+    "lead": "Wysłaliśmy go na numer {phone}.",
+    "change": "Zmień numer",
     "label": "Kod z SMS-a",
     "confirm": "Potwierdź",
     "wait": "Możesz poprosić o nowy kod za {time}",
@@ -262,7 +263,8 @@
       "reserve": "Zarezerwuj",
       "scan": "Skanuj i jedź",
       "walkLoading": "Szukam trasy pieszej…",
-      "report": "Zgłoś usterkę"
+      "report": "Zgłoś usterkę",
+      "offline": "Stan z {time}. Zarezerwujesz i odblokujesz, gdy połączenie wróci."
     },
     "reservation": {
       "label": "Zarezerwowana",
@@ -375,6 +377,16 @@
       "subtitle": "Hulajnoga #{number} czeka na łączność",
       "lead": "Zablokujemy ją, gdy odzyska łączność, najpóźniej w ciągu 10 min. Do tego czasu nie zaczniesz nowego przejazdu.",
       "show": "Pokaż przejazd"
+    },
+    "nearbyList": {
+      "chip": "W pobliżu",
+      "title": "W pobliżu",
+      "lead": "{count, plural, one {# wolna hulajnoga} few {# wolne hulajnogi} other {# wolnych hulajnóg}} w promieniu {radius}",
+      "close": "Zamknij listę",
+      "name": "#{number} · {variant}",
+      "range": "≈ {km} km",
+      "rowLabel": "Hulajnoga {number}, {variant}, {walk}, bateria {battery}%",
+      "rangeLabel": "zasięg około {km} km"
     }
   },
   "scan": {
@@ -608,7 +620,21 @@
       "photoDone": "Zdjęcie hulajnogi wysłane",
       "note": "Jeśli hulajnoga nie odezwie się w 10 min, i tak zakończymy przejazd z tą samą kwotą.",
       "toMap": "Wróć do mapy"
-    }
+    },
+    "announce": {
+      "RESERVED": "Zarezerwowano hulajnogę #{number}.",
+      "UNLOCKING": "Odblokowywanie hulajnogi #{number}…",
+      "active": "Hulajnoga #{number} odblokowana. Przejazd trwa.",
+      "resumed": "Przejazd wznowiony.",
+      "PAUSED": "Przejazd wstrzymany. Hulajnoga jest zablokowana.",
+      "ENDING": "Kończenie przejazdu…",
+      "ENDED": "Przejazd zakończony.",
+      "UNPAID": "Przejazd zakończony. Płatność nie przeszła.",
+      "EXPIRED": "Rezerwacja wygasła.",
+      "cancelled": "Rezerwacja anulowana.",
+      "UNLOCK_FAILED": "Nie udało się odblokować hulajnogi #{number}."
+    },
+    "netDown": "Przejazd nalicza się normalnie. Pauzę i zakończenie włączysz, gdy połączenie wróci."
   },
   "summary": {
     "title": "Przejazd zakończony",
@@ -1323,5 +1349,11 @@
     "zgloszenie_id": "Zgłoszenie",
     "zgody": "Zmiany w dokumentach"
   },
-  "screenTitleTemplate": "{title} · {brand}"
+  "screenTitleTemplate": "{title} · {brand}",
+  "connection": {
+    "title": "Brak połączenia",
+    "since": "Dane z {time}",
+    "retry": "Ponów",
+    "retryLabel": "Ponów połączenie"
+  }
 }

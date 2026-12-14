@@ -13,6 +13,9 @@ import {
 } from '@hulajnogi/shared';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { io, type Socket } from 'socket.io-client';
+import { t } from '../i18n';
+import { announce } from './announce';
+import { onConnectionRetry, reportSocket } from './connection';
 import { ApiError, api, API_URL, getAccessToken, refreshTokens } from './api';
 import { notifyContentUpdated } from './content';
 import { notifyDataExportReady, notifyDocumentReady } from './documents';
@@ -79,6 +82,19 @@ export function useRental(): RentalValue {
   return value;
 }
 
+/** Tekst ogłoszenia zmiany stanu (ICK U14); `cancelled`: rezerwacja anulowana przez klienta, nie wygasła. */
+function stateAnnouncement(view: RentalView, previous: RentalView | null, cancelled: boolean): string {
+  const number = view.scooter.number.toString().padStart(4, '0');
+  switch (view.state) {
+    case 'ACTIVE':
+      return previous?.state === 'PAUSED' ? t('ride.announce.resumed') : t('ride.announce.active', { number });
+    case 'EXPIRED':
+      return cancelled ? t('ride.announce.cancelled') : t('ride.announce.EXPIRED');
+    default:
+      return t.dynamic(`ride.announce.${view.state}`, { number });
+  }
+}
+
 const isOpen = (view: RentalView) => (OPEN_RENTAL_STATES as readonly string[]).includes(view.state);
 /** Stany, w których ekran przejazdu przejmuje aplikację. */
 export const RIDE_STATES = ['UNLOCKING', 'ACTIVE', 'PAUSED', 'ENDING'] as const;
@@ -136,6 +152,7 @@ function RentalState({ enabled, children }: { enabled: boolean; children: ReactN
   const [loaded, setLoaded] = useState(false);
   const [outcome, setOutcome] = useState<RentalOutcome | null>(null);
   const current = useRef<TrackedRental | null>(null);
+  const announcing = useRef(false);
   const cancelled = useRef(new Set<string>());
   const closed = useRef(new Set<string>());
   // Zdjęcia parkowania wysłane w tej sesji i plik czekający na `ENDED` (zakończenie bez łączności).
@@ -149,6 +166,12 @@ function RentalState({ enabled, children }: { enabled: boolean; children: ReactN
     // widok spóźniony po zamknięciu przejazdu go nie wskrzesza.
     if (previous && previous.id === view.id && Date.parse(view.asOf) < Date.parse(previous.asOf)) return;
     if (isOpen(view) && closed.current.has(view.id)) return;
+    // Zmiana stanu dla czytnika ekranu (ICK U14); stan zastany po uruchomieniu aplikacji nie jest ogłaszany.
+    if (announcing.current && (!previous || previous.id !== view.id || previous.state !== view.state)) {
+      if (previous && previous.id !== view.id && !isOpen(view)) {
+        // Spóźniony stan końcowy innego przejazdu: pomijany niżej, bez ogłoszenia.
+      } else announce(stateAnnouncement(view, previous ?? null, cancelled.current.has(view.id)));
+    }
     if (isOpen(view)) {
       const tracked = { view, receivedAt: Date.now() };
       current.current = tracked;
@@ -203,7 +226,10 @@ function RentalState({ enabled, children }: { enabled: boolean; children: ReactN
         if (view.parkingPhotoRequired && !view.parkingPhoto) setPhotoDue(view);
       })
       .catch(() => undefined)
-      .finally(() => setLoaded(true));
+      .finally(() => {
+        setLoaded(true);
+        announcing.current = true;
+      });
   }, [enabled, refresh]);
 
   // Zdarzenia na żywo; po ponownym połączeniu stan źródłowy pobieramy od nowa.
@@ -215,6 +241,7 @@ function RentalState({ enabled, children }: { enabled: boolean; children: ReactN
     });
     let reconnect = false;
     socket.on('connect', () => {
+      reportSocket(true);
       void refresh().catch(() => undefined);
       // Po przerwie w połączeniu zmiany stref i portfela mogły przepaść: ekrany pobierają je ponownie.
       if (reconnect) {
@@ -238,8 +265,20 @@ function RentalState({ enabled, children }: { enabled: boolean; children: ReactN
     socket.on('disconnect', (reason) => {
       // Serwer rozłącza po wygaśnięciu tokenu: nowy token i ponowne połączenie.
       if (reason === 'io server disconnect') void refreshTokens().then((ok) => ok && socket.connect());
+      // Zerwanie przez sieć (nie przez serwer ani przez aplikację): pasek „Brak połączenia” (ICK U15).
+      else if (reason !== 'io client disconnect') reportSocket(false);
+    });
+    // Tylko błąd transportu oznacza brak sieci; odmowa bramki (np. sesja) to nie brak połączenia.
+    socket.on('connect_error', (error) => {
+      if ((error as { type?: string }).type === 'TransportError') reportSocket(false);
+    });
+    // „Ponów” na pasku braku połączenia: stan przejazdu od nowa i próba połączenia gniazda.
+    const stopRetry = onConnectionRetry(() => {
+      void refresh().catch(() => undefined);
+      if (!socket.connected) socket.connect();
     });
     return () => {
+      stopRetry();
       socket.disconnect();
     };
   }, [enabled, apply, refresh]);

@@ -22,6 +22,7 @@ import { t } from '../../../lib/i18n';
 import { useStaffFeed } from '../../../lib/realtime';
 import { useSession } from '../../../lib/session';
 import { AlertIcon, CheckIcon, CloseIcon, DownloadIcon, PrinterIcon, RetryIcon } from '../icons';
+import { useOwnedJob } from '../job-toasts';
 import {
   CUSTOMER_DOCUMENT_TYPES,
   formatSize,
@@ -64,6 +65,8 @@ export function useGeneratedDocument(initial: GeneratedDocumentView) {
   const [slow, setSlow] = useState(false);
   const id = initial.id;
   const finished = doc.status === 'SUCCEEDED' || doc.status === 'FAILED';
+  // Okno pokazuje wynik samo, więc region komunikatów panelu go pomija (ICK U14).
+  useOwnedJob(id, finished);
   const refresh = useCallback(() => {
     void api<GeneratedDocumentView>(`/admin/documents/${id}`)
       .then(setDoc)

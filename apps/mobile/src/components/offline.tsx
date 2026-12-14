@@ -1,6 +1,10 @@
-import { Text, View } from 'react-native';
+import { useEffect } from 'react';
+import { Pressable, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
+import { announce } from '../lib/announce';
+import { retryConnection, useConnection } from '../lib/connection';
+import { hourMinute } from '../lib/format';
 import { Icon } from './icons';
 import { Button, useTheme } from './ui';
 
@@ -85,5 +89,69 @@ export function ContentUnavailable({
     />
   ) : (
     <OfflineState lead={t('content.offline.lead')} onRetry={onRetry} />
+  );
+}
+
+/**
+ * Pasek „Brak połączenia” nad mapą i ekranem przejazdu (makiety `35-poprawki-jakosci/mobile-brak-polaczenia`
+ * i `mobile-przejazd-brak-polaczenia`, ICK U15): godzina ostatnich świeżych danych i „Ponów”. Pojawienie się paska
+ * jest ogłaszane czytnikowi ekranu.
+ */
+export function ConnectionBar({ style }: { style?: ViewStyle }) {
+  const theme = useTheme();
+  const { offline, lastOkAt } = useConnection();
+  const since = lastOkAt !== null ? t('connection.since', { time: hourMinute(lastOkAt) }) : null;
+  useEffect(() => {
+    if (offline) announce([t('connection.title'), since].filter(Boolean).join('. '));
+    // Ogłoszenie tylko przy utracie połączenia, nie przy każdej zmianie godziny.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offline]);
+  if (!offline) return null;
+  return (
+    <View
+      style={[
+        {
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 12,
+          minHeight: 52,
+          borderRadius: 26,
+          paddingLeft: 16,
+          paddingRight: 4,
+          paddingVertical: 4,
+          backgroundColor: theme.dark,
+          shadowColor: '#16181D',
+          shadowOpacity: 0.2,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: 8 },
+          elevation: 6,
+        },
+        style,
+      ]}
+    >
+      <Icon name="wifiOff" color={theme.onDark} size={18} />
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.onDark }}>{t('connection.title')}</Text>
+        {since && <Text style={{ fontSize: 13, color: theme.onDarkMuted }}>{since}</Text>}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('connection.retryLabel')}
+        onPress={retryConnection}
+        style={({ pressed }) => ({
+          minHeight: 44,
+          paddingHorizontal: 16,
+          borderRadius: 22,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          backgroundColor: theme.onDarkTint,
+          opacity: pressed ? 0.7 : 1,
+        })}
+      >
+        <Icon name="retry" color={theme.onDark} size={16} />
+        <Text style={{ fontSize: 15, fontWeight: '600', color: theme.onDark }}>{t('connection.retry')}</Text>
+      </Pressable>
+    </View>
   );
 }

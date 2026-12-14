@@ -1,5 +1,18 @@
 import type { CustomerSession, MeResponse } from '@hulajnogi/shared';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Redirect } from 'expo-router';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { useTheme } from '../components/ui';
+import { t } from '../i18n';
 import { api, refreshTokens, storeTokens } from './api';
 import { unregisterPushToken } from './push-token';
 import { readRefreshToken } from './storage';
@@ -95,4 +108,27 @@ export function homeFor(me: MeResponse | null): '/witaj' | '/dane' | '/zgody' | 
     default:
       return '/mapa';
   }
+}
+
+/** Pusty ekran ze wskaźnikiem na czas odtwarzania sesji. */
+export function SessionLoading() {
+  const theme = useTheme();
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
+      <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
+    </View>
+  );
+}
+
+/**
+ * Strażnik ekranu wymagającego zalogowanego klienta (ICK U10, ADR 0087). Ekran otwarty wprost z adresu, zakładki
+ * albo łącza `hulajnogi://` renderuje się, zanim sesja odtworzy się z tokenu odświeżającego; decyzja o przekierowaniu
+ * zapada dopiero po `status !== 'loading'`. `gate` to element do zwrócenia zamiast ekranu (wskaźnik albo
+ * przekierowanie na `/witaj`), `null`, gdy klient jest zalogowany.
+ */
+export function useSessionGate(): { me: MeResponse | null; gate: ReactElement | null } {
+  const { status, me } = useSession();
+  if (status === 'loading') return { me: null, gate: <SessionLoading /> };
+  if (!me) return { me: null, gate: <Redirect href="/witaj" /> };
+  return { me, gate: null };
 }

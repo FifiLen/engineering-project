@@ -206,7 +206,11 @@ export default function ReportScreen() {
           </View>
         </ListGroup>
       ) : !error && !changeOpen ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        <ActivityIndicator
+          accessibilityLabel={t('common.loading')}
+          style={{ marginTop: 40 }}
+          color={theme.accentText}
+        />
       ) : null}
 
       {ongoing && (
@@ -288,7 +292,7 @@ export default function ReportScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator accessibilityLabel={t('common.loading')} color="#FFFFFF" />
               </View>
             )}
             <Pressable
@@ -367,7 +371,7 @@ export default function ReportScreen() {
   );
 }
 
-/** Pigułka kategorii 40 px (`.pillsel`): wybrana grafitowa z haczykiem; „Rozliczenie” z ikoną paragonu. */
+/** Pigułka kategorii 44 pt (`.pillsel`, cel dotykowy z ICK U13): wybrana grafitowa z haczykiem; „Rozliczenie” z ikoną paragonu. */
 function CategoryPill({
   label,
   on,
@@ -383,12 +387,12 @@ function CategoryPill({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: on }}
+      aria-checked={on}
       onPress={onPress}
       style={({ pressed }) => ({
-        height: 40,
+        minHeight: 44,
         paddingHorizontal: 16,
-        borderRadius: 20,
+        borderRadius: 22,
         flexDirection: 'row',
         alignItems: 'center',
         gap: 6,
@@ -527,7 +531,7 @@ function ScooterChooser({
                   </Text>
                 </View>
                 {busy === h.id ? (
-                  <ActivityIndicator color={theme.accentText} />
+                  <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
                 ) : (
                   <Icon name="chevron" color={theme.lineStrong} size={18} />
                 )}

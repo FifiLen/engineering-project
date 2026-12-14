@@ -20,6 +20,7 @@ import { api } from '../../../lib/api';
 import { t } from '../../../lib/i18n';
 import { useStaffFeed } from '../../../lib/realtime';
 import { AlertIcon, CheckIcon, ClockIcon, CloseIcon, DownloadIcon, RetryIcon, UploadIcon } from '../icons';
+import { useOwnedJob } from '../job-toasts';
 import { useModal } from '../prints/prints-common';
 import {
   formatFileSize,
@@ -60,6 +61,8 @@ export function useReportRun(initial: ReportRunView) {
   const [slow, setSlow] = useState(false);
   const id = initial.id;
   const finished = run.status === 'SUCCEEDED' || run.status === 'FAILED';
+  // Okno pokazuje wynik samo, więc region komunikatów panelu go pomija (ICK U14).
+  useOwnedJob(id, finished);
   const refresh = useCallback(() => {
     void api<ReportRunView>(`/admin/report-runs/${id}`)
       .then(setRun)

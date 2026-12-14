@@ -95,7 +95,11 @@ export default function ReceiptScreen() {
         {error ? (
           <ErrorBox message={error} onRetry={load} />
         ) : (
-          <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 40 }}
+            color={theme.accentText}
+          />
         )}
       </PageScreen>
     );

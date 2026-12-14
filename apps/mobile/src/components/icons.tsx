@@ -46,6 +46,7 @@ const ICONS = {
   logout: <Path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   back: <Path d="M15 5l-7 7 7 7" />,
   chevron: <Path d="M9 6l6 6-6 6" />,
+  list: <Path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
   cameraOff: (
     <>
       <Path d="M3 3l18 18" />

@@ -1,5 +1,5 @@
 import type { ProfileSummary } from '@hulajnogi/shared';
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { ListGroup, ListRow, PageScreen } from '../../components/list';
@@ -8,7 +8,7 @@ import { ErrorBox, useTheme } from '../../components/ui';
 import { t } from '../../i18n';
 import { api, errorMessage, formatPhone } from '../../lib/api';
 import { hoursMinutes, pln, totalDistance } from '../../lib/format';
-import { useSession } from '../../lib/session';
+import { useSession, useSessionGate } from '../../lib/session';
 import { useWallet } from '../../lib/wallet';
 
 /**
@@ -18,7 +18,8 @@ import { useWallet } from '../../lib/wallet';
  */
 export default function ProfileScreen() {
   const theme = useTheme();
-  const { me, signOut } = useSession();
+  const { signOut } = useSession();
+  const { me, gate } = useSessionGate();
   const { summary } = useWallet();
   const [profile, setProfile] = useState<ProfileSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export default function ProfileScreen() {
       .catch((e: unknown) => setError(errorMessage(e)));
   }, []);
 
-  if (!me) return <Redirect href="/witaj" />;
+  if (gate || !me) return gate;
   const doc = (slug: string) => router.push({ pathname: '/dokument/[slug]', params: { slug } });
 
   return (

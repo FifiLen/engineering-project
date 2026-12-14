@@ -10,6 +10,7 @@ import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { errorMessage } from '../lib/api';
+import { useReducedMotion } from '../lib/motion';
 import { pln } from '../lib/format';
 import type { PaymentChoice } from '../lib/rental';
 import { brandName, cardTitle, paymentBlock, usableCards, useWallet, type PaymentBlock } from '../lib/wallet';
@@ -23,8 +24,9 @@ function FloatingModal({ visible, onClose, children }: { visible: boolean; onClo
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useScreenFocused();
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible && focused} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('common.scrim')}

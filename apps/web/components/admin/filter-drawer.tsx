@@ -1,6 +1,6 @@
 'use client';
 
-/** Panel filtrów wysuwany z prawej strony (makieta wzorzec-filtry). */
+/** Panel filtrów wysuwany z prawej strony (makieta wzorzec-filtry); natywny `<dialog>` przez `Drawer` (ICK U11). */
 import {
   toSearchParams,
   type FilterValue,
@@ -12,6 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { t } from '../../lib/i18n';
+import { Drawer } from './drawer';
 import { CloseIcon } from './icons';
 import { fieldLabel, valueLabel } from './labels';
 
@@ -90,12 +91,6 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
     };
   }, [resource.name, preview]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
   const update = (field: string, patch: Draft[string]) =>
     setDraft((d) => ({ ...d, [field]: { ...d[field], ...patch } }));
   const toggle = (field: string, value: FilterValue) => {
@@ -109,117 +104,114 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
     (resource.fields[spec.field]?.values ?? []).map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }));
 
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" aria-labelledby="filters-title">
-        <div className="drawer-head">
-          <h2 id="filters-title">{t('list.filtersTitle')}</h2>
-          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
-            <CloseIcon />
-          </button>
-        </div>
-        <div className="drawer-body">
-          {specs.map((spec) => {
-            const label = fieldLabel(resource, spec.field);
-            const entry = draft[spec.field] ?? {};
-            const isDate = spec.kind === 'dateRange';
-            switch (spec.kind) {
-              case 'checklist':
-                return (
-                  <fieldset key={spec.field} className="filter">
-                    <legend>{label}</legend>
+    <Drawer labelledBy="filters-title" onClose={onClose}>
+      <div className="drawer-head">
+        <h2 id="filters-title">{t('list.filtersTitle')}</h2>
+        <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="drawer-body">
+        {specs.map((spec) => {
+          const label = fieldLabel(resource, spec.field);
+          const entry = draft[spec.field] ?? {};
+          const isDate = spec.kind === 'dateRange';
+          switch (spec.kind) {
+            case 'checklist':
+              return (
+                <fieldset key={spec.field} className="filter">
+                  <legend>{label}</legend>
+                  {optionsOf(spec).map(({ value, label: optionLabel }) => (
+                    <label key={value} className="check-row">
+                      <input
+                        type="checkbox"
+                        className="cb"
+                        checked={entry.eq?.some((v) => String(v) === value) ?? false}
+                        onChange={() => toggle(spec.field, value)}
+                      />
+                      {optionLabel}
+                      <span className="n num">{facets[spec.field]?.[value] ?? 0}</span>
+                    </label>
+                  ))}
+                </fieldset>
+              );
+            case 'chips':
+              return (
+                <fieldset key={spec.field} className="filter">
+                  <legend>{label}</legend>
+                  <div className="seg">
                     {optionsOf(spec).map(({ value, label: optionLabel }) => (
-                      <label key={value} className="check-row">
-                        <input
-                          type="checkbox"
-                          className="cb"
-                          checked={entry.eq?.some((v) => String(v) === value) ?? false}
-                          onChange={() => toggle(spec.field, value)}
-                        />
+                      <button
+                        key={value}
+                        type="button"
+                        className="chip"
+                        aria-pressed={entry.eq?.some((v) => String(v) === value) ?? false}
+                        onClick={() => toggle(spec.field, value)}
+                      >
                         {optionLabel}
-                        <span className="n num">{facets[spec.field]?.[value] ?? 0}</span>
-                      </label>
+                      </button>
                     ))}
-                  </fieldset>
-                );
-              case 'chips':
-                return (
-                  <fieldset key={spec.field} className="filter">
-                    <legend>{label}</legend>
-                    <div className="seg">
-                      {optionsOf(spec).map(({ value, label: optionLabel }) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className="chip"
-                          aria-pressed={entry.eq?.some((v) => String(v) === value) ?? false}
-                          onClick={() => toggle(spec.field, value)}
-                        >
-                          {optionLabel}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                );
-              case 'boolean':
-              case 'select': {
-                const options =
-                  spec.kind === 'boolean'
-                    ? ['true', 'false'].map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }))
-                    : optionsOf(spec);
-                return (
-                  <fieldset key={spec.field} className="filter">
-                    <legend>{label}</legend>
-                    <select
-                      className="input"
-                      value={entry.eq?.length ? String(entry.eq[0]) : ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        update(spec.field, { eq: raw === '' ? [] : [spec.kind === 'boolean' ? raw === 'true' : raw] });
-                      }}
-                    >
-                      <option value="">{t('list.any')}</option>
-                      {options.map(({ value, label: optionLabel }) => (
-                        <option key={value} value={value}>
-                          {optionLabel}
-                        </option>
-                      ))}
-                    </select>
-                  </fieldset>
-                );
-              }
-              case 'range':
-              case 'dateRange':
-                return (
-                  <fieldset key={spec.field} className="filter">
-                    <legend>{label}</legend>
-                    <div className="range">
-                      {(['gte', 'lte'] as const).map((op) => (
-                        <input
-                          key={op}
-                          className="input"
-                          type={isDate ? 'date' : 'number'}
-                          aria-label={`${label}: ${t(op === 'gte' ? 'list.from' : 'list.to')}`}
-                          placeholder={t(op === 'gte' ? 'list.from' : 'list.to')}
-                          value={entry[op] ?? ''}
-                          onChange={(e) => update(spec.field, { [op]: e.target.value || undefined })}
-                        />
-                      ))}
-                    </div>
-                  </fieldset>
-                );
+                  </div>
+                </fieldset>
+              );
+            case 'boolean':
+            case 'select': {
+              const options =
+                spec.kind === 'boolean'
+                  ? ['true', 'false'].map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }))
+                  : optionsOf(spec);
+              return (
+                <fieldset key={spec.field} className="filter">
+                  <legend>{label}</legend>
+                  <select
+                    className="input"
+                    value={entry.eq?.length ? String(entry.eq[0]) : ''}
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      update(spec.field, { eq: raw === '' ? [] : [spec.kind === 'boolean' ? raw === 'true' : raw] });
+                    }}
+                  >
+                    <option value="">{t('list.any')}</option>
+                    {options.map(({ value, label: optionLabel }) => (
+                      <option key={value} value={value}>
+                        {optionLabel}
+                      </option>
+                    ))}
+                  </select>
+                </fieldset>
+              );
             }
-          })}
-        </div>
-        <div className="drawer-foot">
-          <button type="button" className="btn" onClick={() => setDraft({})}>
-            {t('list.clear')}
-          </button>
-          <button type="button" className="btn primary" onClick={() => onApply(filters)}>
-            {count === null ? t('list.filtersTitle') : t('list.apply', { count })}
-          </button>
-        </div>
-      </aside>
-    </>
+            case 'range':
+            case 'dateRange':
+              return (
+                <fieldset key={spec.field} className="filter">
+                  <legend>{label}</legend>
+                  <div className="range">
+                    {(['gte', 'lte'] as const).map((op) => (
+                      <input
+                        key={op}
+                        className="input"
+                        type={isDate ? 'date' : 'number'}
+                        aria-label={`${label}: ${t(op === 'gte' ? 'list.from' : 'list.to')}`}
+                        placeholder={t(op === 'gte' ? 'list.from' : 'list.to')}
+                        value={entry[op] ?? ''}
+                        onChange={(e) => update(spec.field, { [op]: e.target.value || undefined })}
+                      />
+                    ))}
+                  </div>
+                </fieldset>
+              );
+          }
+        })}
+      </div>
+      <div className="drawer-foot">
+        <button type="button" className="btn" onClick={() => setDraft({})}>
+          {t('list.clear')}
+        </button>
+        <button type="button" className="btn primary" onClick={() => onApply(filters)}>
+          {count === null ? t('list.filtersTitle') : t('list.apply', { count })}
+        </button>
+      </div>
+    </Drawer>
   );
 }

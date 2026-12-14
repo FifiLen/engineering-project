@@ -1,9 +1,11 @@
 /**
- * Testy jakości interfejsu z iteracji 9 (ADR 0087, grupa 14):
+ * Testy jakości interfejsu z iteracji 9 (ADR 0087, grupy 14 i 15):
  * - U6: każdy kod błędu z core, repozytoriów i filtra API ma tłumaczenie `error.*` w panelu, a kody punktów klienta
  *   także w aplikacji (bez tego klient widzi „Operacja się nie powiodła (KOD)”);
  * - U23: każda wartość wyliczenia z definicji zasobów panelu ma etykietę (bez tego lista pokazuje wartość z bazy);
  * - U7: każda trasa panelu ma własny tytuł karty (`metadata.title`).
+ * Grupa 15: w aplikacji stany ról przez `aria-*` i nazwa każdego wskaźnika ładowania (U12) oraz logika paska
+ * „Brak połączenia” (U15).
  * Kody zbiera skan źródeł (`new DomainError('KOD'`, reguły bazy w `errors.ts`, kody filtra API), więc nowy kod bez
  * tłumaczenia zatrzymuje CI.
  */
@@ -217,5 +219,67 @@ describe('tytuły ekranów wersji web aplikacji (ICK U7)', () => {
     walk('apps/mobile/src/app', []);
     expect(keys.length).toBeGreaterThan(30);
     expect(keys.filter((key) => !has(mobile, `screenTitles.${key}`))).toEqual([]);
+  });
+});
+
+/** Pliki `.tsx` aplikacji (grupa 15). */
+function mobileComponents(dir = 'apps/mobile/src'): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(join(root, dir))) {
+    const path = join(dir, name);
+    if (statSync(join(root, path)).isDirectory()) out.push(...mobileComponents(path));
+    else if (name.endsWith('.tsx')) out.push(path);
+  }
+  return out;
+}
+
+describe('role i nazwy w aplikacji (ICK U12, grupa 15)', () => {
+  const files = mobileComponents().map((path) => ({ path, text: read(path) }));
+
+  it('stany ról przez `aria-*`, bo react-native-web 0.21 pomija `accessibilityState`', () => {
+    const offenders = files.filter((f) => f.text.includes('accessibilityState=')).map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
+
+  it('każdy wskaźnik ładowania ma nazwę (axe `aria-progressbar-name`)', () => {
+    const offenders: string[] = [];
+    for (const { path, text } of files) {
+      for (const match of text.matchAll(/<ActivityIndicator\b[^>]*?\/>/gs)) {
+        if (!match[0].includes('accessibilityLabel=')) offenders.push(`${path}: ${match[0].slice(0, 60)}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('stan połączenia aplikacji (ICK U15, grupa 15)', () => {
+  it('nieudane żądanie albo zerwane gniazdo włącza pasek, odpowiedź go wyłącza i odświeża ekrany', async () => {
+    const connection = await import('../../mobile/src/lib/connection');
+    let retries = 0;
+    const stop = connection.onConnectionRetry(() => retries++);
+
+    connection.reportResponse();
+    const okAt = connection.getConnection().lastOkAt;
+    expect(connection.getConnection().offline).toBe(false);
+    expect(okAt).not.toBeNull();
+
+    connection.reportNetworkError();
+    expect(connection.getConnection()).toEqual({ offline: true, lastOkAt: okAt });
+    connection.reportResponse();
+    expect(connection.getConnection().offline).toBe(false);
+    expect(retries).toBe(1);
+
+    // Gniazdo zerwane przez sieć: odpowiedź REST nie gasi paska, dopóki gniazdo się nie połączy.
+    connection.reportSocket(false);
+    connection.reportResponse();
+    expect(connection.getConnection().offline).toBe(true);
+    connection.reportSocket(true);
+    expect(connection.getConnection().offline).toBe(false);
+    expect(retries).toBe(2);
+
+    // „Ponów” odświeża ekrany niezależnie od stanu.
+    connection.retryConnection();
+    expect(retries).toBe(3);
+    stop();
   });
 });

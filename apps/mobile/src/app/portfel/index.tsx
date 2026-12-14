@@ -116,7 +116,11 @@ export default function WalletScreen() {
         <View style={{ gap: 4 }}>
           <Text style={{ fontSize: 14, color: '#A3A6AD' }}>{t('wallet.balance')}</Text>
           {balance === null ? (
-            <ActivityIndicator color="#F6F6F3" style={{ alignSelf: 'flex-start', height: 52 }} />
+            <ActivityIndicator
+              accessibilityLabel={t('common.loading')}
+              color="#F6F6F3"
+              style={{ alignSelf: 'flex-start', height: 52 }}
+            />
           ) : (
             <Text
               style={{
@@ -161,7 +165,7 @@ export default function WalletScreen() {
           <View
             style={{
               width: 56,
-              height: 56,
+              minHeight: 56,
               borderRadius: 28,
               backgroundColor: theme.line,
               alignItems: 'center',
@@ -236,7 +240,11 @@ export default function WalletScreen() {
       <View style={{ gap: 4 }}>
         <Text style={{ fontSize: 17, fontWeight: '600', color: theme.ink }}>{t('wallet.history')}</Text>
         {entries === null ? (
-          <ActivityIndicator style={{ marginTop: 16 }} color={theme.accentText} />
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 16 }}
+            color={theme.accentText}
+          />
         ) : !entries.length ? (
           <Text style={{ marginTop: 6, fontSize: 15, lineHeight: 22, color: theme.muted }}>
             {t('wallet.historyEmpty')}

@@ -58,7 +58,7 @@ export default function TariffScreen() {
         label={t('variants.render', { variant: t('variants.GRAFIT') })}
       />
       {error && <ErrorBox message={error} />}
-      {!tariff && !error && <ActivityIndicator color={theme.accentText} />}
+      {!tariff && !error && <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />}
       {tariff && (
         <View>
           {row(t('tariff.unlock'), pln(tariff.unlockFee), t('tariff.unlockHint'))}

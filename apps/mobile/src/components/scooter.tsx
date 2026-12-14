@@ -8,6 +8,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, PanResponder, Platform, Text, View, type ImageStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mediaUrl, useContent } from '../lib/content';
+import { useReducedMotion } from '../lib/motion';
 import { Icon } from './icons';
 import { useTheme } from './ui';
 
@@ -57,7 +58,8 @@ export function ScooterRender({
       cachePolicy="memory-disk"
       onError={() => uri && setFailed(uri)}
       accessibilityLabel={label}
-      accessible
+      // Pusta etykieta: obraz dekoracyjny w wierszu z własną etykietą (lista „W pobliżu”).
+      accessible={label !== ''}
     />
   );
 }
@@ -72,11 +74,21 @@ const KEY_STEPS = 4;
  * przesuwają gałkę, a Enter i spacja odblokowują (ICK U3, WCAG 2.1.1); gestu nie wymaga też przycisk
  * „Odblokuj bez przesuwania” pod suwakiem (WCAG 2.5.7).
  */
-export function UnlockSlider({ label, onUnlock, disabled }: { label: string; onUnlock: () => void; disabled?: boolean }) {
+export function UnlockSlider({
+  label,
+  onUnlock,
+  disabled,
+}: {
+  label: string;
+  onUnlock: () => void;
+  disabled?: boolean;
+}) {
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const [x] = useState(() => new Animated.Value(0));
   const step = useRef(0);
+  // Ograniczenie ruchu (ICK U18): gałka wraca bez sprężyny.
+  const reduced = useReducedMotion();
   // Gest powstaje od nowa po zmianie szerokości albo blokady; w trakcie przeciągania ekran się nie zmienia.
   const responder = useMemo(() => {
     const max = Math.max(0, width - KNOB - 8);
@@ -86,26 +98,29 @@ export function UnlockSlider({ label, onUnlock, disabled }: { label: string; onU
       onPanResponderMove: (_, g) => x.setValue(Math.min(max, Math.max(0, g.dx))),
       onPanResponderRelease: (_, g) => {
         if (g.dx >= max * 0.85) {
-          Animated.timing(x, { toValue: max, duration: 120, useNativeDriver: false }).start(() => {
+          Animated.timing(x, { toValue: max, duration: reduced ? 0 : 120, useNativeDriver: false }).start(() => {
             onUnlock();
             x.setValue(0);
           });
-        } else Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
+        } else if (reduced) x.setValue(0);
+        else Animated.spring(x, { toValue: 0, useNativeDriver: false }).start();
       },
     });
-  }, [width, disabled, onUnlock, x]);
+  }, [width, disabled, onUnlock, x, reduced]);
 
   const max = Math.max(0, width - KNOB - 8);
   const moveTo = (next: number) => {
     step.current = Math.min(KEY_STEPS, Math.max(0, next));
-    Animated.timing(x, { toValue: (max * step.current) / KEY_STEPS, duration: 120, useNativeDriver: false }).start(
-      () => {
-        if (step.current < KEY_STEPS) return;
-        onUnlock();
-        step.current = 0;
-        x.setValue(0);
-      },
-    );
+    Animated.timing(x, {
+      toValue: (max * step.current) / KEY_STEPS,
+      duration: reduced ? 0 : 120,
+      useNativeDriver: false,
+    }).start(() => {
+      if (step.current < KEY_STEPS) return;
+      onUnlock();
+      step.current = 0;
+      x.setValue(0);
+    });
   };
   // Klawiatura tylko w wersji web (react-native-web przekazuje `onKeyDown` do elementu DOM).
   const keyboard =
@@ -130,13 +145,28 @@ export function UnlockSlider({ label, onUnlock, disabled }: { label: string; onU
       accessible
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled }}
+      aria-disabled={disabled}
       accessibilityActions={[{ name: 'activate' }]}
       onAccessibilityAction={() => !disabled && onUnlock()}
       onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-      style={{ height: 64, borderRadius: 32, backgroundColor: theme.line, justifyContent: 'center', opacity: disabled ? 0.6 : 1 }}
+      style={{
+        height: 64,
+        borderRadius: 32,
+        backgroundColor: theme.line,
+        justifyContent: 'center',
+        opacity: disabled ? 0.6 : 1,
+      }}
     >
-      <Text style={{ position: 'absolute', left: KNOB + 24, right: 16, fontSize: 16, fontWeight: '500', color: theme.muted }}>
+      <Text
+        style={{
+          position: 'absolute',
+          left: KNOB + 24,
+          right: 16,
+          fontSize: 16,
+          fontWeight: '500',
+          color: theme.muted,
+        }}
+      >
         {label}
       </Text>
       <Animated.View
@@ -182,8 +212,23 @@ export function WaitScreen({
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg }}>
       <View style={{ flex: 1, paddingHorizontal: 24, paddingTop: 20, paddingBottom: 16 }}>
         <View style={{ minHeight: 44, justifyContent: 'center' }}>{header}</View>
-        <ScooterRender variant={variant} dimmed={dimmed} style={{ height: dimmed ? 260 : 320, width: '100%', marginTop: 8 }} label={title} />
-        <Text accessibilityRole="header" style={{ fontSize: 32, fontWeight: '600', letterSpacing: -1, lineHeight: 36, color: theme.ink, marginTop: 16 }}>
+        <ScooterRender
+          variant={variant}
+          dimmed={dimmed}
+          style={{ height: dimmed ? 260 : 320, width: '100%', marginTop: 8 }}
+          label={title}
+        />
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontSize: 32,
+            fontWeight: '600',
+            letterSpacing: -1,
+            lineHeight: 36,
+            color: theme.ink,
+            marginTop: 16,
+          }}
+        >
           {title}
         </Text>
         <Text style={{ fontSize: 16, lineHeight: 24, color: theme.muted, marginTop: 10 }}>{lead}</Text>
@@ -198,5 +243,9 @@ export function WaitScreen({
 /** Przypis pod ekranem oczekiwania (np. „Opłata zacznie się naliczać dopiero po odblokowaniu”). */
 export function FootNote({ children }: { children: string }) {
   const theme = useTheme();
-  return <Text style={{ fontSize: 14, lineHeight: 21, color: theme.muted, textAlign: 'center', paddingHorizontal: 8 }}>{children}</Text>;
+  return (
+    <Text style={{ fontSize: 14, lineHeight: 21, color: theme.muted, textAlign: 'center', paddingHorizontal: 8 }}>
+      {children}
+    </Text>
+  );
 }

@@ -44,7 +44,11 @@ export default function DebtScreen() {
         {error ? (
           <ErrorBox message={error} />
         ) : (
-          <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 40 }}
+            color={theme.accentText}
+          />
         )}
       </PageScreen>
     );

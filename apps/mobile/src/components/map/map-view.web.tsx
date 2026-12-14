@@ -7,6 +7,7 @@ import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'mapl
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { useReducedMotion } from '../../lib/motion';
 import { useTheme } from '../ui';
 import {
   DEFAULT_ZOOM,
@@ -107,16 +108,18 @@ export function MapView(props: MapViewProps) {
   useEffect(pushData);
 
   const { focus, padding } = props;
+  // Ograniczenie ruchu (ICK U18): kamera przeskakuje bez animacji.
+  const duration = useReducedMotion() ? 0 : 600;
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
     if (padding) map.setPadding(padding);
-    if (focus.bounds) map.fitBounds(focus.bounds, { padding: 48, maxZoom: 16, duration: 600 });
+    if (focus.bounds) map.fitBounds(focus.bounds, { padding: 48, maxZoom: 16, duration });
     else if (focus.center)
       map.easeTo({
         center: focus.center,
         zoom: focus.zoom ?? Math.max(map.getZoom(), DEFAULT_ZOOM - 1),
-        duration: 600,
+        duration,
       });
     // Widok zmienia się tylko po nowym kluczu.
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -71,7 +71,7 @@ export default function NumberScreen() {
       <View
         style={{
           marginTop: 28,
-          height: 60,
+          minHeight: 60,
           borderRadius: radius.field,
           paddingHorizontal: 16,
           justifyContent: 'center',
@@ -104,7 +104,7 @@ export default function NumberScreen() {
           />
         </View>
       </View>
-      {loading && !scooter && <ActivityIndicator style={{ marginTop: 20 }} color={theme.accentText} />}
+      {loading && !scooter && <ActivityIndicator accessibilityLabel={t('common.loading')} style={{ marginTop: 20 }} color={theme.accentText} />}
       {scooter && (
         <View
           style={{

@@ -66,6 +66,11 @@ export function hoursMinutes(totalSeconds: number): string {
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+/** „14:32” (godzina danych na pasku braku połączenia). */
+export function hourMinute(at: number): string {
+  return time.format(new Date(at));
+}
+
 /** „Dziś, 14:32”, „Wczoraj, 08:10”, „5 listopada, 17:45”. */
 export function dayTime(iso: string, now = new Date()): string {
   const d = new Date(iso);

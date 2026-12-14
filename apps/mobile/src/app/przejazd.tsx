@@ -1,11 +1,12 @@
 import type { NearestParkingRoute, RentalView } from '@hulajnogi/shared';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/icons';
 import { boundsOf, type MapFocus, type MapPoint } from '../components/map/map-layers';
 import { MapView } from '../components/map/map-view';
+import { ConnectionBar } from '../components/offline';
 import { FootNote, WaitScreen } from '../components/scooter';
 import { Lines } from '../components/payment';
 import {
@@ -23,10 +24,12 @@ import {
   type BadgeTone,
 } from '../components/sheet';
 import { RideHelpRow, SupportCallNote } from '../components/support';
-import { Button, useTheme } from '../components/ui';
+import { Button, useLargeText, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { ApiError, errorMessage } from '../lib/api';
+import { useConnection } from '../lib/connection';
 import { clock, distance, km, money, pln, scooterNo, timeOnly } from '../lib/format';
+import { announce } from '../lib/announce';
 import { useLocation } from '../lib/location';
 import { usePreferences } from '../lib/preferences';
 import { liveCounters, liveTotal, useNow, useRental, wantsParkingPhoto, type TrackedRental } from '../lib/rental';
@@ -170,7 +173,7 @@ function Loading() {
   const theme = useTheme();
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
-      <ActivityIndicator color={theme.accentText} />
+      <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
     </View>
   );
 }
@@ -285,6 +288,9 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   const parkingZone = v.zones.find((z) => z.type === 'PARKING');
   // Hulajnoga bez łączności (ADR 0056): ostatnia pozycja i jej wiek, prowadzenie od telefonu.
   const offline = v.scooterOnline === false;
+  // Bez połączenia aplikacji z API (ICK U15): pauza, wznowienie i zakończenie czekają na połączenie.
+  const netDown = useConnection().offline;
+  const barShift = netDown ? BAR_SHIFT : 0;
   const positionAge = v.positionAt
     ? Math.max(0, (Date.parse(v.asOf) - Date.parse(v.positionAt)) / 1000 + (now - tracked.receivedAt) / 1000)
     : null;
@@ -485,8 +491,12 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   // Wiersz „Pomoc i zgłoszenie” (ICK U2) podnosi arkusz o 52 pt; arkusz ma minimalną wysokość, więc rośnie
   // z większym tekstem systemowym.
   const sheetHeight = limit !== null ? 452 : 436;
+  const { height: windowHeight } = useWindowDimensions();
+  const large = useLargeText();
   const pausedHeight = 376;
-  const speed = v.speedKmh !== null ? t('units.kmh', { value: Math.round(v.speedKmh) }) : t('scooter.noValue');
+  // Bez połączenia prędkość z ostatniej odpowiedzi byłaby nieaktualna: kreska (makieta przejazd-brak-polaczenia).
+  const speed =
+    v.speedKmh !== null && !netDown ? t('units.kmh', { value: Math.round(v.speedKmh) }) : t('scooter.noValue');
   const outsideSubtitle =
     stop === 'NO_RIDE'
       ? t('ride.outside.subtitleNoRide')
@@ -559,16 +569,17 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
             label={lockFailed ? t('ride.retry') : t('ride.end')}
             kind="dark"
             busy={busy === 'end'}
-            disabled={!!busy || !!v.pendingCommand}
+            disabled={!!busy || !!v.pendingCommand || netDown}
             onPress={requestEnd}
           />
           <Button
             label={t('ride.paused.resume')}
             busy={busy === 'resume'}
-            disabled={!!busy || !!v.pendingCommand}
+            disabled={!!busy || !!v.pendingCommand || netDown}
             onPress={() => void act('resume', resume)}
           />
         </ButtonRow>
+        {netDown && <SheetText style={{ fontSize: 14, textAlign: 'center' }}>{t('ride.netDown')}</SheetText>}
       </FloatingSheet>
     );
   } else {
@@ -580,121 +591,133 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           right: 0,
           bottom: 0,
           minHeight: sheetHeight + insets.bottom,
+          // Duży tekst (ICK U13): treść nad przyciskami przewija się, przyciski zostają na dole.
+          maxHeight: windowHeight - insets.top - 56,
           backgroundColor: sheetBg,
           borderTopLeftRadius: 32,
           borderTopRightRadius: 32,
-          paddingTop: 32,
-          paddingHorizontal: 24,
           paddingBottom: 28 + insets.bottom,
         }}
       >
-        {limit !== null ? (
-          // Wolna jazda (makieta przejazd-strefa): prędkość jako główna liczba, pod nią limit strefy.
-          <>
-            <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 10 }}>
-              <Text
-                accessibilityLabel={speed}
-                style={{ fontSize: 72, fontWeight: '500', letterSpacing: -2.5, lineHeight: 74, color: theme.ink }}
-              >
-                {v.speedKmh !== null ? String(Math.round(v.speedKmh)) : t('scooter.noValue')}
-              </Text>
-              <Text style={{ fontSize: 18, fontWeight: '500', color: theme.muted, paddingBottom: 10 }}>
-                {t('ride.zone.kmh')}
-              </Text>
-            </View>
-            <ZoneChip tone="warning">{t('ride.zone.limit', { limit })}</ZoneChip>
-            <View style={{ marginTop: 28 }}>
-              <Stats
-                items={[
-                  { value: rideTimer, label: t('ride.timeShort') },
-                  { value: km(v.distanceM), label: t('ride.distance') },
-                  { value: money(liveTotal(tracked, now)), label: t('ride.cost') },
-                ]}
-              />
-            </View>
-          </>
-        ) : (
-          <>
-            <Text style={{ fontSize: 13, fontWeight: '500', color: theme.muted, textAlign: 'center' }}>
-              {t('ride.time')}
-            </Text>
-            <Text
-              accessibilityRole="timer"
-              style={{
-                fontSize: 72,
-                fontWeight: '500',
-                letterSpacing: -2.5,
-                lineHeight: 74,
-                textAlign: 'center',
-                marginTop: 6,
-                color: theme.ink,
-              }}
-            >
-              {rideTimer}
-            </Text>
-            {stop && <ZoneChip tone="danger">{t('ride.zone.stopped')}</ZoneChip>}
-            <View style={{ marginTop: stop ? 22 : 28 }}>
-              <Stats
-                items={[
-                  { value: km(v.distanceM), label: t('ride.distance') },
-                  offline
-                    ? {
-                        value: t('scooter.noValue'),
-                        label:
-                          positionAge !== null
-                            ? t('ride.offline.lastPosition', { time: clock(positionAge) })
-                            : t('ride.offline.noPosition'),
-                      }
-                    : battery && v.scooter.batteryPct !== null
-                      ? {
-                          value: t('units.percent', { value: v.scooter.batteryPct }),
-                          label: t('ride.batteryShort'),
-                          color: theme.warning,
-                        }
-                      : { value: speed, label: t('ride.speed') },
-                  { value: money(liveTotal(tracked, now)), label: t('ride.cost') },
-                ]}
-              />
-            </View>
-          </>
-        )}
-        <View style={{ flex: 1 }} />
-        <RideHelpRow rentalId={v.id} style={{ marginBottom: 12 }} />
-        <ButtonRow>
-          {battery && !guiding && !offline ? (
-            // Niska bateria (makieta przejazd-bateria): prowadzenie do strefy zamiast pauzy.
-            <Button
-              label={t('ride.outside.guide')}
-              kind="secondary"
-              onPress={() => {
-                setArrived(null);
-                setGuiding(true);
-              }}
-            />
+        <ScrollView
+          style={{ flexGrow: 1, flexShrink: 1 }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 32, paddingHorizontal: 24 }}
+          showsVerticalScrollIndicator={large}
+        >
+          {limit !== null ? (
+            // Wolna jazda (makieta przejazd-strefa): prędkość jako główna liczba, pod nią limit strefy.
+            <>
+              <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 10 }}>
+                <Text
+                  accessibilityLabel={speed}
+                  style={{ fontSize: 72, fontWeight: '500', letterSpacing: -2.5, lineHeight: 74, color: theme.ink }}
+                >
+                  {v.speedKmh !== null && !netDown ? String(Math.round(v.speedKmh)) : t('scooter.noValue')}
+                </Text>
+                <Text style={{ fontSize: 18, fontWeight: '500', color: theme.muted, paddingBottom: 10 }}>
+                  {t('ride.zone.kmh')}
+                </Text>
+              </View>
+              <ZoneChip tone="warning">{t('ride.zone.limit', { limit })}</ZoneChip>
+              <View style={{ marginTop: 28 }}>
+                <Stats
+                  items={[
+                    { value: rideTimer, label: t('ride.timeShort') },
+                    { value: km(v.distanceM), label: t('ride.distance') },
+                    { value: money(liveTotal(tracked, now)), label: t('ride.cost') },
+                  ]}
+                />
+              </View>
+            </>
           ) : (
-            <Button
-              label={t('ride.pause')}
-              kind="secondary"
-              busy={busy === 'pause' || v.pendingCommand === 'LOCK'}
-              disabled={!!busy || !!v.pendingCommand}
-              onPress={() => void act('pause', pause)}
-            />
+            <>
+              <Text style={{ fontSize: 13, fontWeight: '500', color: theme.muted, textAlign: 'center' }}>
+                {t('ride.time')}
+              </Text>
+              <Text
+                accessibilityRole="timer"
+                style={{
+                  fontSize: 72,
+                  fontWeight: '500',
+                  letterSpacing: -2.5,
+                  lineHeight: 74,
+                  textAlign: 'center',
+                  marginTop: 6,
+                  color: theme.ink,
+                }}
+              >
+                {rideTimer}
+              </Text>
+              {stop && <ZoneChip tone="danger">{t('ride.zone.stopped')}</ZoneChip>}
+              <View style={{ marginTop: stop ? 22 : 28 }}>
+                <Stats
+                  items={[
+                    { value: km(v.distanceM), label: t('ride.distance') },
+                    offline
+                      ? {
+                          value: t('scooter.noValue'),
+                          label:
+                            positionAge !== null
+                              ? t('ride.offline.lastPosition', { time: clock(positionAge) })
+                              : t('ride.offline.noPosition'),
+                        }
+                      : battery && v.scooter.batteryPct !== null
+                        ? {
+                            value: t('units.percent', { value: v.scooter.batteryPct }),
+                            label: t('ride.batteryShort'),
+                            color: theme.warning,
+                          }
+                        : { value: speed, label: t('ride.speed') },
+                    { value: money(liveTotal(tracked, now)), label: t('ride.cost') },
+                  ]}
+                />
+              </View>
+            </>
           )}
-          <Button
-            label={lockFailed ? t('ride.retry') : t('ride.end')}
-            kind="dark"
-            busy={busy === 'end'}
-            disabled={!!busy || !!v.pendingCommand}
-            onPress={requestEnd}
-          />
-        </ButtonRow>
-        {lockFailed ? (
-          <SupportCallNote style={{ marginTop: 14 }} />
-        ) : stop ? (
-          <Text style={{ marginTop: 14, fontSize: 14, color: theme.muted, textAlign: 'center' }}>
-            {t.dynamic(`ride.zone.${stop}.note`)}
-          </Text>
-        ) : null}
+          <View style={{ flex: 1 }} />
+          <RideHelpRow rentalId={v.id} style={{ marginBottom: 12 }} />
+        </ScrollView>
+        <View style={{ paddingHorizontal: 24 }}>
+          <ButtonRow>
+            {battery && !guiding && !offline ? (
+              // Niska bateria (makieta przejazd-bateria): prowadzenie do strefy zamiast pauzy.
+              <Button
+                label={t('ride.outside.guide')}
+                kind="secondary"
+                onPress={() => {
+                  setArrived(null);
+                  setGuiding(true);
+                }}
+              />
+            ) : (
+              <Button
+                label={t('ride.pause')}
+                kind="secondary"
+                busy={busy === 'pause' || v.pendingCommand === 'LOCK'}
+                disabled={!!busy || !!v.pendingCommand || netDown}
+                onPress={() => void act('pause', pause)}
+              />
+            )}
+            <Button
+              label={lockFailed ? t('ride.retry') : t('ride.end')}
+              kind="dark"
+              busy={busy === 'end'}
+              disabled={!!busy || !!v.pendingCommand || netDown}
+              onPress={requestEnd}
+            />
+          </ButtonRow>
+          {netDown ? (
+            <Text style={{ marginTop: 14, fontSize: 14, color: theme.muted, textAlign: 'center' }}>
+              {t('ride.netDown')}
+            </Text>
+          ) : lockFailed ? (
+            <SupportCallNote style={{ marginTop: 14 }} />
+          ) : stop ? (
+            <Text style={{ marginTop: 14, fontSize: 14, color: theme.muted, textAlign: 'center' }}>
+              {t.dynamic(`ride.zone.${stop}.note`)}
+            </Text>
+          ) : null}
+        </View>
       </View>
     );
   }
@@ -702,7 +725,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   // Linie na mapie: pełna kobaltowa to jazda (ślad albo prowadzenie), przerywana to podgląd i linia prosta bez OSRM.
   const parkingLine = showParking ? toParking!.route.line : [];
   const solidParking = guiding && showParking && !toParking!.route.approximate;
-  const topInset = insets.top + (banner || guideCard ? 140 : 80);
+  const topInset = insets.top + barShift + (banner || guideCard ? 140 : 80);
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.map }} accessibilityLabel={t('ride.map')}>
@@ -725,6 +748,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           }}
         />
       )}
+      <ConnectionBar style={{ position: 'absolute', left: 16, right: 16, top: insets.top + 8 }} />
       {banner ? (
         <ZoneBanner banner={banner} />
       ) : guideCard ? (
@@ -735,7 +759,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
             position: 'absolute',
             left: 16,
             right: 16,
-            top: insets.top + 20,
+            top: insets.top + 20 + barShift,
             flexDirection: 'row',
             justifyContent: 'space-between',
             gap: 10,
@@ -888,6 +912,10 @@ function ZoneChip({ tone, children }: { tone: 'warning' | 'danger'; children: st
 function ZoneBanner({ banner }: { banner: Banner }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const barShift = useBarShift();
+  // VoiceOver nie odczytuje samego `role="alert"` (ICK U14): komunikat strefy, baterii i dojazdu jest ogłaszany.
+  const message = banner.lead ? `${banner.title}. ${banner.lead}` : banner.title;
+  useEffect(() => announce(message), [banner.key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View
       accessibilityRole="alert"
@@ -897,7 +925,7 @@ function ZoneBanner({ banner }: { banner: Banner }) {
           position: 'absolute',
           left: 16,
           right: 16,
-          top: insets.top + 20,
+          top: insets.top + 20 + barShift,
           borderRadius: 22,
           paddingVertical: 14,
           paddingHorizontal: 16,
@@ -916,6 +944,10 @@ function ZoneBanner({ banner }: { banner: Banner }) {
   );
 }
 
+/** Wysokość paska „Brak połączenia” z odstępem: elementy u góry ekranu przejazdu schodzą pod pasek (ICK U15). */
+const BAR_SHIFT = 64;
+const useBarShift = () => (useConnection().offline ? BAR_SHIFT : 0);
+
 /** Karta prowadzenia do strefy parkowania (makieta przejazd-prowadz-do-strefy). */
 function GuideCard({
   route,
@@ -928,6 +960,7 @@ function GuideCard({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const barShift = useBarShift();
   return (
     <View
       accessibilityRole="summary"
@@ -937,7 +970,7 @@ function GuideCard({
           position: 'absolute',
           left: 16,
           right: 16,
-          top: insets.top + 20,
+          top: insets.top + 20 + barShift,
           borderRadius: 22,
           paddingVertical: 12,
           paddingLeft: 14,

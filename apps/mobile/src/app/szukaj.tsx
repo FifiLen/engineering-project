@@ -104,7 +104,7 @@ export default function SearchScreen() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
           {loading && (
             <View accessible accessibilityLabel={t('search.loading')} style={{ paddingVertical: 28 }}>
-              <ActivityIndicator color={theme.accentText} />
+              <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
             </View>
           )}
 
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   bar: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   field: {
     flex: 1,
-    height: 52,
+    minHeight: 52,
     borderRadius: 26,
     borderWidth: 1.5,
     flexDirection: 'row',
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     padding: 0,
     ...(Platform.OS === 'web' ? { outlineStyle: 'none' as never } : {}),
   },
-  clear: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  clear: { width: 44, height: 44, borderRadius: 22, margin: -4, alignItems: 'center', justifyContent: 'center' },
   cancel: { height: 44, justifyContent: 'center', paddingHorizontal: 4 },
   link16: { fontSize: 16, fontWeight: '500' },
   section: { fontSize: 14, fontWeight: '600' },

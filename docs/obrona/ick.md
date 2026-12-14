@@ -278,6 +278,33 @@ Na dwóch trasach aplikacji axe zgłosił też elementy nakładki deweloperskiej
   - Przyciski sklepów mają nazwę równą tekstowi („Pobierz z App Store”), sprawdzone w przeglądarce.
   - „Strefy” ma nazwę „Strefy, pokaż legendę”.
 
+**Po poprawce (grupa 15, 14 grudnia 2026, [ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md)):**
+- **U10:**
+  - Strażnik `useSessionGate` czeka na odtworzenie sesji (wskaźnik „Wczytywanie”) na mapie, w profilu, na `/dane`, `/zgody` i `/zablokowane`.
+  - `/witaj` przekierowuje zalogowanego klienta na `homeFor(me)`.
+  - Sprawdzone w przeglądarce: `/profil` otwarty wprost z adresu przy zapisanej sesji, `/mapa` bez sesji kończy się na `/witaj`.
+- **U11 (panel):**
+  - Szuflada filtrów, panel uprawnienia i wycofanie zgody to natywny `<dialog>` (wspólny `Drawer`): fokus wchodzi do środka, Escape i zasłona zamykają, fokus wraca do przycisku.
+  - Obwódka fokusu na polu `.changed`.
+  - Odstęp pod listą przy pasku akcji zbiorczych.
+- **U12:**
+  - Aplikacja: stany ról przez atrybuty `aria-*` (`aria-checked`, `aria-disabled`, `aria-expanded`, `aria-busy`), bo react-native-web 0.21 pomija `accessibilityState`. Odnośniki regulaminu leżą obok pola wyboru zgody (`Checkbox textOutside`). Każdy wskaźnik ładowania ma nazwę („Wczytywanie”, `aria-progressbar-name` z przeglądu 13 grudnia).
+  - Panel: pigułki formularza jako `radiogroup` z `aria-checked` i strzałkami; stany puste i błędy poza `role="table"`; wybór wersji szablonu jako osobny przycisk.
+- **U13:**
+  - Cele dotykowe 44 pt: awatar, przycisk mapy, pigułki kategorii, segmenty, zamykanie komunikatów, czyszczenie wyszukiwania, „Zmień numer” i „Wyślij ponownie”. Pole wyboru zgody ma 44 × 44 także w wersji web.
+  - `minHeight` zamiast stałych wysokości przycisków, pól i wierszy.
+  - Przy tekście od 135% (`useLargeText`) przyciski i statystyki układają się w kolumnie, a arkusz przejazdu się przewija.
+- **U14:**
+  - Panel: komunikaty `report.ready` i `document.ready` w rogu z „Pobierz” i ogłoszeniem w regionie `role="status"`, bez dublowania z otwartym oknem.
+  - Aplikacja: `announce` ogłasza zmianę stanu rezerwacji i przejazdu, wynik odblokowania i komunikaty stref (VoiceOver i TalkBack przez `announceForAccessibility`, wersja web przez region `aria-live`).
+- **U15:**
+  - Panel: pigułka „Na żywo” / „Rozłączono, ponawiam…” na pulpicie, w przejeździe i na mapie floty.
+  - Aplikacja: pasek „Brak połączenia · Dane z HH:MM” z „Ponów” nad mapą i na ekranie przejazdu. Stan bierze się z nieudanego żądania albo zerwanego gniazda. Przy braku połączenia rezerwacja, skan, pauza i zakończenie są wyłączone, a karta i arkusz przejazdu mówią dlaczego.
+  - Sprawdzone w przeglądarce z przerwanymi żądaniami: pasek, opis i wyłączone przyciski jak w makiecie; pasek znika po „Ponów” i sam przy następnej udanej odpowiedzi.
+- **U18:**
+  - Pigułka „W pobliżu” otwiera listę wolnych hulajnóg z `/scooters/nearby`: numer, wariant, odległość, minuty pieszo, bateria i zasięg. Wiersz to jeden element z pełną etykietą, a wybór pokazuje kartę hulajnogi.
+  - `useReducedMotion`: kamera mapy, przejścia arkuszy i suwak odblokowania bez animacji.
+
 ### Średnie
 
 | Nr | Ustalenie | Zasady | Dowód | Rekomendacja |

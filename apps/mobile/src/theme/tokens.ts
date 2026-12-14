@@ -12,6 +12,9 @@ export const colors = {
     /** Przycisk grafitowy (Zakończ, Anuluj rezerwację, Gotowe). */
     dark: '#16181D',
     onDark: '#FFFFFF',
+    /** Drugi wiersz i tło przycisku na grafitowym pasku „Brak połączenia” (kontrast opisu 8,6:1). */
+    onDarkMuted: '#B4B6BB',
+    onDarkTint: 'rgba(255,255,255,0.12)',
     glass: 'rgba(246,246,243,0.84)',
     glassBorder: 'rgba(255,255,255,0.7)',
     scrim: 'rgba(22,24,29,0.32)',
@@ -23,6 +26,8 @@ export const colors = {
     ...UI_COLORS.dark,
     dark: '#F6F6F3',
     onDark: '#16181D',
+    onDarkMuted: '#55585F',
+    onDarkTint: 'rgba(22,24,29,0.08)',
     glass: 'rgba(31,34,41,0.80)',
     glassBorder: 'rgba(255,255,255,0.08)',
     scrim: 'rgba(0,0,0,0.5)',

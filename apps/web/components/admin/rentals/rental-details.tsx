@@ -30,6 +30,7 @@ import { RefundDialog } from './refund-dialog';
 import { valueLabel } from '../labels';
 import { useRentalDetails } from './rental-data';
 import { useCustomerLabel } from '../list-format';
+import { LiveStatus } from '../live-status';
 import {
   buildTimeline,
   CommandResponse,
@@ -188,7 +189,7 @@ export function RentalDetailsPage({ id }: { id: string }) {
             <RouteMap route={route} position={position} ended={!open} label={t('rentals.map.label')} />
             <div className="glass map-chip">
               {open ? (
-                <span className={connected ? 'live' : 'live off'}>{t('rentals.map.live')}</span>
+                <LiveStatus live={connected} label={t('rentals.map.live')} />
               ) : (
                 <span className="strong">{t('rentals.map.ended')}</span>
               )}

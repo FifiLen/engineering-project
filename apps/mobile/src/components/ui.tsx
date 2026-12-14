@@ -12,6 +12,7 @@ import {
   Text,
   TextInput,
   useColorScheme,
+  useWindowDimensions,
   View,
   type TextInputProps,
 } from 'react-native';
@@ -27,6 +28,15 @@ const THEMES: Record<'light' | 'dark', Theme> = {
 };
 
 /** Motyw z ustawień (systemowy, jasny, ciemny; decyzja D6). */
+/**
+ * Duży tekst systemowy (ICK U13, makieta `35-poprawki-jakosci/mobile-duzy-tekst`): od tej skali układy w rzędzie
+ * (statystyki, dwa przyciski) przechodzą w kolumnę, żeby liczby i etykiety się nie obcinały.
+ */
+export const LARGE_TEXT_SCALE = 1.35;
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
+}
+
 export function useTheme(): Theme {
   const system = useColorScheme();
   const { themeMode } = usePreferences();
@@ -140,7 +150,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: disabled || busy, busy }}
+      aria-disabled={disabled || busy} aria-busy={busy}
       disabled={disabled || busy}
       onPress={onPress}
       style={({ pressed }) => [
@@ -150,7 +160,7 @@ export function Button({
         style,
       ]}
     >
-      {busy ? <ActivityIndicator color={color} /> : <Text style={[styles.buttonText, { color }]}>{label}</Text>}
+      {busy ? <ActivityIndicator accessibilityLabel={t('common.loading')} color={color} /> : <Text style={[styles.buttonText, { color }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -277,34 +287,61 @@ export function CodeInput({
   );
 }
 
+/**
+ * Pole wyboru z opisem. Cały wiersz (min. 44 pt, ICK U13) przełącza stan. `textOutside`: opis z odnośnikami (zgody)
+ * leży obok pola, a nie w nim, bo element interaktywny nie może zawierać innego (ICK U12, axe `nested-interactive`);
+ * wtedy przełącza tylko pole (cel 44 pt przez `hitSlop`), a nazwą dostępną jest `label`.
+ */
 export function Checkbox({
   checked,
   onToggle,
   children,
   label,
+  textOutside,
 }: {
   checked: boolean;
   onToggle: () => void;
   children: ReactNode;
   label: string;
+  textOutside?: boolean;
 }) {
   const theme = useTheme();
+  const box = (
+    <View
+      style={[
+        styles.checkBox,
+        checked ? { backgroundColor: theme.accent, borderWidth: 0 } : { borderColor: theme.lineStrong, borderWidth: 1.5 },
+      ]}
+    >
+      {checked && <Text style={styles.checkMark}>{t('common.checkMark')}</Text>}
+    </View>
+  );
+  if (textOutside) {
+    return (
+      <View style={styles.checkRow}>
+        <Pressable
+          accessibilityRole="checkbox"
+          aria-checked={checked}
+          accessibilityLabel={label}
+          onPress={onToggle}
+          // Pole 44 × 44 wokół kwadratu 22 pt (ICK U13); `hitSlop` nie działa w react-native-web.
+          style={styles.checkTarget}
+        >
+          {box}
+        </Pressable>
+        <View style={styles.checkText}>{children}</View>
+      </View>
+    );
+  }
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      aria-checked={checked}
       accessibilityLabel={label}
       onPress={onToggle}
       style={styles.checkRow}
     >
-      <View
-        style={[
-          styles.checkBox,
-          checked ? { backgroundColor: theme.accent, borderWidth: 0 } : { borderColor: theme.lineStrong, borderWidth: 1.5 },
-        ]}
-      >
-        {checked && <Text style={styles.checkMark}>{t('common.checkMark')}</Text>}
-      </View>
+      {box}
       <View style={styles.checkText}>{children}</View>
     </Pressable>
   );
@@ -350,13 +387,13 @@ export function ErrorBox({
         {onRetry && (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ busy: retrying, disabled: retrying }}
+            aria-busy={retrying} aria-disabled={retrying}
             disabled={retrying}
             onPress={() => void retry()}
             style={[styles.retry, { backgroundColor: theme.surface }]}
           >
             {retrying ? (
-              <ActivityIndicator size="small" color={theme.ink} />
+              <ActivityIndicator accessibilityLabel={t('common.loading')} size="small" color={theme.ink} />
             ) : (
               <Icon name="retry" color={theme.ink} size={18} />
             )}
@@ -395,22 +432,23 @@ export const styles = StyleSheet.create({
   title: { fontWeight: '600', letterSpacing: -1, lineHeight: 36, marginTop: 36 },
   lead: { fontSize: 16, lineHeight: 24, marginTop: 10 },
   body: { fontSize: 15, lineHeight: 22 },
-  button: { height: 56, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 56, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
   plainButton: { height: 48 },
   buttonText: { fontSize: 17, fontWeight: '600' },
   fieldRow: { flexDirection: 'row', gap: 10 },
-  field: { flex: 1, height: 60, borderRadius: radius.field, paddingHorizontal: 16, justifyContent: 'center' },
+  field: { flex: 1, minHeight: 60, borderRadius: radius.field, paddingHorizontal: 16, justifyContent: 'center' },
   fieldLabel: { fontSize: 12 },
   // Na webie przeglądarka dodaje własną ramkę fokusu; pole ma już obramowanie w kolorze akcji.
   fieldInput: { fontSize: 17, fontWeight: '500', padding: 0, marginTop: 2, ...(Platform.OS === 'web' ? { outlineStyle: 'none' as never } : {}) },
-  prefix: { height: 60, paddingHorizontal: 16, borderRadius: radius.field, borderWidth: 1, justifyContent: 'center' },
+  prefix: { minHeight: 60, paddingHorizontal: 16, borderRadius: radius.field, borderWidth: 1, justifyContent: 'center' },
   prefixText: { fontSize: 17, fontWeight: '500' },
   codeRow: { flexDirection: 'row', gap: 8, marginTop: 32 },
-  codeCell: { flex: 1, height: 64, borderRadius: radius.field, alignItems: 'center', justifyContent: 'center' },
+  codeCell: { flex: 1, minHeight: 64, borderRadius: radius.field, alignItems: 'center', justifyContent: 'center' },
   codeDigit: { fontSize: 26, fontWeight: '500' },
   caret: { width: 2, height: 28, borderRadius: 1 },
   codeHidden: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.01, color: 'transparent' },
-  checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  checkTarget: { width: 44, height: 44, margin: -11, alignItems: 'center', justifyContent: 'center' },
+  checkRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start', minHeight: 44 },
   checkBox: { width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   checkMark: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   checkText: { flex: 1 },

@@ -411,6 +411,15 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 - **Tytuły, język i etykiety:** tytuł każdej z 77 tras panelu, `lang="pl"` i tytuły 38 ekranów wersji web aplikacji, etykiety stanów na osi czasu przejazdu, nazwy dostępne zgodne z tekstem (sklepy, „Strefy”).
 - **Testy kompletności** w nowym pakiecie testów `apps/web` (kody błędów w obu klientach, etykiety wartości, tytuły).
 
+**Wynik grupy 15** (14 grudnia 2026):
+- **Sesja aplikacji:** ekrany z sesją czekają na jej odtworzenie (`useSessionGate`), więc działają wprost z adresu i z łączy; `/witaj` przekierowuje zalogowanego.
+- **Fokus i role:** szuflady panelu jako natywny `<dialog>`, pigułki formularza jako `radiogroup` ze strzałkami, stany puste poza tabelą; w aplikacji `aria-*` zamiast `accessibilityState`, zgoda z odnośnikami obok pola wyboru, nazwy wskaźników ładowania.
+- **Cele i duży tekst:** cele 44 pt, `minHeight` zamiast stałych wysokości, przy dużym tekście przyciski i statystyki w kolumnie i przewijany arkusz przejazdu.
+- **Komunikaty:** komunikaty zadań w tle w rogu panelu; w aplikacji ogłoszenia zmian stanu przejazdu i komunikatów stref dla VoiceOver i TalkBack.
+- **Łączność:** „Rozłączono, ponawiam…” w panelu; w aplikacji pasek „Brak połączenia” z „Ponów” nad mapą i przejazdem, z wyłączeniem działań wymagających serwera.
+- **W pobliżu i ruch:** lista wolnych hulajnóg na mapie i ograniczenie ruchu w kamerze, arkuszach i suwaku.
+- **Przy sprawdzaniu** wyszły dwa błędy z grupy 14 (szablon `+html.tsx` bez skryptów, `/dane` bez przejścia po zapisie), oba poprawione; szczegóły w [dzienniku](../dziennik.md).
+
 **Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).
 
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).

@@ -94,8 +94,7 @@ export function ContentNotice({ notice, onDismiss }: { notice: PublicContentSect
         accessibilityRole="button"
         accessibilityLabel={t('map.notice.close')}
         onPress={onDismiss}
-        hitSlop={6}
-        style={{ width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }}
+        style={{ width: 44, height: 44, margin: -6, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" color={theme.muted} size={16} strokeWidth={2.2} />
       </Pressable>

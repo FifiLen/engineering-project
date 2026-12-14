@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useTheme } from '../components/ui';
+import { t } from '../i18n';
 import { useRental } from '../lib/rental';
 import { homeFor, useSession } from '../lib/session';
 
@@ -16,7 +17,7 @@ export default function Gate() {
   if (status === 'loading' || (home === '/mapa' && !loaded)) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.bg }}>
-        <ActivityIndicator color={theme.accentText} />
+        <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
       </View>
     );
   }

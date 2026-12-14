@@ -64,7 +64,11 @@ export default function HelpScreen() {
   return (
     <PageScreen title={help?.title ?? t('help.title')} onBack={back}>
       {!content ? (
-        <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        <ActivityIndicator
+          accessibilityLabel={t('common.loading')}
+          style={{ marginTop: 40 }}
+          color={theme.accentText}
+        />
       ) : (
         <>
           {offline && fetchedAt ? <OfflineBar fetchedAt={fetchedAt} /> : null}
@@ -167,7 +171,7 @@ function TicketsRow({ offline, tickets }: { offline: boolean; tickets: CustomerT
     <ListGroup>
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: offline }}
+        aria-disabled={offline}
         accessibilityLabel={[t('help.tickets.title'), subtitle].filter(Boolean).join(', ')}
         disabled={offline}
         onPress={() => router.push('/zgloszenia')}
@@ -211,7 +215,7 @@ function FaqCategory({
             <View key={item.id} style={i ? { borderTopWidth: 1, borderColor: theme.line } : null}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ expanded }}
+                aria-expanded={expanded}
                 onPress={() => onToggle(item.id)}
                 style={({ pressed }) => [styles.question, { opacity: pressed ? 0.7 : 1 }]}
               >

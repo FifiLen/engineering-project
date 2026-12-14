@@ -22,6 +22,7 @@ import { MediaFieldInput } from './content/media-dialogs';
 import { HistoryCard } from './history-card';
 import { AlertIcon } from './icons';
 import { fieldLabel, valueLabel } from './labels';
+import { radioGroupKeyDown, radioTabIndex } from './radio-group';
 import { useUnsavedChanges, type ChangedField } from './unsaved-changes';
 
 export interface FormFieldSpec {
@@ -93,7 +94,10 @@ function issueMessage(issue: {
   return t.has(`validation.${issue.code}`) ? t.dynamic(`validation.${issue.code}`) : t('validation.invalid');
 }
 
-/** Fokus na polu formularza; grupa przycisków (`chips`) i pole grafiki dostają fokus na pierwszym przycisku. */
+/**
+ * Fokus na polu formularza; grupa przycisków (`chips`) dostaje fokus na opcji w kolejności Tab (wybranej albo
+ * pierwszej), a pole grafiki na pierwszym przycisku.
+ */
 function focusField(name: string): void {
   const element = document.getElementById(`field-${name}`);
   if (!element) return;
@@ -102,7 +106,9 @@ function focusField(name: string): void {
     element instanceof HTMLTextAreaElement ||
     element instanceof HTMLSelectElement
       ? element
-      : (element.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? element);
+      : (element.querySelector<HTMLElement>('[role="radio"][tabindex="0"]:not([disabled])') ??
+        element.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ??
+        element);
   target.focus();
 }
 
@@ -448,15 +454,20 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
                     role="radiogroup"
                     aria-labelledby={`${inputId}-label`}
                     aria-describedby={describedBy}
+                    onKeyDown={radioGroupKeyDown}
                   >
-                    {options(spec).map((o) => (
+                    {options(spec).map((o, index, all) => (
                       <button
                         key={o.value}
                         type="button"
                         role="radio"
                         className="chip"
                         aria-checked={values[spec.name] === o.value}
-                        aria-pressed={values[spec.name] === o.value}
+                        tabIndex={radioTabIndex(
+                          values[spec.name] === o.value,
+                          index,
+                          all.some((a) => a.value === values[spec.name]),
+                        )}
                         disabled={disabled}
                         onClick={() => set(spec.name, o.value)}
                       >

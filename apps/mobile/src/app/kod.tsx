@@ -1,7 +1,7 @@
 import type { CustomerSession, OtpRequestResult } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { Body, Button, CodeInput, ErrorBox, Lead, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, ApiError, errorMessage, formatPhone } from '../lib/api';
@@ -89,12 +89,15 @@ export default function CodeScreen() {
     >
       <TopBar onBack={() => router.back()} step={tryb === 'logowanie' ? undefined : { current: 2, total: 3 }} />
       <Title>{t('code.title')}</Title>
-      <Lead>
-        {t('code.lead', { phone: formatted })}
-        <Text accessibilityRole="link" onPress={() => router.back()} style={{ color: theme.accentText, fontWeight: '500' }}>
-          {t('code.change')}
-        </Text>
-      </Lead>
+      <Lead>{t('code.lead', { phone: formatted })}</Lead>
+      {/* „Zmień numer” jako osobny cel 44 pt zamiast odnośnika w zdaniu (ICK U13). */}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.back()}
+        style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+      >
+        <Text style={{ color: theme.accentText, fontWeight: '500', fontSize: 16 }}>{t('code.change')}</Text>
+      </Pressable>
       <CodeInput value={code} onChange={change} invalid={!!error?.exhausted} />
       {error ? (
         <ErrorBox title={error.title} message={error.message} />
@@ -104,9 +107,14 @@ export default function CodeScreen() {
         </Body>
       )}
       {!error && wait <= 0 && (
-        <Text accessibilityRole="button" onPress={() => void resend()} style={{ color: theme.accentText, fontWeight: '500', fontSize: 15 }}>
-          {t('code.resend')}
-        </Text>
+        // Cel dotykowy 44 pt (ICK U13): przycisk tekstowy zamiast samego tekstu z `onPress`.
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void resend()}
+          style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
+        >
+          <Text style={{ color: theme.accentText, fontWeight: '500', fontSize: 15 }}>{t('code.resend')}</Text>
+        </Pressable>
       )}
     </Screen>
   );

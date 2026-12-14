@@ -12,11 +12,12 @@ import {
   type RoleListItem,
 } from '@hulajnogi/shared';
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../../../lib/api';
 import { t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
 import { AccessAreaTabs } from '../areas';
+import { Drawer } from '../drawer';
 import type { FilterSpec } from '../filter-drawer';
 import { CloseIcon, InfoIcon, LockIcon, ShieldIcon } from '../icons';
 import { ListNote } from '../list-format';
@@ -162,6 +163,8 @@ function PermissionDrawer({
   const [roles, setRoles] = useState<RoleListItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Po otwarciu fokus na opisie, jedynym polu do edycji (kod i moduł są tylko do odczytu).
+  const field = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     api<ListResponse<RoleListItem>>('/admin/roles?pageSize=100&sort=name')
@@ -190,100 +193,98 @@ function PermissionDrawer({
   };
 
   return (
-    <>
-      <div className="scrim" onClick={onClose} />
-      <aside className="drawer side-panel" role="dialog" aria-modal="true" aria-labelledby="perm-title">
-        <div className="drawer-head">
-          <div className="stack">
-            <h2 id="perm-title">{t('permissionsList.drawerTitle')}</h2>
-            <span className="code">{permission.code}</span>
-          </div>
-          <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
-            <CloseIcon />
-          </button>
+    <Drawer labelledBy="perm-title" className="side-panel" initialFocus={field} onClose={onClose}>
+      <div className="drawer-head">
+        <div className="stack">
+          <h2 id="perm-title">{t('permissionsList.drawerTitle')}</h2>
+          <span className="code">{permission.code}</span>
         </div>
-        <div className="drawer-body">
-          <div className="perm-ro">
-            <label className="field">
-              <span className="label">{t('resource.permissions.fields.code')}</span>
-              <span className="input ro code">
-                {permission.code}
-                <LockIcon size={14} />
-              </span>
-            </label>
-            <label className="field">
-              <span className="label">{t('resource.permissions.fields.module')}</span>
-              <span className="input ro">
-                {moduleLabel(permission.module)}
-                <LockIcon size={14} />
-              </span>
-            </label>
-          </div>
+        <button type="button" className="icon-btn" aria-label={t('common.close')} onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
+      <div className="drawer-body">
+        <div className="perm-ro">
           <label className="field">
-            <span className="label">{t('resource.permissions.fields.description')}</span>
-            <textarea
-              className="input"
-              value={description}
-              maxLength={DESCRIPTION_MAX}
-              rows={3}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <span className="hint perm-count">
-              <span>{t('permissionsList.descriptionHint')}</span>
-              <span className="num">{t('permissionsList.counter', { count: description.length, max: DESCRIPTION_MAX })}</span>
+            <span className="label">{t('resource.permissions.fields.code')}</span>
+            <span className="input ro code">
+              {permission.code}
+              <LockIcon size={14} />
             </span>
           </label>
-          <section className="perm-roles">
-            <h3>
-              {t('permissionsList.rolesWith')} <span className="num muted">{permission.rolesCount}</span>
-            </h3>
-            {withPermission.map((role) => (
-              <div key={role.id} className="perm-role">
-                <span className="av dark" aria-hidden="true">
-                  <ShieldIcon size={14} />
-                </span>
-                <span className="stack grow">
-                  <span>
-                    {role.name}
-                    {role.isSystem && <span className="pill sm">{t('access.roles.system')}</span>}
-                  </span>
-                  <small>{t('permissionsList.staffCount', { count: role.staffCount })}</small>
-                </span>
-                <Link className="link" href={`/admin/role/${role.id}`}>
-                  {t('permissionsList.openRole')}
-                </Link>
-              </div>
-            ))}
-            {without.length > 0 && (
-              <p className="small">{t('permissionsList.without', { roles: without.map((r) => r.name).join(', ') })}</p>
-            )}
-          </section>
-          <div className="notice info">
-            <span className="ic" aria-hidden="true">
-              <InfoIcon size={14} />
+          <label className="field">
+            <span className="label">{t('resource.permissions.fields.module')}</span>
+            <span className="input ro">
+              {moduleLabel(permission.module)}
+              <LockIcon size={14} />
             </span>
-            <span>{t('permissionsList.versionNote', { version: permission.version })}</span>
-          </div>
-          {error && (
-            <span className="err" role="alert">
-              {error}
-            </span>
+          </label>
+        </div>
+        <label className="field">
+          <span className="label">{t('resource.permissions.fields.description')}</span>
+          <textarea
+            ref={field}
+            className="input"
+            value={description}
+            maxLength={DESCRIPTION_MAX}
+            rows={3}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+          <span className="hint perm-count">
+            <span>{t('permissionsList.descriptionHint')}</span>
+            <span className="num">{t('permissionsList.counter', { count: description.length, max: DESCRIPTION_MAX })}</span>
+          </span>
+        </label>
+        <section className="perm-roles">
+          <h3>
+            {t('permissionsList.rolesWith')} <span className="num muted">{permission.rolesCount}</span>
+          </h3>
+          {withPermission.map((role) => (
+            <div key={role.id} className="perm-role">
+              <span className="av dark" aria-hidden="true">
+                <ShieldIcon size={14} />
+              </span>
+              <span className="stack grow">
+                <span>
+                  {role.name}
+                  {role.isSystem && <span className="pill sm">{t('access.roles.system')}</span>}
+                </span>
+                <small>{t('permissionsList.staffCount', { count: role.staffCount })}</small>
+              </span>
+              <Link className="link" href={`/admin/role/${role.id}`}>
+                {t('permissionsList.openRole')}
+              </Link>
+            </div>
+          ))}
+          {without.length > 0 && (
+            <p className="small">{t('permissionsList.without', { roles: without.map((r) => r.name).join(', ') })}</p>
           )}
+        </section>
+        <div className="notice info">
+          <span className="ic" aria-hidden="true">
+            <InfoIcon size={14} />
+          </span>
+          <span>{t('permissionsList.versionNote', { version: permission.version })}</span>
         </div>
-        <div className="drawer-foot">
-          <button type="button" className="btn" onClick={onClose}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn primary"
-            disabled={busy || !changed || trimmed.length === 0}
-            onClick={() => void save()}
-          >
-            {t('permissionsList.save')}
-          </button>
-        </div>
-      </aside>
-    </>
+        {error && (
+          <span className="err" role="alert">
+            {error}
+          </span>
+        )}
+      </div>
+      <div className="drawer-foot">
+        <button type="button" className="btn" onClick={onClose}>
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={busy || !changed || trimmed.length === 0}
+          onClick={() => void save()}
+        >
+          {t('permissionsList.save')}
+        </button>
+      </div>
+    </Drawer>
   );
 }

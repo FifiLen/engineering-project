@@ -1,11 +1,12 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { InlineMarkdown } from '../components/markdown';
 import { ContentUnavailable } from '../components/offline';
 import { Button, Screen, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { mediaUrl, useContent } from '../lib/content';
+import { homeFor, SessionLoading, useSession } from '../lib/session';
 
 /**
  * Ekran startowy (makieta flow-start): render, hasło i wstęp z sekcji `mobile.start` (ADR 0062), grafika
@@ -17,7 +18,11 @@ export default function StartScreen() {
   const { status, content, failure, refresh } = useContent();
   const { height } = useWindowDimensions();
   const start = content?.sections['mobile.start'] ?? null;
+  const session = useSession();
 
+  // Zalogowany klient z adresu `/witaj` (przeładowanie, zakładka) wraca na swój ekran (ICK U10).
+  if (session.status === 'loading') return <SessionLoading />;
+  if (session.me) return <Redirect href={homeFor(session.me)} />;
   if (status === 'unavailable') return <ContentUnavailable failure={failure} onRetry={() => void refresh()} />;
 
   return (
@@ -39,7 +44,7 @@ export default function StartScreen() {
       <Text style={[styles.brand, { color: theme.ink }]}>{t('brand')}</Text>
       {status === 'loading' ? (
         <View style={[styles.flex, styles.center]}>
-          <ActivityIndicator color={theme.accentText} />
+          <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
         </View>
       ) : (
         <>

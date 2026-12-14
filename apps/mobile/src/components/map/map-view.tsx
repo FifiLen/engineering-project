@@ -5,6 +5,7 @@
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
+import { useReducedMotion } from '../../lib/motion';
 import { useTheme } from '../ui';
 import {
   DEFAULT_ZOOM,
@@ -24,11 +25,12 @@ export function MapView(props: MapViewProps) {
   const data = mapData(props);
   const layers = mapLayers(theme);
   const { focus, padding } = props;
+  const duration = useReducedMotion() ? 0 : 600;
 
   useEffect(() => {
-    if (focus.bounds) camera.current?.fitBounds([...focus.bounds[0], ...focus.bounds[1]], { padding, duration: 600 });
+    if (focus.bounds) camera.current?.fitBounds([...focus.bounds[0], ...focus.bounds[1]], { padding, duration });
     else if (focus.center)
-      camera.current?.easeTo({ center: focus.center, zoom: focus.zoom ?? DEFAULT_ZOOM, padding, duration: 600 });
+      camera.current?.easeTo({ center: focus.center, zoom: focus.zoom ?? DEFAULT_ZOOM, padding, duration });
     // Widok zmienia się tylko po nowym kluczu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focus.key]);

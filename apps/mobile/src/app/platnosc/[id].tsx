@@ -69,7 +69,11 @@ export default function PaymentScreen() {
   if (!payment) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, padding: 24, paddingTop: 80 }}>
-        {error ? <ErrorBox message={error} /> : <ActivityIndicator color={theme.accentText} />}
+        {error ? (
+          <ErrorBox message={error} />
+        ) : (
+          <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
+        )}
       </View>
     );
   }

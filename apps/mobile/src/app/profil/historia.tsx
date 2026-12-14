@@ -71,7 +71,7 @@ export default function HistoryScreen() {
   return (
     <PageScreen title={t('history.title')} onBack={back}>
       {error && <ErrorBox message={error} onRetry={load} />}
-      {!items && !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />}
+      {!items && !error && <ActivityIndicator accessibilityLabel={t('common.loading')} style={{ marginTop: 40 }} color={theme.accentText} />}
       <View>
         {items?.map((item) => {
           const at = item.startedAt ?? item.endedAt ?? '';

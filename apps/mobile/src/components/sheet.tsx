@@ -8,9 +8,10 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
+import { useReducedMotion } from '../lib/motion';
 import { radius, type Theme } from '../theme/tokens';
 import { Icon, type IconName } from './icons';
-import { useTheme } from './ui';
+import { useLargeText, useTheme } from './ui';
 
 /** Szkło z makiet: półprzezroczyste tło, rozmycie (tylko web), jasna krawędź i cień. */
 export function glass(theme: Theme): ViewStyle {
@@ -32,12 +33,26 @@ export function glass(theme: Theme): ViewStyle {
  * Karta nad mapą. Nad ciemnym podglądem aparatu (`onCamera`) tło jest pełne: szkło przyciemnione aparatem daje
  * opisowi `muted` około 3,4:1 (ICK U9).
  */
-export function FloatingSheet({ children, style, onCamera }: { children: ReactNode; style?: ViewStyle; onCamera?: boolean }) {
+export function FloatingSheet({
+  children,
+  style,
+  onCamera,
+}: {
+  children: ReactNode;
+  style?: ViewStyle;
+  onCamera?: boolean;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={[styles.sheet, glass(theme), onCamera && { backgroundColor: theme.bg }, { bottom: 12 + insets.bottom }, style]}
+      style={[
+        styles.sheet,
+        glass(theme),
+        onCamera && { backgroundColor: theme.bg },
+        { bottom: 12 + insets.bottom },
+        style,
+      ]}
     >
       {children}
     </View>
@@ -46,19 +61,50 @@ export function FloatingSheet({ children, style, onCamera }: { children: ReactNo
 
 export type BadgeTone = 'neutral' | 'danger' | 'warning' | 'accent';
 
-export function IconBadge({ icon, tone, size = 48, iconSize = 21 }: { icon: IconName; tone: BadgeTone; size?: number; iconSize?: number }) {
+export function IconBadge({
+  icon,
+  tone,
+  size = 48,
+  iconSize = 21,
+}: {
+  icon: IconName;
+  tone: BadgeTone;
+  size?: number;
+  iconSize?: number;
+}) {
   const theme = useTheme();
-  const bg = { neutral: theme.line, danger: theme.dangerTint, warning: theme.warningTint, accent: theme.accentTint }[tone];
+  const bg = { neutral: theme.line, danger: theme.dangerTint, warning: theme.warningTint, accent: theme.accentTint }[
+    tone
+  ];
   const fg = { neutral: theme.ink, danger: theme.danger, warning: theme.warning, accent: theme.accentText }[tone];
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: bg,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
       <Icon name={icon} color={fg} size={iconSize} strokeWidth={2} />
     </View>
   );
 }
 
 /** Odznaka, tytuł 19/600 i podtytuł (makiety rezerwacja-wygasla, stan-niedostepna, przejazd-poza-strefa). */
-export function AlertHeader({ icon, tone, title, subtitle }: { icon: IconName; tone: BadgeTone; title: string; subtitle?: string }) {
+export function AlertHeader({
+  icon,
+  tone,
+  title,
+  subtitle,
+}: {
+  icon: IconName;
+  tone: BadgeTone;
+  title: string;
+  subtitle?: string;
+}) {
   const theme = useTheme();
   return (
     <View style={styles.alertHeader}>
@@ -78,8 +124,13 @@ export function SheetText({ children, style }: { children: ReactNode; style?: ob
   return <Text style={[styles.sheetText, { color: theme.muted }, style]}>{children}</Text>;
 }
 
-/** Dwa przyciski obok siebie; `split` to proporcja 1 : 1,6 z makiety karty hulajnogi. */
+/**
+ * Dwa przyciski obok siebie; `split` to proporcja 1 : 1,6 z makiety karty hulajnogi. Przy dużym tekście jeden pod
+ * drugim (makieta mobile-duzy-tekst).
+ */
 export function ButtonRow({ children, split }: { children: [ReactNode, ReactNode]; split?: boolean }) {
+  const large = useLargeText();
+  if (large) return <View style={{ gap: 10 }}>{children}</View>;
   return (
     <View style={styles.row}>
       <View style={{ flex: split ? 1 : 1 }}>{children[0]}</View>
@@ -123,13 +174,28 @@ export function RoundButton({
 }
 
 /** Pigułka nad mapą (stan jazdy, bateria, licznik). */
-export function Pill({ children, icon, dot }: { children: ReactNode; icon?: IconName; dot?: boolean }) {
+/** Pigułka nad mapą; `active` grafitowa (otwarty widok, makieta mobile-w-poblizu). */
+export function Pill({
+  children,
+  icon,
+  dot,
+  active,
+}: {
+  children: ReactNode;
+  icon?: IconName;
+  dot?: boolean;
+  active?: boolean;
+}) {
   const theme = useTheme();
+  const ink = active ? theme.onDark : theme.ink;
   return (
-    <View style={[styles.pill, glass(theme)]}>
+    <View style={[styles.pill, active ? { backgroundColor: theme.dark } : glass(theme)]}>
       {dot && <View style={[styles.pillDot, { backgroundColor: theme.accentText }]} />}
-      {icon && <Icon name={icon} color={theme.ink} size={16} />}
-      <Text style={[styles.pillText, { color: theme.ink }]}>{children}</Text>
+      {icon && <Icon name={icon} color={ink} size={16} />}
+      {/* Pigułka nad mapą ma stały kształt: tekst rośnie najwyżej 1,5 raza (ADR 0087). */}
+      <Text maxFontSizeMultiplier={1.5} style={[styles.pillText, { color: ink }]}>
+        {children}
+      </Text>
     </View>
   );
 }
@@ -166,13 +232,27 @@ export function useScreenFocused(): boolean {
 }
 
 /** Arkusz od dołu z uchwytem i przyciemnieniem (makieta rezerwacja-anuluj). */
-export function BottomSheet({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) {
+export function BottomSheet({
+  visible,
+  onClose,
+  children,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const focused = useScreenFocused();
+  const reduced = useReducedMotion();
   return (
-    <Modal visible={visible && focused} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable accessibilityRole="button" accessibilityLabel={t('common.scrim')} style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]} onPress={onClose} />
+    <Modal visible={visible && focused} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('common.scrim')}
+        style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]}
+        onPress={onClose}
+      />
       <View style={[styles.bottomSheet, { backgroundColor: theme.bg, paddingBottom: 32 + insets.bottom }]}>
         <View style={[styles.grabber, { backgroundColor: theme.lineStrong }]} />
         {children}
@@ -211,7 +291,7 @@ export function Steps({
             </View>
           ) : s.state === 'spin' ? (
             <View style={styles.stepDot}>
-              <ActivityIndicator color={theme.accentText} />
+              <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
             </View>
           ) : s.state === 'next' ? (
             <View style={[styles.stepDot, { borderWidth: 2, borderColor: theme.ink }]} />
@@ -223,8 +303,7 @@ export function Steps({
               style={[
                 styles.stepText,
                 {
-                  color:
-                    s.state === 'fail' ? theme.danger : s.state === 'todo' && !s.detail ? theme.muted : theme.ink,
+                  color: s.state === 'fail' ? theme.danger : s.state === 'todo' && !s.detail ? theme.muted : theme.ink,
                   fontWeight: s.state === 'spin' || s.state === 'fail' || s.state === 'next' ? '600' : '400',
                 },
                 s.detail && s.state === 'spin' ? { fontWeight: '400' } : null,
@@ -251,6 +330,25 @@ export function Stats({
   align?: 'center' | 'left';
 }) {
   const theme = useTheme();
+  const large = useLargeText();
+  if (large) {
+    // Duży tekst (makieta mobile-duzy-tekst): wiersze „etykieta — wartość” zamiast trzech kolumn.
+    return (
+      <View style={{ borderTopWidth: 1, borderColor: theme.line }}>
+        {items.map((item) => (
+          <View
+            key={item.label}
+            accessible
+            accessibilityLabel={`${item.value} ${item.label}`}
+            style={[styles.statRow, { borderColor: theme.line }]}
+          >
+            <Text style={[styles.statRowLabel, { color: theme.muted }]}>{item.label}</Text>
+            <Text style={[styles.statRowValue, { color: item.color ?? theme.ink }]}>{item.value}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <View style={styles.stats}>
       {items.map((item, i) => (
@@ -264,7 +362,11 @@ export function Stats({
             i ? { borderLeftWidth: 1, borderColor: theme.line } : null,
           ]}
         >
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.statValue, { color: item.color ?? theme.ink, fontSize: size }]}>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={[styles.statValue, { color: item.color ?? theme.ink, fontSize: size }]}
+          >
             {item.value}
           </Text>
           <Text style={[styles.statLabel, { color: theme.muted }]}>{item.label}</Text>
@@ -288,13 +390,32 @@ const styles = StyleSheet.create({
   sheetText: { fontSize: 15, lineHeight: 22 },
   row: { flexDirection: 'row', gap: 10 },
   round: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  pill: { height: 40, paddingHorizontal: 16, borderRadius: 20, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pill: { minHeight: 44, paddingHorizontal: 16, borderRadius: 22, flexDirection: 'row', alignItems: 'center', gap: 8 },
   pillDot: { width: 8, height: 8, borderRadius: 4 },
   pillText: { fontSize: 14, fontWeight: '500' },
-  toast: { position: 'absolute', left: 16, right: 16, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  toast: {
+    position: 'absolute',
+    left: 16,
+    right: 16,
+    borderRadius: 20,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
   toastTitle: { fontSize: 15, fontWeight: '600' },
   toastSubtitle: { fontSize: 14, marginTop: 1 },
-  bottomSheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingTop: 12, paddingHorizontal: 24 },
+  bottomSheet: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    paddingTop: 12,
+    paddingHorizontal: 24,
+  },
   grabber: { width: 36, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 24 },
   steps: { gap: 18, marginTop: 28 },
   step: { flexDirection: 'row', alignItems: 'center', gap: 14 },
@@ -305,4 +426,15 @@ const styles = StyleSheet.create({
   stat: { flex: 1, gap: 2 },
   statValue: { fontWeight: '500', letterSpacing: -0.3 },
   statLabel: { fontSize: 13 },
+  statRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 8,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+  },
+  statRowLabel: { fontSize: 15 },
+  statRowValue: { fontSize: 20, fontWeight: '500', letterSpacing: -0.3 },
 });

@@ -211,7 +211,7 @@ export default function ParkingPhotoScreen() {
                   kind="plain"
                   disabled={stage === 'sending'}
                   onPress={retake}
-                  style={{ height: 56, backgroundColor: 'rgba(246,246,243,0.16)' }}
+                  style={{ minHeight: 56, backgroundColor: 'rgba(246,246,243,0.16)' }}
                   textColor={ON_CAMERA}
                 />
               </View>
@@ -311,7 +311,11 @@ export default function ParkingPhotoScreen() {
           onPress={() => void capture()}
           style={({ pressed }) => [styles.shutter, { opacity: pressed || capturing ? 0.7 : 1 }]}
         >
-          {capturing ? <ActivityIndicator color={CAMERA_BG} /> : <View style={styles.shutterInner} />}
+          {capturing ? (
+            <ActivityIndicator accessibilityLabel={t('common.loading')} color={CAMERA_BG} />
+          ) : (
+            <View style={styles.shutterInner} />
+          )}
         </Pressable>
         {required ? (
           requiredNote
@@ -329,11 +333,12 @@ function SendButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ busy, disabled: busy }}
+      aria-busy={busy}
+      aria-disabled={busy}
       disabled={busy}
       onPress={onPress}
       style={({ pressed }) => ({
-        height: 56,
+        minHeight: 56,
         borderRadius: 28,
         backgroundColor: theme.accent,
         flexDirection: 'row',
@@ -343,7 +348,7 @@ function SendButton({ busy, onPress }: { busy: boolean; onPress: () => void }) {
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      {busy && <ActivityIndicator color={theme.onAccent} />}
+      {busy && <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.onAccent} />}
       <Text style={{ fontSize: 17, fontWeight: '600', color: theme.onAccent }}>
         {busy ? t('parkingPhoto.sending') : t('parkingPhoto.send')}
       </Text>

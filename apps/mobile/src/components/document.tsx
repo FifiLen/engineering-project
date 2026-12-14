@@ -4,6 +4,7 @@
  */
 import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { t } from '../i18n';
 import { radius } from '../theme/tokens';
 import { Icon, type IconName } from './icons';
 import { IconBadge, type BadgeTone } from './sheet';
@@ -35,13 +36,14 @@ export function ActionButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: inactive, busy }}
+      aria-disabled={inactive}
+      aria-busy={busy}
       disabled={inactive}
       onPress={onPress}
       style={({ pressed }) => [styles.button, { backgroundColor: background, opacity: pressed ? 0.85 : 1 }]}
     >
       {busy ? (
-        <ActivityIndicator size="small" color={theme.accentText} />
+        <ActivityIndicator accessibilityLabel={t('common.loading')} size="small" color={theme.accentText} />
       ) : icon ? (
         <Icon name={icon} color={color} />
       ) : null}
@@ -90,7 +92,7 @@ export function StatusCard({
               { width: size, height: size, borderRadius: size / 2, backgroundColor: theme.accentTint },
             ]}
           >
-            <ActivityIndicator color={theme.accentText} />
+            <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
           </View>
         ) : icon ? (
           <IconBadge icon={icon} tone={tone} size={size} iconSize={compact ? 20 : 22} />
@@ -148,7 +150,7 @@ export function ContentRow({ icon, label, first }: { icon: IconName; label: stri
 
 const styles = StyleSheet.create({
   button: {
-    height: 56,
+    minHeight: 56,
     borderRadius: radius.pill,
     paddingHorizontal: 20,
     flexDirection: 'row',

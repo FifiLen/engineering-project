@@ -1,12 +1,12 @@
 import type { MeResponse } from '@hulajnogi/shared';
-import { Redirect, router, usePreventRemove, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
+import { useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { BottomSheet } from '../components/sheet';
 import { Body, Button, Checkbox, ErrorBox, Field, Lead, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, errorMessage, formatPhone } from '../lib/api';
-import { homeFor, useSession } from '../lib/session';
+import { homeFor, useSession, useSessionGate } from '../lib/session';
 
 /**
  * Dokończenie rejestracji (makieta konto-dane): imię, e-mail, wiek z obowiązującego cennika i zgoda
@@ -18,7 +18,8 @@ import { homeFor, useSession } from '../lib/session';
  * pokazuje się zawsze, także przy pustych polach.
  */
 export default function ProfileScreen() {
-  const { me, setMe, termsAccepted, signOut } = useSession();
+  const { setMe, termsAccepted, signOut } = useSession();
+  const { me, gate } = useSessionGate();
   const [name, setName] = useState(me?.name ?? '');
   const [email, setEmail] = useState(me?.email ?? '');
   const [age, setAge] = useState(false);
@@ -27,25 +28,33 @@ export default function ProfileScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  /** Cel po zapisie albo przerwaniu: strażnik wyłącza się przed przejściem, inaczej zatrzymałby też `replace`. */
-  const [next, setNext] = useState<Href | null>(null);
-  const [leaving, setLeaving] = useState(false);
+  /**
+   * Wyjście po zapisie albo przerwaniu. Strażnik `usePreventRemove` wyłącza się dopiero po kolejnym renderze, więc
+   * przejście od razu po zmianie stanu zatrzymałby jak każde inne; dlatego zgoda na wyjście jest w refie, a
+   * zatrzymana akcja jest powtarzana. Po zapisie `nextStep` przestaje być `PROFILE`, a dostawcy przejazdu i portfela
+   * (klucz z `nextStep`) montują stos od nowa: nowa instancja ekranu ma pusty ref, więc strażnik działa tylko
+   * w kroku `PROFILE`.
+   */
+  const leaveAllowed = useRef(false);
+  const navigation = useNavigation();
   const theme = useTheme();
 
-  usePreventRemove(next === null && !leaving, () => setConfirmLeave(true));
-  useEffect(() => {
-    if (next) router.replace(next);
-  }, [next]);
-  // Przerwanie: najpierw wyłączony strażnik, potem wylogowanie i ekran powitalny.
-  useEffect(() => {
-    if (leaving) void signOut().then(() => router.replace('/witaj'));
-  }, [leaving, signOut]);
+  // Bez sesji (przekierowanie strażnika na `/witaj`) i po zapisie arkusz nie ma czego chronić.
+  usePreventRemove(me?.nextStep === 'PROFILE', ({ data }) => {
+    if (leaveAllowed.current) navigation.dispatch(data.action);
+    else setConfirmLeave(true);
+  });
+  const leaveTo = (href: Href) => {
+    leaveAllowed.current = true;
+    router.replace(href);
+  };
 
-  if (!me) return <Redirect href="/witaj" />;
+  if (gate || !me) return gate;
 
   function abandon() {
     setConfirmLeave(false);
-    setLeaving(true);
+    leaveAllowed.current = true;
+    void signOut().then(() => router.replace('/witaj'));
   }
 
   async function submit() {
@@ -62,7 +71,7 @@ export default function ProfileScreen() {
           acceptedVersionIds: me!.pendingDocuments.map((d) => d.versionId),
         },
       });
-      setNext(updated.nextStep === 'READY' ? '/zasady' : homeFor(updated));
+      leaveTo(updated.nextStep === 'READY' ? '/zasady' : homeFor(updated));
       setMe(updated);
     } catch (e) {
       setError(errorMessage(e));

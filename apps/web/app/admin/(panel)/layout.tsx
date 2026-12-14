@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { JobToasts } from '../../../components/admin/job-toasts';
 import { SessionExpiry } from '../../../components/admin/session-expiry';
 import { Sidebar } from '../../../components/admin/sidebar';
 import { t } from '../../../lib/i18n';
@@ -21,6 +22,8 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           <SessionExpiry />
           {children}
         </div>
+        {/* Komunikaty zadań w tle (raporty i wydruki) w prawym dolnym rogu każdej strony (ICK U14). */}
+        <JobToasts />
       </div>
     </SessionProvider>
   );

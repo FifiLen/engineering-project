@@ -22,7 +22,13 @@ export default function DocumentScreen() {
     <Screen>
       <TopBar onBack={() => router.back()} />
       {error && <ErrorBox message={error} />}
-      {!doc && !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />}
+      {!doc && !error && (
+        <ActivityIndicator
+          accessibilityLabel={t('common.loading')}
+          style={{ marginTop: 40 }}
+          color={theme.accentText}
+        />
+      )}
       {doc && (
         <>
           <Title size={28}>{doc.title}</Title>

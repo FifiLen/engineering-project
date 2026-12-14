@@ -92,8 +92,7 @@ export function NotificationBanner() {
         accessibilityRole="button"
         accessibilityLabel={t('notifications.banner.close')}
         onPress={dismissBanner}
-        hitSlop={6}
-        style={{ width: 32, height: 32, margin: 10, marginLeft: 8, alignItems: 'center', justifyContent: 'center' }}
+        style={{ width: 44, height: 44, margin: 4, marginLeft: 2, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" color={theme.muted} size={16} strokeWidth={2.2} />
       </Pressable>

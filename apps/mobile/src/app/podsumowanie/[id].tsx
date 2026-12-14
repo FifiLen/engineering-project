@@ -90,7 +90,11 @@ export default function SummaryScreen() {
             }}
           />
         ) : (
-          <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 80 }}
+            color={theme.accentText}
+          />
         )}
       </View>
     );
@@ -298,7 +302,7 @@ export default function SummaryScreen() {
                 accessibilityRole="progressbar"
                 style={{ flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 68, paddingHorizontal: 16 }}
               >
-                <ActivityIndicator color={theme.accentText} />
+                <ActivityIndicator accessibilityLabel={t('common.loading')} color={theme.accentText} />
                 <View style={{ flex: 1, gap: 2, paddingVertical: 10 }}>
                   <Text style={{ fontSize: 16, fontWeight: '600', color: theme.ink }}>{t('summary.cardPending')}</Text>
                   <Text style={{ fontSize: 13, color: theme.muted }}>

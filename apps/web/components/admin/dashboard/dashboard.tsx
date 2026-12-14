@@ -43,6 +43,7 @@ import {
   ShieldIcon,
   WifiOffIcon,
 } from '../icons';
+import { LiveStatus } from '../live-status';
 import { ageLabel, categoryLabel, taskNumber, ticketNumber, TICKETS_BASE } from '../service/service-format';
 import { ContentGroups, ContentTiles, FleetStateCard, MyTasksCard, RidesByHourCard, SummaryTiles } from './summary';
 
@@ -207,7 +208,7 @@ export function DashboardPage() {
             <input type="search" value={query} placeholder={searchLabel} onChange={(e) => setQuery(e.target.value)} />
           </form>
           <span className="chip">
-            <span className={live ? 'live' : 'live off'}>{t('dashboard.live')}</span>
+            <LiveStatus live={live} label={t('dashboard.live')} />
           </span>
         </div>
       </div>

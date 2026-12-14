@@ -179,6 +179,18 @@
       "expiresInShort": "Wygaśnie za",
       "logout": "Wyloguj się",
       "otherAccount": "Zaloguj na innym koncie"
+    },
+    "toasts": {
+      "label": "Komunikaty",
+      "close": "Zamknij komunikat",
+      "reportReady": "Raport gotowy",
+      "reportFailed": "Raport nieudany",
+      "documentReady": "Wydruk gotowy",
+      "documentFailed": "Wydruk nieudany",
+      "reportTitle": "{name}, {period}",
+      "documentTitle": "{type} {number}",
+      "requested": "zlecony {time}",
+      "download": "Pobierz"
     }
   },
   "common": {
@@ -193,6 +205,8 @@
     "none": "—",
     "all": "Wszystkie",
     "loading": "Wczytywanie",
+    "liveConnecting": "Łączenie…",
+    "liveLost": "Rozłączono, ponawiam…",
     "percent": "{value}%",
     "km": "{value, number, ::.#} km",
     "kmh": "{value} km/h",
@@ -521,7 +535,6 @@
   "map": {
     "title": "Mapa floty",
     "live": "Na żywo",
-    "reconnecting": "Łączenie",
     "zones": "Strefy",
     "legend": "Legenda",
     "battery": "bateria",

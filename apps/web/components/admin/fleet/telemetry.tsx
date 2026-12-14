@@ -369,19 +369,29 @@ export function TelemetryPage() {
                 <p>{state.message}</p>
               </div>
             ) : (
-              <div className="table" role="table" aria-label={t('areas.fleet.telemetry')}>
-                <div className="row head" role="row" style={{ gridTemplateColumns: grid }}>
-                  <span role="columnheader" className="th-sort active">
-                    {t('resource.telemetry.fields.recordedAt')}
-                    <ChevronDownIcon size={14} />
-                  </span>
-                  <span role="columnheader">{t('fleetLists.telemetry.position')}</span>
-                  <span role="columnheader">{t('resource.telemetry.fields.batteryPct')}</span>
-                  <span role="columnheader">{t('resource.telemetry.fields.speedKmh')}</span>
-                  <span role="columnheader">{t('resource.telemetry.fields.rentalNumber')}</span>
-                  <span role="columnheader">{t('resource.telemetry.fields.gapSeconds')}</span>
+              <>
+                <div className="table" role="table" aria-label={t('areas.fleet.telemetry')}>
+                  <div className="row head" role="row" style={{ gridTemplateColumns: grid }}>
+                    <span role="columnheader" className="th-sort active">
+                      {t('resource.telemetry.fields.recordedAt')}
+                      <ChevronDownIcon size={14} />
+                    </span>
+                    <span role="columnheader">{t('fleetLists.telemetry.position')}</span>
+                    <span role="columnheader">{t('resource.telemetry.fields.batteryPct')}</span>
+                    <span role="columnheader">{t('resource.telemetry.fields.speedKmh')}</span>
+                    <span role="columnheader">{t('resource.telemetry.fields.rentalNumber')}</span>
+                    <span role="columnheader">{t('resource.telemetry.fields.gapSeconds')}</span>
+                  </div>
+                  {state.status === 'loading' && <div className="row" aria-busy="true" />}
+                  {items.map((r, i) => (
+                    <Fragment key={r.recordedAt}>
+                      <ReadingRow reading={r} grid={grid} />
+                      {r.gapSeconds !== null && r.gapSeconds >= GAP_SECONDS && (
+                        <GapRow reading={r} previous={items[i + 1] ?? null} />
+                      )}
+                    </Fragment>
+                  ))}
                 </div>
-                {state.status === 'loading' && <div className="row" aria-busy="true" />}
                 {data && items.length === 0 && (
                   <div className="state">
                     <div className="icon">
@@ -391,15 +401,7 @@ export function TelemetryPage() {
                     <p>{t('fleetLists.telemetry.emptyBody')}</p>
                   </div>
                 )}
-                {items.map((r, i) => (
-                  <Fragment key={r.recordedAt}>
-                    <ReadingRow reading={r} grid={grid} />
-                    {r.gapSeconds !== null && r.gapSeconds >= GAP_SECONDS && (
-                      <GapRow reading={r} previous={items[i + 1] ?? null} />
-                    )}
-                  </Fragment>
-                ))}
-              </div>
+              </>
             )}
 
             {data && items.length > 0 && (

@@ -366,7 +366,6 @@ function PartsCard({
           </span>
           <span role="columnheader" />
         </div>
-        {task.parts.length === 0 && <p className="muted small empty-line">{t('tasks.parts.none')}</p>}
         {task.parts.map((p) => (
           <div key={p.partId} className="prow" role="row">
             <span role="cell" className="strong-500">
@@ -403,6 +402,7 @@ function PartsCard({
           </div>
         ))}
       </div>
+      {task.parts.length === 0 && <p className="muted small empty-line">{t('tasks.parts.none')}</p>}
       {adding && (
         <div className="part-add">
           <select

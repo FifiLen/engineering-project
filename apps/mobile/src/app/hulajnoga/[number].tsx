@@ -123,7 +123,11 @@ export default function ScooterScreen() {
             )}
           </>
         ) : (
-          <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 80 }}
+            color={theme.accentText}
+          />
         )}
       </SafeAreaView>
     );
@@ -332,7 +336,7 @@ function RoundAction({
         onPress={onPress}
         style={({ pressed }) => ({
           width: 56,
-          height: 56,
+          minHeight: 56,
           borderRadius: 28,
           backgroundColor: theme.line,
           alignItems: 'center',

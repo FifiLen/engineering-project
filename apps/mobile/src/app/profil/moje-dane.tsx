@@ -179,7 +179,13 @@ export default function DataExportScreen() {
     <PageScreen title={t('dataExport.title')} onBack={back} footer={footer}>
       {error && <ErrorBox message={error} />}
       {!latest ? (
-        !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
+        !error && (
+          <ActivityIndicator
+            accessibilityLabel={t('common.loading')}
+            style={{ marginTop: 40 }}
+            color={theme.accentText}
+          />
+        )
       ) : (
         <>
           {waiting && exp ? (

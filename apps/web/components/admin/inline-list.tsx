@@ -194,19 +194,6 @@ export function InlineList<T>(props: InlineListProps<T>) {
           {props.trailing && <span role="columnheader" />}
         </div>
         {state.status === 'loading' && <div className="row" aria-busy="true" />}
-        {state.status === 'error' && (
-          <div className="state" role="alert">
-            <div className="icon danger">
-              <AlertIcon />
-            </div>
-            <h2>{t('list.errorTitle')}</h2>
-            <small>{t('list.errorCode', { code: state.code })}</small>
-            <button type="button" className="btn" onClick={() => setReload((n) => n + 1)}>
-              {t('list.retry')}
-            </button>
-          </div>
-        )}
-        {data && data.items.length === 0 && <p className="il-empty muted">{emptyText}</p>}
         {data?.items.map((item) => (
           <div
             key={rowKey(item)}
@@ -226,6 +213,20 @@ export function InlineList<T>(props: InlineListProps<T>) {
           </div>
         ))}
       </div>
+      {/* Błąd i pusta lista poza `role="table"` (ICK U12). */}
+      {state.status === 'error' && (
+        <div className="state" role="alert">
+          <div className="icon danger">
+            <AlertIcon />
+          </div>
+          <h2>{t('list.errorTitle')}</h2>
+          <small>{t('list.errorCode', { code: state.code })}</small>
+          <button type="button" className="btn" onClick={() => setReload((n) => n + 1)}>
+            {t('list.retry')}
+          </button>
+        </div>
+      )}
+      {data && data.items.length === 0 && <p className="il-empty muted">{emptyText}</p>}
 
       {data && data.total > data.pageSize && (
         <div className="pager">

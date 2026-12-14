@@ -262,7 +262,8 @@
   color: var(--ink);
   cursor: pointer;
 }
-.chip[aria-pressed='true'] {
+.chip[aria-pressed='true'],
+.chip[role='radio'][aria-checked='true'] {
   background: var(--ink);
   color: var(--bg);
   border-color: var(--ink);
@@ -515,6 +516,12 @@
   white-space: nowrap;
   z-index: 20;
 }
+/* Odstęp pod listą, gdy pasek jest widoczny (ICK U11): pasek zajmuje 40 + 56 px od dołu okna, a strona ma
+   jeszcze odstęp 16 px i margines 28 px, więc ostatni wiersz i stronicowanie kończą się nad paskiem. */
+.bulk-space {
+  flex-shrink: 0;
+  height: 72px;
+}
 .bulk .count {
   font-weight: 600;
   padding-right: 12px;
@@ -590,24 +597,32 @@
 }
 
 /* Panel filtrów (makieta wzorzec-filtry) */
-.scrim {
-  position: fixed;
-  inset: 0;
-  background: rgba(22, 24, 29, 0.32);
-  z-index: 30;
-}
+/* Szuflada to natywny `<dialog>` w warstwie górnej (ICK U11): bez domyślnego obramowania, marginesu i limitów
+   wysokości okna; zasłona to `::backdrop`. */
 .drawer {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0 0 0 auto;
   width: 420px;
+  max-width: 100%;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
   background: var(--surface);
+  color: var(--ink);
   z-index: 31;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   border-radius: 24px 0 0 24px;
   box-shadow: var(--shadow);
+}
+dialog.drawer:not([open]) {
+  display: none;
+}
+dialog.drawer::backdrop {
+  background: rgba(22, 24, 29, 0.32);
 }
 .drawer-head {
   display: flex;
@@ -884,14 +899,9 @@ dialog.confirm .actions {
   font-size: 17px;
   font-weight: 600;
 }
-.live-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
-  background: var(--accent-text);
-}
-.live-dot.off {
-  background: var(--line-strong);
+/* Stan połączenia w tytule mapy (`LiveStatus compact`): sama kropka, a po utracie połączenia także tekst. */
+.map-title .live.lost {
+  font-size: 13px;
 }
 .map-top .chip {
   box-shadow: 0 2px 8px rgba(22, 24, 29, 0.06);
@@ -2194,6 +2204,19 @@ dialog.confirm .dialog-fields {
 }
 .live.off::before {
   background: var(--line-strong);
+}
+/* Utrata połączenia (ICK U15): bursztynowy tekst „Rozłączono, ponawiam…” i pusta kropka, w pigułce tło ostrzeżenia. */
+.live.lost {
+  color: var(--warning);
+}
+.live.lost::before {
+  box-sizing: border-box;
+  background: transparent;
+  border: 2px solid var(--warning);
+}
+.chip:has(> .live.lost) {
+  background: var(--warning-tint);
+  border-color: var(--warning-tint);
 }
 .map-legend {
   right: 14px;
@@ -3743,6 +3766,11 @@ dialog.zone-dialog .end-icon.warn {
 }
 .input.changed[aria-invalid='true'] {
   border-color: var(--danger);
+}
+/* Obramowanie zmienionego pola ma już kolor fokusu, więc fokus pokazuje osobna obwódka (ICK U11). */
+.input.changed:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
 }
 .seg-wide {
   width: 240px;
@@ -7464,10 +7492,26 @@ dialog.pr-dialog::backdrop {
 .pr-vrow.selected + .pr-vrow {
   border-top-color: transparent;
 }
-.pr-vrow:focus-visible {
+/* Wybór wersji: przycisk na dwóch pierwszych kolumnach wiersza (numer i plik), bez wyglądu przycisku. */
+.pr-vsel {
+  grid-column: 1 / 3;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pr-vsel:focus-visible {
   outline: 2px solid var(--accent-text);
-  outline-offset: -2px;
-  border-radius: 14px;
+  outline-offset: 4px;
+  border-radius: 10px;
 }
 .pr-vno {
   font-size: 15px;
@@ -7926,4 +7970,82 @@ dialog.confirm.reauth .auth-error {
 .input[aria-invalid='true']:focus-visible {
   outline: 2px solid var(--accent-text);
   outline-offset: 2px;
+}
+
+/* Komunikaty zadań w tle (ICK U14, makieta 35-poprawki-jakosci/panel-komunikaty-stan): stos w prawym dolnym rogu,
+   najnowszy na dole, bez przejmowania fokusu. */
+.toasts {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  width: 384px;
+  max-width: calc(100vw - 48px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 25;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  box-shadow: 0 18px 48px rgba(22, 24, 29, 0.2);
+  padding: 16px 14px 16px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.toast .stack {
+  flex-grow: 1;
+}
+/* Tytuł i opis się zawijają, a przyciski nie są przycinane (obwódka fokusu). */
+.toast .stack > * {
+  overflow: visible;
+  white-space: normal;
+}
+.toast-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 18px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.toast.failed .toast-ic {
+  background: var(--danger-tint);
+  color: var(--danger);
+}
+.toast-kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.toast.failed .toast-kind {
+  color: var(--danger);
+}
+.toast-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.toast-body {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.toast-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.btn.sm {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
 }

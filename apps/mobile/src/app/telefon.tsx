@@ -53,7 +53,12 @@ export default function PhoneScreen() {
         <>
           {register && (
             <View style={{ marginBottom: 10 }}>
-              <Checkbox checked={termsAccepted} onToggle={() => setTermsAccepted(!termsAccepted)} label={t('phone.acceptLabel')}>
+              <Checkbox
+                checked={termsAccepted}
+                onToggle={() => setTermsAccepted(!termsAccepted)}
+                label={t('phone.acceptLabel')}
+                textOutside
+              >
                 <Body>
                   {t('phone.acceptPrefix')}
                   {link('regulamin', t('phone.terms'))}

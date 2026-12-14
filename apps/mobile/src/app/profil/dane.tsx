@@ -65,7 +65,7 @@ export default function PersonalDataScreen() {
           accessible
           accessibilityLabel={`${t('personal.phone')}: ${formatPhone(me.phone)}`}
           style={{
-            height: 60,
+            minHeight: 60,
             borderRadius: radius.field,
             paddingHorizontal: 16,
             backgroundColor: theme.neutralTint,

@@ -135,7 +135,7 @@ export function ToggleRow({
         <Pressable
           accessibilityRole="switch"
           accessibilityLabel={label}
-          accessibilityState={{ checked: value, disabled }}
+          aria-checked={value} aria-disabled={disabled}
           disabled={disabled}
           onPress={() => onChange(!value)}
           hitSlop={8}
@@ -170,7 +170,7 @@ export function Segmented<T extends string>({
           <Pressable
             key={o.value}
             accessibilityRole="radio"
-            accessibilityState={{ selected: active }}
+            aria-checked={active}
             onPress={() => onChange(o.value)}
             style={[styles.segment, active && { backgroundColor: theme.dark }]}
           >
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 2,
   },
-  segmented: { flexDirection: 'row', borderRadius: 20, padding: 3, marginVertical: 10 },
-  segment: { height: 34, paddingHorizontal: 12, borderRadius: 17, justifyContent: 'center' },
+  segmented: { flexDirection: 'row', borderRadius: 25, padding: 3, marginVertical: 10 },
+  segment: { minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center' },
   segmentText: { fontSize: 14, fontWeight: '500' },
 });

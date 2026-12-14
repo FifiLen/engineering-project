@@ -304,7 +304,6 @@ export function MyTasksCard({ data, now }: { data: NonNullable<DashboardSummary[
           <span role="columnheader">{t('dashboard.myTasks.due')}</span>
           <span role="columnheader" />
         </div>
-        {data.items.length === 0 && <p className="small dash-none">{t('dashboard.myTasks.empty')}</p>}
         {data.items.map((task) => (
           <Link key={task.taskId} role="row" className="dash-task-row" href={`/admin/zadania/${task.taskId}`}>
             <span role="cell" className="strong">
@@ -328,6 +327,7 @@ export function MyTasksCard({ data, now }: { data: NonNullable<DashboardSummary[
           </Link>
         ))}
       </div>
+      {data.items.length === 0 && <p className="small dash-none">{t('dashboard.myTasks.empty')}</p>}
       <div className="dash-card-foot">
         <span className="small">{t('dashboard.myTasks.unassigned', { count: data.unassigned })}</span>
         <Link className="link att-link" href="/admin/zadania?status=OPEN,IN_PROGRESS">

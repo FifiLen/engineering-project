@@ -1,9 +1,9 @@
-import { Redirect, router } from 'expo-router';
+import { router } from 'expo-router';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { Badge, Body, Button, Group, Lead, Screen, Title, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { mailtoHref, telHref, useCompany } from '../lib/content';
-import { useSession } from '../lib/session';
+import { useSession, useSessionGate } from '../lib/session';
 
 /**
  * Konto zablokowane (makieta konto-zablokowane): powód wybrany przez operatora, bez jego notatki.
@@ -11,9 +11,10 @@ import { useSession } from '../lib/session';
  */
 export default function BlockedScreen() {
   const theme = useTheme();
-  const { me, signOut, reload } = useSession();
+  const { signOut, reload } = useSession();
+  const { me, gate } = useSessionGate();
   const company = useCompany();
-  if (!me) return <Redirect href="/witaj" />;
+  if (gate || !me) return gate;
   const reason = me.blockedReason ? t.dynamic(`blocked.reasons.${me.blockedReason}`) : t('blocked.reasonUnknown');
   const masked = me.phone.replace(/^\+48(\d{3})\d{3}(\d{3})$/, '+48 $1 ••• $2');
 

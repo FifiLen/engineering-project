@@ -469,62 +469,12 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
             Array.from({ length: 6 }, (_, i) => (
               <div key={i} className="row" role="row" style={{ gridTemplateColumns: grid }}>
                 {[...(selectable ? [28] : []), ...columns.map(() => 0)].map((w, j) => (
-                  <span key={j}>
+                  <span key={j} role="cell">
                     <i className="skeleton" style={{ width: w ? 18 : `${50 + ((i * 7 + j * 13) % 40)}%` }} />
                   </span>
                 ))}
               </div>
             ))}
-
-          {state.status === 'error' && (
-            <div className="state" role="alert">
-              <div className="icon danger">
-                <AlertIcon />
-              </div>
-              <h2>{t('list.errorTitle')}</h2>
-              <p>{t('list.errorBody')}</p>
-              <small>{t('list.errorCode', { code: state.code })}</small>
-              <button type="button" className="btn" onClick={() => setReload((n) => n + 1)}>
-                {t('list.retry')}
-              </button>
-            </div>
-          )}
-
-          {data && items.length === 0 && !hasFilters && (
-            <div className="state">
-              <div className="icon">{emptyIcon}</div>
-              <h2>{t.dynamic(`resource.${resource.name}.emptyTitle`)}</h2>
-              <p>{t.dynamic(`resource.${resource.name}.emptyBody`)}</p>
-              {canWrite && (
-                <Link className="btn primary" href={`${basePath}/nowy`}>
-                  <PlusIcon />
-                  {t.dynamic(`resource.${resource.name}.new`)}
-                </Link>
-              )}
-            </div>
-          )}
-
-          {data && items.length === 0 && hasFilters && (
-            <div className="state">
-              <div className="icon">
-                <SearchIcon size={22} />
-              </div>
-              <h2>{t('list.noResultsTitle')}</h2>
-              <p>
-                {query.filters.map((f) => `${fieldLabel(resource, f.field)}: ${filterLabel(resource, f)}`).join(' · ')}
-              </p>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => {
-                  setSearch('');
-                  navigate({ filters: [], q: undefined });
-                }}
-              >
-                {t('list.clearFilters')}
-              </button>
-            </div>
-          )}
 
           {items.map((item) => {
             const href = onOpen ? null : hrefOf(item);
@@ -590,6 +540,57 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
           })}
         </div>
 
+        {/* Stany błędu i pustej listy poza `role="table"`: tabela zawiera tylko wiersze (ICK U12). */}
+        {state.status === 'error' && (
+          <div className="state" role="alert">
+            <div className="icon danger">
+              <AlertIcon />
+            </div>
+            <h2>{t('list.errorTitle')}</h2>
+            <p>{t('list.errorBody')}</p>
+            <small>{t('list.errorCode', { code: state.code })}</small>
+            <button type="button" className="btn" onClick={() => setReload((n) => n + 1)}>
+              {t('list.retry')}
+            </button>
+          </div>
+        )}
+
+        {data && items.length === 0 && !hasFilters && (
+          <div className="state">
+            <div className="icon">{emptyIcon}</div>
+            <h2>{t.dynamic(`resource.${resource.name}.emptyTitle`)}</h2>
+            <p>{t.dynamic(`resource.${resource.name}.emptyBody`)}</p>
+            {canWrite && (
+              <Link className="btn primary" href={`${basePath}/nowy`}>
+                <PlusIcon />
+                {t.dynamic(`resource.${resource.name}.new`)}
+              </Link>
+            )}
+          </div>
+        )}
+
+        {data && items.length === 0 && hasFilters && (
+          <div className="state">
+            <div className="icon">
+              <SearchIcon size={22} />
+            </div>
+            <h2>{t('list.noResultsTitle')}</h2>
+            <p>
+              {query.filters.map((f) => `${fieldLabel(resource, f.field)}: ${filterLabel(resource, f)}`).join(' · ')}
+            </p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setSearch('');
+                navigate({ filters: [], q: undefined });
+              }}
+            >
+              {t('list.clearFilters')}
+            </button>
+          </div>
+        )}
+
         {data && data.total > 0 && (
           <div className="pager">
             <div className="left">
@@ -647,6 +648,8 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
         )}
       </div>
       {footer}
+      {/* Odstęp na wysokość paska akcji zbiorczych, żeby nie zasłaniał ostatnich wierszy i stronicowania (ICK U11). */}
+      {selected.size > 0 && <div className="bulk-space" aria-hidden="true" />}
 
       {selected.size > 0 && (
         <div className="bulk" role="toolbar" aria-label={t('list.selected', { count: selected.size })}>
