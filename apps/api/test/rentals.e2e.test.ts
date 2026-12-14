@@ -410,6 +410,22 @@ describe.skipIf(!adminUrl)('API: wypożyczenie', () => {
     expect(list.facets.hasProblem).toMatchObject({ true: 1 });
     expect((await service({ method: 'GET', url: '/admin/rentals' })).statusCode).toBe(403);
 
+    // Blokada z panelu nie zatrzyma hulajnogi jadącego klienta (ICK U4): przejazd kończy „Zakończ zdalnie”.
+    const lock = await dispatcher({
+      method: 'POST',
+      url: `/admin/scooters/${await idOf(1)}/commands`,
+      payload: { type: 'LOCK' },
+    });
+    expect(lock.statusCode).toBe(409);
+    expect(lock.json().code).toBe('SCOOTER_HAS_OPEN_RENTAL');
+    // Ten sam stan przejazdu widzi reguła odblokowania (przed poprawką `hasOpenRental` był zawsze fałszywy).
+    const unlock = await dispatcher({
+      method: 'POST',
+      url: `/admin/scooters/${await idOf(1)}/commands`,
+      payload: { type: 'UNLOCK' },
+    });
+    expect(unlock.json().code).toBe('SCOOTER_HAS_OPEN_RENTAL');
+
     expect(
       (
         await service({

@@ -396,6 +396,14 @@
     "ringLabel": "Zadzwoń dzwonkiem hulajnogi",
     "rung": "Hulajnoga dzwoni. Rozejrzyj się.",
     "unlock": "Przesuń, aby odblokować",
+    "unlockWithoutSlide": "Odblokuj bez przesuwania",
+    "unlockConfirm": {
+      "title": "Odblokować hulajnogę?",
+      "lead": "Przejazd zacznie się, gdy hulajnoga zwolni blokadę. Opłata naliczy się dopiero od tej chwili.",
+      "note": "Za czas jazdy płacisz za każdą rozpoczętą minutę.",
+      "action": "Odblokuj",
+      "cancel": "Anuluj"
+    },
     "back": "Wróć do mapy",
     "noValue": "–",
     "unavailable": {
@@ -456,8 +464,24 @@
       "inParking": "Hulajnoga stoi w strefie parkowania",
       "locking": "Blokuję hulajnogę",
       "summary": "Przygotowuję podsumowanie",
-      "note": "Czas przejazdu liczymy do chwili naciśnięcia „Zakończ”.",
+      "note": "Czas przejazdu liczymy do chwili naciśnięcia „Zakończ przejazd”.",
       "header": "Hulajnoga #{number}"
+    },
+    "help": {
+      "title": "Pomoc i zgłoszenie",
+      "subtitle": "Zgłoś usterkę · {phone}",
+      "subtitleShort": "Zgłoś usterkę"
+    },
+    "confirmEnd": {
+      "title": "Zakończyć przejazd?",
+      "lead": "Hulajnoga się zablokuje, a czas przestanie się naliczać. Zaraz potem zobaczysz podsumowanie i paragon.",
+      "time": "Czas przejazdu",
+      "distance": "Dystans",
+      "cost": "Do zapłaty teraz",
+      "canEnd": "Tu możesz zakończyć jazdę.",
+      "unknownZone": "Nie wiemy jeszcze, czy hulajnoga stoi w strefie. Sprawdzimy to przy zakończeniu.",
+      "action": "Zakończ przejazd",
+      "continue": "Jedź dalej"
     },
     "paused": {
       "label": "Pauza",
@@ -1117,6 +1141,9 @@
       "submit": "Wyślij zgłoszenie",
       "lastRide": "Ostatni przejazd, {when}",
       "rideLine": "Przejazd R-{number}, {day} {from}–{to}",
+      "rideOngoing": "Przejazd R-{number} trwa od {from}",
+      "ongoingTitle": "Zgłoszenie nie kończy przejazdu",
+      "ongoingLead": "Jeśli jazda nie jest bezpieczna, zatrzymaj się, zejdź z hulajnogi i poprowadź ją do strefy parkowania, żeby zakończyć przejazd. Po wypadku dzwoń pod 112.",
       "change": "Zmień",
       "faults": "Co nie działa?",
       "urgent": "Hamulce, koło i kierownica to usterki pilne. Po wysłaniu wyłączymy hulajnogę z ruchu do czasu naprawy.",
@@ -1149,7 +1176,8 @@
       "outOfService": "Hulajnoga #{number} wyłączona z ruchu",
       "outOfServiceLead": "{category} to usterka pilna. Nikt jej nie wypożyczy, dopóki serwis jej nie sprawdzi.",
       "done": "Gotowe",
-      "mine": "Moje zgłoszenia"
+      "mine": "Moje zgłoszenia",
+      "backToRide": "Wróć do przejazdu"
     },
     "list": {
       "title": "Moje zgłoszenia",
@@ -1178,6 +1206,7 @@
     }
   },
   "help": {
+    "reportRide": "Zgłoś problem z hulajnogą #{number}",
     "title": "Pomoc",
     "offline": {
       "title": "Brak połączenia z internetem",

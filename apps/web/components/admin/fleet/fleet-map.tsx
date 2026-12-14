@@ -5,12 +5,14 @@
  * Socket.IO w pokoju `fleet` (ADR 0012), mapa MapLibre z kafelkami OpenFreeMap (ADR 0017).
  */
 import {
+  COMMAND_ACK_TIMEOUT_MS,
   scootersResource,
   type ClientToServerEvents,
   type CommandView,
   type FleetMapScooter,
   type FleetStatus,
   type PanelCommand,
+  type RentalAdminDetails,
   type ScooterDetails,
   type ServerToClientEvents,
 } from '@hulajnogi/shared';
@@ -20,11 +22,12 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { api, API_URL, errorMessage, getAccessToken } from '../../../lib/api';
+import { api, API_URL, ApiRequestError, errorMessage, getAccessToken } from '../../../lib/api';
 import { followServerDisconnects } from '../../../lib/realtime';
 import { useSession } from '../../../lib/session';
 import { formatKm, formatRelative, formatTime, t } from '../../../lib/i18n';
-import { BellIcon, CloseIcon, LockIcon, WrenchIcon } from '../icons';
+import { ConfirmDialog } from '../confirm-dialog';
+import { BellIcon, CloseIcon, DocumentIcon, InfoIcon, LockIcon, StopIcon, WrenchIcon } from '../icons';
 import { valueLabel } from '../labels';
 import {
   addZoneLayers,
@@ -34,11 +37,17 @@ import {
   serviceAreaBounds,
   type ZoneCollection,
 } from '../map-layers';
+import { RemoteEndDialog } from '../rentals/remote-end-dialog';
 import { Battery, RentalLink, scooterNumber, STATUS_COLOR, StatusPill } from './fleet-format';
 
 const QUICK: FleetStatus[] = ['AVAILABLE', 'IN_USE', 'LOW_BATTERY', 'MAINTENANCE', 'OFFLINE'];
 const LEGEND: FleetStatus[] = ['AVAILABLE', 'IN_USE', 'LOW_BATTERY', 'MAINTENANCE', 'OFFLINE'];
 const DETAILS_REFRESH_MS = 5000;
+/**
+ * Przycisk komendy jest zajęty do wyniku z pokoju `fleet` (potwierdzenie, odrzucenie albo brak odpowiedzi po limicie);
+ * zapas na wypadek zgubionego zdarzenia Socket.IO (ICK U4, U19).
+ */
+const COMMAND_WAIT_MS = COMMAND_ACK_TIMEOUT_MS + 5000;
 const STATUS_COLOR_EXPRESSION = [
   'match',
   ['get', 'status'],
@@ -301,6 +310,10 @@ function ScooterPanel({
   const [commands, setCommands] = useState<CommandView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [pending, setPending] = useState<{ type: PanelCommand; id: string | null } | null>(null);
+  const [confirmLock, setConfirmLock] = useState(false);
+  const [remoteEnd, setRemoteEnd] = useState<RentalAdminDetails | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const fetchedAt = useRef(0);
 
   const refresh = () => {
@@ -330,11 +343,46 @@ function ScooterPanel({
     setCommands((list) => [lastCommand, ...list.filter((c) => c.id !== lastCommand.id)].slice(0, 10));
   }, [lastCommand, scooter.id]);
 
+  // Wynik komendy w toku przychodzi z pokoju `fleet` (lista `commands`); do tego czasu przycisk jest zajęty.
+  useEffect(() => {
+    if (!pending?.id) return;
+    const result = commands.find((c) => c.id === pending.id);
+    if (!result || result.status === 'SENT') return;
+    setPending(null);
+    if (result.status === 'TIMEOUT') setNotice(t('map.commandTimeout'));
+    if (result.status === 'REJECTED') setNotice(t('map.commandRejected'));
+  }, [commands, pending]);
+
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setTimeout(() => setPending(null), COMMAND_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [pending]);
+
   const send = (type: PanelCommand) => {
+    if (pending) return;
     setError(null);
-    api<CommandView>(`/admin/scooters/${scooter.id}/commands`, { method: 'POST', json: { type } }).catch((e: unknown) =>
-      setError(errorMessage(e)),
-    );
+    setNotice(null);
+    setPending({ type, id: null });
+    api<CommandView>(`/admin/scooters/${scooter.id}/commands`, { method: 'POST', json: { type } })
+      .then((command) => {
+        setCommands((list) => [command, ...list.filter((c) => c.id !== command.id)].slice(0, 10));
+        setPending(command.status === 'SENT' ? { type, id: command.id } : null);
+      })
+      .catch((e: unknown) => {
+        setPending(null);
+        setError(errorMessage(e));
+        // Przejazd mógł się zacząć po otwarciu okna blokady: karta pokaże wtedy powód i zdalne zakończenie.
+        if (e instanceof ApiRequestError && e.code === 'SCOOTER_HAS_OPEN_RENTAL') refresh();
+      });
+  };
+
+  const openRemoteEnd = () => {
+    if (!details?.rentalId) return;
+    setError(null);
+    api<RentalAdminDetails>(`/admin/rentals/${details.rentalId}`)
+      .then(setRemoteEnd)
+      .catch((e: unknown) => setError(errorMessage(e)));
   };
 
   const setStatus = (status: 'MAINTENANCE' | 'AVAILABLE') => {
@@ -350,7 +398,13 @@ function ScooterPanel({
 
   const zone = details?.parkingZoneCode
     ? t('resource.scooters.zoneLabel', { code: details.parkingZoneCode, name: details.parkingZoneName ?? '' })
-    : t('map.outsideZone');
+    : details?.status === 'IN_USE'
+      ? t('resource.scooters.inTransit')
+      : t('map.outsideZone');
+  // Blokada z panelu przy otwartym przejeździe albo rezerwacji jest odrzucana w core (ICK U4).
+  const lockBlocked = details?.rentalId ? (details.status === 'RESERVED' ? 'reserved' : 'ride') : null;
+  const canEnd = lockBlocked === 'ride' && can('rentals.manage');
+  const busyLabel = (type: PanelCommand) => (pending?.type === type ? t('map.sending') : t.dynamic(`command.${type}`));
   const range = details?.rangeKm ?? null;
 
   return (
@@ -414,18 +468,55 @@ function ScooterPanel({
           {error}
         </div>
       )}
+      {notice && (
+        <div className="banner warn" role="status">
+          {notice}
+        </div>
+      )}
 
       <div className="panel-actions">
         {can('scooters.command') && (
           <>
-            <button type="button" className="btn block" onClick={() => send('LOCK')}>
+            <button
+              type="button"
+              className="btn block"
+              aria-disabled={lockBlocked || pending ? 'true' : undefined}
+              aria-busy={pending?.type === 'LOCK' ? 'true' : undefined}
+              aria-describedby={lockBlocked ? 'lock-blocked' : undefined}
+              onClick={() => {
+                if (!lockBlocked && !pending) setConfirmLock(true);
+              }}
+            >
               <LockIcon />
-              {t('command.LOCK')}
+              {busyLabel('LOCK')}
             </button>
-            <button type="button" className="btn block" onClick={() => send('RING')}>
+            <button
+              type="button"
+              className="btn block"
+              aria-disabled={pending ? 'true' : undefined}
+              aria-busy={pending?.type === 'RING' ? 'true' : undefined}
+              onClick={() => send('RING')}
+            >
               <BellIcon />
-              {t('command.RING')}
+              {busyLabel('RING')}
             </button>
+            {lockBlocked && (
+              <div className="lock-blocked">
+                <p id="lock-blocked">
+                  <InfoIcon size={16} />
+                  <span>
+                    {t(lockBlocked === 'reserved' ? 'map.lockBlocked.reserved' : 'map.lockBlocked.ride')}
+                    {lockBlocked === 'ride' && !canEnd && ` ${t('map.lockBlocked.askDispatcher')}`}
+                  </span>
+                </p>
+                {canEnd && (
+                  <button type="button" className="btn danger" onClick={openRemoteEnd}>
+                    <StopIcon size={15} />
+                    {t('map.remoteEnd')}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
         {!can('scooters.write') ? null : details?.status === 'MAINTENANCE' ? (
@@ -479,6 +570,55 @@ function ScooterPanel({
           {!scooter.lastSeenAt && commands.length === 0 && <li>{t('map.noMessages')}</li>}
         </ul>
       </div>
+
+      <ConfirmDialog
+        open={confirmLock}
+        title={t('map.lockConfirm.title', { scooter: scooterNumber(scooter.number) })}
+        body={details?.parkingZoneCode ? t('map.lockConfirm.body', { zone }) : t('map.lockConfirm.bodyOutside')}
+        action={t('command.LOCK')}
+        onConfirm={() => {
+          setConfirmLock(false);
+          send('LOCK');
+        }}
+        onClose={() => setConfirmLock(false)}
+      >
+        <div className="end-conseq">
+          <span className="label">{t('map.lockConfirm.consequences')}</span>
+          <div>
+            <span className="ci">
+              <LockIcon size={15} />
+            </span>
+            <span>
+              {t('map.lockConfirm.command', {
+                scooter: scooterNumber(scooter.number),
+                seconds: COMMAND_ACK_TIMEOUT_MS / 1000,
+              })}
+            </span>
+          </div>
+          <div>
+            <span className="ci">
+              <InfoIcon size={15} />
+            </span>
+            <span>{t('map.lockConfirm.status')}</span>
+          </div>
+          <div>
+            <span className="ci">
+              <DocumentIcon size={15} />
+            </span>
+            <span>{t('map.lockConfirm.audit')}</span>
+          </div>
+        </div>
+      </ConfirmDialog>
+      {remoteEnd && (
+        <RemoteEndDialog
+          rental={remoteEnd}
+          onClose={() => setRemoteEnd(null)}
+          onEnded={() => {
+            setRemoteEnd(null);
+            refresh();
+          }}
+        />
+      )}
     </aside>
   );
 }

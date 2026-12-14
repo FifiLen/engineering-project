@@ -40,6 +40,10 @@ describe('wyliczenia w kontrakcie API są zgodne z packages/core', () => {
     expect([...fromShared]).toEqual([...fromCore]);
   });
 
+  it('limit potwierdzenia komendy w panelu jest ten sam co w core', () => {
+    expect(shared.COMMAND_ACK_TIMEOUT_MS).toBe(core.COMMAND_ACK_TIMEOUT_MS);
+  });
+
   it('komendy panelu mają nazwy z kontraktu MQTT', () => {
     for (const cmd of shared.PANEL_COMMANDS) expect(shared.commandNames).toContain(cmd.toLowerCase());
   });

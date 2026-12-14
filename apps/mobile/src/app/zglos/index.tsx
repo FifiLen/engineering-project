@@ -96,7 +96,9 @@ export default function ReportScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/mapa'));
   const toggle = (c: CustomerTicketCategory) =>
     setCategories((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c]));
-  const shown = categories.filter((c) => c !== 'BILLING' || subject?.rental);
+  // Przejazd w toku (ICK U2): bez kategorii „Opłata za przejazd”, bo nie ma jeszcze kwoty ani paragonu.
+  const ongoing = !!subject?.rental && !subject.rental.endedAt;
+  const shown = categories.filter((c) => c !== 'BILLING' || (subject?.rental && !ongoing));
   const urgent = shown.some(isUrgent);
   const descriptionRequired = shown.some(needsDescription);
   const ready = !!subject && shown.length > 0 && (!descriptionRequired || description.trim().length > 0) && !uploading;
@@ -159,14 +161,16 @@ export default function ReportScreen() {
       ? t('tickets.form.lastRide', {
           when: shortDayTime(subject.rental.endedAt ?? subject.rental.startedAt ?? new Date().toISOString()),
         })
-      : subject.rental.startedAt
-        ? t('tickets.form.rideLine', {
-            number: subject.rental.number,
-            day: dayWord(subject.rental.startedAt),
-            from: timeOnly(subject.rental.startedAt),
-            to: timeOnly(subject.rental.endedAt ?? subject.rental.startedAt),
-          })
-        : t('tickets.rentalNumber', { number: subject.rental.number })
+      : ongoing && subject.rental.startedAt
+        ? t('tickets.form.rideOngoing', { number: subject.rental.number, from: timeOnly(subject.rental.startedAt) })
+        : subject.rental.startedAt
+          ? t('tickets.form.rideLine', {
+              number: subject.rental.number,
+              day: dayWord(subject.rental.startedAt),
+              from: timeOnly(subject.rental.startedAt),
+              to: timeOnly(subject.rental.endedAt ?? subject.rental.startedAt),
+            })
+          : t('tickets.rentalNumber', { number: subject.rental.number })
     : null;
 
   return (
@@ -205,6 +209,24 @@ export default function ReportScreen() {
         <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
       ) : null}
 
+      {ongoing && (
+        <View
+          style={{
+            flexDirection: 'row',
+            gap: 12,
+            padding: 16,
+            borderRadius: 20,
+            backgroundColor: theme.warningTint,
+          }}
+        >
+          <Icon name="alert" color={theme.warning} size={20} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={{ fontSize: 15, fontWeight: '600', color: theme.ink }}>{t('tickets.form.ongoingTitle')}</Text>
+            <Text style={{ fontSize: 15, lineHeight: 21, color: theme.ink }}>{t('tickets.form.ongoingLead')}</Text>
+          </View>
+        </View>
+      )}
+
       <View style={{ gap: 12 }}>
         <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: theme.ink }}>
           {t('tickets.form.faults')}
@@ -221,7 +243,7 @@ export default function ReportScreen() {
         )}
       </View>
 
-      {subject?.rental && (
+      {subject?.rental && !ongoing && (
         <View style={{ gap: 12 }}>
           <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: theme.ink }}>
             {t('tickets.form.billingSection')}

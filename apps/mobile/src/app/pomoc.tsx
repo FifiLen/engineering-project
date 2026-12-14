@@ -1,5 +1,5 @@
 import { ticketLabel, type CustomerTicketListItem, type PublicFaqCategory } from '@hulajnogi/shared';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '../components/icons';
@@ -10,7 +10,8 @@ import { useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api } from '../lib/api';
 import { mailtoHref, telHref, useContent } from '../lib/content';
-import { dateNumeric, timeOnly } from '../lib/format';
+import { dateNumeric, scooterNo, timeOnly } from '../lib/format';
+import { isRiding, useRental } from '../lib/rental';
 import { useSession } from '../lib/session';
 import { useTicketEvents } from '../lib/tickets';
 
@@ -18,11 +19,17 @@ import { useTicketEvents } from '../lib/tickets';
  * Pomoc (makiety pomoc, pomoc-offline; ADR 0062): „Moje zgłoszenia” z kropką nowej odpowiedzi, FAQ aplikacji po
  * kategoriach (API podaje tylko opublikowane pytania z `showInApp`), kilka pytań otwartych naraz, kontakt z danych
  * firmy. Bez sieci treść z pamięci telefonu z czasem ostatniego pobrania, a „Moje zgłoszenia” są nieaktywne.
+ * W trakcie przejazdu (ICK U2, makieta mobile-przejazd-pomoc) zamiast „Moich zgłoszeń” na górze jest „Zgłoś
+ * problem z hulajnogą”, które otwiera zgłoszenie z podstawionym przejazdem; „Wróć” wraca na przejazd.
  */
 export default function HelpScreen() {
   const theme = useTheme();
   const { status, content, fetchedAt, failure, refresh } = useContent();
   const { me } = useSession();
+  const { rental } = useRental();
+  const params = useLocalSearchParams<{ rental?: string }>();
+  // Przejazd z parametru albo bieżący (wejście z „Pomocy” w profilu nie jest możliwe w trakcie jazdy).
+  const ride = isRiding(rental?.view) && (!params.rental || rental!.view.id === params.rental) ? rental!.view : null;
   const [tickets, setTickets] = useState<CustomerTicketListItem[] | null>(null);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const offline = failure === 'network';
@@ -61,7 +68,25 @@ export default function HelpScreen() {
       ) : (
         <>
           {offline && fetchedAt ? <OfflineBar fetchedAt={fetchedAt} /> : null}
-          {me ? <TicketsRow offline={offline} tickets={tickets} /> : null}
+          {ride ? (
+            <ListGroup>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push({ pathname: '/zglos', params: { rental: ride.id } })}
+                style={({ pressed }) => [styles.row, { minHeight: 64, opacity: pressed ? 0.7 : 1 }]}
+              >
+                <View style={styles.rowIcon}>
+                  <Icon name="wrench" color={theme.ink} />
+                </View>
+                <Text style={{ flex: 1, fontSize: 16, color: theme.ink, paddingVertical: 12 }}>
+                  {t('help.reportRide', { number: scooterNo(ride.scooter.number) })}
+                </Text>
+                <Icon name="chevron" color={theme.lineStrong} size={18} />
+              </Pressable>
+            </ListGroup>
+          ) : me ? (
+            <TicketsRow offline={offline} tickets={tickets} />
+          ) : null}
           {help?.bodyMd ? (
             // Wstęp z sekcji `mobile.help` (makieta go nie ma): pod „Moimi zgłoszeniami”, nad FAQ.
             <View style={{ marginHorizontal: 4 }}>

@@ -83,11 +83,23 @@ describe('zmiany hulajnóg w panelu', () => {
 describe('komendy z panelu', () => {
   const target = { status: 'AVAILABLE', online: true, hasOpenRental: false } as const;
 
-  it('dzwonek i blokada są dozwolone dla hulajnogi online', () => {
+  it('dzwonek i blokada są dozwolone dla hulajnogi online bez przejazdu', () => {
     expect(code(() => ensurePanelCommandAllowed('RING', target))).toBeNull();
+    expect(code(() => ensurePanelCommandAllowed('LOCK', target))).toBeNull();
+    expect(code(() => ensurePanelCommandAllowed('LOCK', { ...target, status: 'MAINTENANCE' }))).toBeNull();
+    // Dzwonek pomaga znaleźć hulajnogę także w przejeździe (karta przejazdu).
     expect(
-      code(() => ensurePanelCommandAllowed('LOCK', { ...target, status: 'IN_USE', hasOpenRental: true })),
+      code(() => ensurePanelCommandAllowed('RING', { ...target, status: 'IN_USE', hasOpenRental: true })),
     ).toBeNull();
+  });
+
+  it('blokada przy otwartym przejeździe albo rezerwacji jest odrzucona (ICK U4)', () => {
+    expect(code(() => ensurePanelCommandAllowed('LOCK', { ...target, status: 'IN_USE', hasOpenRental: true }))).toBe(
+      'SCOOTER_HAS_OPEN_RENTAL',
+    );
+    expect(code(() => ensurePanelCommandAllowed('LOCK', { ...target, status: 'RESERVED', hasOpenRental: true }))).toBe(
+      'SCOOTER_HAS_OPEN_RENTAL',
+    );
   });
 
   it('nie wysyła komend do hulajnogi offline ani wycofanej', () => {

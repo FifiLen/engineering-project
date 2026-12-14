@@ -26,6 +26,8 @@ export const PANEL_COMMANDS = ['UNLOCK', 'LOCK', 'RING', 'LIGHTS'] as const;
 export type PanelCommand = (typeof PANEL_COMMANDS)[number];
 export const COMMAND_STATUSES = ['SENT', 'ACKED', 'REJECTED', 'TIMEOUT'] as const;
 export type CommandStatus = (typeof COMMAND_STATUSES)[number];
+/** Czas na potwierdzenie komendy z panelu (kopia z core, ADR 0016); panel trzyma przycisk zajęty do wyniku. */
+export const COMMAND_ACK_TIMEOUT_MS = 10_000;
 
 // ---------------------------------------------------------------------------------------------
 // Hulajnogi

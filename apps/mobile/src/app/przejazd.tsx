@@ -7,8 +7,10 @@ import { Icon, type IconName } from '../components/icons';
 import { boundsOf, type MapFocus, type MapPoint } from '../components/map/map-layers';
 import { MapView } from '../components/map/map-view';
 import { FootNote, WaitScreen } from '../components/scooter';
+import { Lines } from '../components/payment';
 import {
   AlertHeader,
+  BottomSheet,
   ButtonRow,
   FloatingSheet,
   IconBadge,
@@ -20,11 +22,11 @@ import {
   glass,
   type BadgeTone,
 } from '../components/sheet';
-import { SupportCallNote } from '../components/support';
+import { RideHelpRow, SupportCallNote } from '../components/support';
 import { Button, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { ApiError, errorMessage } from '../lib/api';
-import { clock, distance, km, money, scooterNo, timeOnly } from '../lib/format';
+import { clock, distance, km, money, pln, scooterNo, timeOnly } from '../lib/format';
 import { useLocation } from '../lib/location';
 import { usePreferences } from '../lib/preferences';
 import { liveCounters, liveTotal, useNow, useRental, wantsParkingPhoto, type TrackedRental } from '../lib/rental';
@@ -269,6 +271,8 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   const [flash, setFlash] = useState<Banner | null>(null);
   const [busy, setBusy] = useState<'pause' | 'resume' | 'end' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Potwierdzenie „Zakończyć przejazd?” (ICK U8, ADR 0087).
+  const [confirmEnd, setConfirmEnd] = useState(false);
   const v = tracked.view;
   const scooter = scooterPoint(v);
   const paused = v.state === 'PAUSED';
@@ -386,6 +390,19 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   // Komunikat z widoku przejazdu, dopóki nie trwa kolejna komenda.
   const notice = v.pendingCommand ? null : v.notice;
   const lockFailed = notice === 'LOCK_FAILED';
+
+  // „Zakończ” (ICK U8): w strefie parkowania albo bez pewnej pozycji arkusz potwierdzenia; poza strefą od razu
+  // panel „Tu nie zakończysz jazdy” bez żądania (trasę do strefy wczytuje panel). Ponowienie po nieudanej
+  // blokadzie nie pyta drugi raz, bo klient już potwierdził zakończenie.
+  const zoneUnknown = offline || !v.positionAt;
+  function requestEnd() {
+    if (lockFailed) return void act('end', end);
+    if (parkingZone || zoneUnknown) return setConfirmEnd(true);
+    setHint(null);
+    setStale(false);
+    setGuiding(false);
+    setPanel(true);
+  }
   const failure =
     notice === 'LOCK_FAILED'
       ? {
@@ -465,7 +482,10 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
   // Arkusz jazdy: tło ekranu w jasnym motywie, powierzchnia w ciemnym (makiety produkt-przejazd, ciemny-przejazd).
   const sheetBg = theme.scheme === 'dark' ? theme.surface : theme.bg;
   const rideTimer = clock(counters.rideSeconds + counters.pauseSeconds);
-  const sheetHeight = limit !== null ? 400 : 384;
+  // Wiersz „Pomoc i zgłoszenie” (ICK U2) podnosi arkusz o 52 pt; arkusz ma minimalną wysokość, więc rośnie
+  // z większym tekstem systemowym.
+  const sheetHeight = limit !== null ? 452 : 436;
+  const pausedHeight = 376;
   const speed = v.speedKmh !== null ? t('units.kmh', { value: Math.round(v.speedKmh) }) : t('scooter.noValue');
   const outsideSubtitle =
     stop === 'NO_RIDE'
@@ -533,13 +553,14 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           </Text>
         </View>
         <SheetText>{t('ride.paused.lead', { price: money(v.tariff.pauseMinuteRate) })}</SheetText>
+        <RideHelpRow rentalId={v.id} />
         <ButtonRow>
           <Button
             label={lockFailed ? t('ride.retry') : t('ride.end')}
             kind="dark"
             busy={busy === 'end'}
             disabled={!!busy || !!v.pendingCommand}
-            onPress={() => void act('end', end)}
+            onPress={requestEnd}
           />
           <Button
             label={t('ride.paused.resume')}
@@ -558,7 +579,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           left: 0,
           right: 0,
           bottom: 0,
-          height: sheetHeight + insets.bottom,
+          minHeight: sheetHeight + insets.bottom,
           backgroundColor: sheetBg,
           borderTopLeftRadius: 32,
           borderTopRightRadius: 32,
@@ -638,6 +659,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           </>
         )}
         <View style={{ flex: 1 }} />
+        <RideHelpRow rentalId={v.id} style={{ marginBottom: 12 }} />
         <ButtonRow>
           {battery && !guiding && !offline ? (
             // Niska bateria (makieta przejazd-bateria): prowadzenie do strefy zamiast pauzy.
@@ -663,7 +685,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
             kind="dark"
             busy={busy === 'end'}
             disabled={!!busy || !!v.pendingCommand}
-            onPress={() => void act('end', end)}
+            onPress={requestEnd}
           />
         </ButtonRow>
         {lockFailed ? (
@@ -695,7 +717,12 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           user={paused || panel || offline ? position : scooter}
           userStyle={paused ? 'ring' : 'dot'}
           parked={paused || panel || offline ? scooter : null}
-          padding={{ top: topInset, bottom: paused || panel ? 330 : sheetHeight + 16, left: 40, right: 40 }}
+          padding={{
+            top: topInset,
+            bottom: panel ? 330 : paused ? pausedHeight + 30 : sheetHeight + 16,
+            left: 40,
+            right: 40,
+          }}
         />
       )}
       {banner ? (
@@ -747,7 +774,7 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
               position: 'absolute',
               left: 12,
               right: 12,
-              bottom: (paused ? 300 : sheetHeight + 12) + insets.bottom,
+              bottom: (paused ? pausedHeight : sheetHeight + 12) + insets.bottom,
               borderRadius: 28,
               paddingVertical: 18,
               paddingHorizontal: 20,
@@ -767,6 +794,70 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
         </View>
       )}
       {bottom}
+      <BottomSheet visible={confirmEnd} onClose={() => setConfirmEnd(false)}>
+        <Text style={{ fontSize: 13, fontWeight: '500', color: theme.muted }}>
+          {t('ride.ending.header', { number: scooterNo(v.scooter.number) })}
+        </Text>
+        <Text
+          accessibilityRole="header"
+          style={{ marginTop: 4, fontSize: 22, fontWeight: '600', letterSpacing: -0.4, color: theme.ink }}
+        >
+          {t('ride.confirmEnd.title')}
+        </Text>
+        <Text style={{ marginTop: 10, fontSize: 16, lineHeight: 24, color: theme.muted }}>
+          {t('ride.confirmEnd.lead')}
+        </Text>
+        <View style={{ marginTop: 20 }}>
+          <Lines
+            rows={[
+              { label: t('ride.confirmEnd.time'), value: rideTimer },
+              { label: t('ride.confirmEnd.distance'), value: km(v.distanceM) },
+              { label: t('ride.confirmEnd.cost'), value: pln(liveTotal(tracked, now)) },
+            ]}
+          />
+        </View>
+        <EndZoneNote zone={parkingZone && !zoneUnknown ? parkingZone : null} />
+        <View style={{ marginTop: 20, gap: 10 }}>
+          <Button
+            label={t('ride.confirmEnd.action')}
+            kind="dark"
+            onPress={() => {
+              setConfirmEnd(false);
+              void act('end', end);
+            }}
+          />
+          <Button label={t('ride.confirmEnd.continue')} kind="secondary" onPress={() => setConfirmEnd(false)} />
+        </View>
+      </BottomSheet>
+    </View>
+  );
+}
+
+/**
+ * Stan strefy w potwierdzeniu zakończenia (makieta mobile-zakoncz-potwierdzenie): strefa parkowania z nazwą
+ * albo ostrzeżenie, gdy aplikacja nie zna pozycji hulajnogi (sprawdzi ją API przy zakończeniu).
+ */
+function EndZoneNote({ zone }: { zone: { code: string; name: string } | null }) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        marginTop: 16,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+        padding: 14,
+        borderRadius: 16,
+        backgroundColor: zone ? theme.accentTint : theme.warningTint,
+      }}
+    >
+      <Icon name={zone ? 'parking' : 'alert'} color={zone ? theme.accentText : theme.warning} size={24} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text style={{ fontSize: 15, fontWeight: '500', color: theme.ink }}>
+          {zone ? t('ride.ending.inZone', { zone: `${zone.code} ${zone.name}` }) : t('ride.confirmEnd.unknownZone')}
+        </Text>
+        {zone && <Text style={{ fontSize: 14, color: theme.muted }}>{t('ride.confirmEnd.canEnd')}</Text>}
+      </View>
     </View>
   );
 }

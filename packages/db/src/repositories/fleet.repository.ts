@@ -13,7 +13,7 @@ import {
   type ListResponse,
   type ScooterListItem,
 } from '@hulajnogi/shared';
-import { and, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { runListQuery, type ListSource } from '../admin/list-query.js';
 import type { DbExecutor } from '../client.js';
 import { rentals, scooters, vFleetList } from '../schema/schema.js';
@@ -140,8 +140,13 @@ export class DrizzleScooterRepository implements ScooterRepository {
         batteryPct: scooters.batteryPct,
         modelId: scooters.modelId,
         version: scooters.version,
-        hasOpenRental: sql<boolean>`EXISTS (SELECT 1 FROM ${rentals} WHERE ${rentals.scooterId} = ${scooters.id}
-          AND ${inArray(rentals.state, [...OPEN_RENTAL])})`,
+        // Kolumny w podzapytaniu z jawnym aliasem: Drizzle w zapytaniu z jednej tabeli pomija nazwę tabeli,
+        // więc `${rentals.scooterId} = ${scooters.id}` porównywał kolumny `rentals` (ICK U4, grupa 13).
+        hasOpenRental: sql<boolean>`EXISTS (SELECT 1 FROM ${rentals} r WHERE r.scooter_id = ${scooters}.id
+          AND r.state IN (${sql.join(
+            OPEN_RENTAL.map((state) => sql`${state}`),
+            sql`, `,
+          )}))`,
       })
       .from(scooters)
       .where(eq(scooters.id, id));

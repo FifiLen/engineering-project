@@ -170,7 +170,7 @@
     "NOT_FOUND": "Nie znaleziono rekordu",
     "VALIDATION_ERROR": "Popraw zaznaczone pola",
     "STATUS_MANAGED_BY_RENTAL": "Rezerwację i jazdę ustawia tylko proces wypożyczenia",
-    "SCOOTER_HAS_OPEN_RENTAL": "Hulajnoga ma otwarty przejazd",
+    "SCOOTER_HAS_OPEN_RENTAL": "Hulajnoga ma otwarty przejazd albo rezerwację. Aby ją zatrzymać, zakończ przejazd zdalnie.",
     "SCOOTER_RETIRED": "Hulajnoga jest wycofana z floty; przywróć ją najpierw do serwisu",
     "SCOOTER_OFFLINE": "Hulajnoga nie ma łączności",
     "MODEL_INACTIVE": "Model jest wycofany z oferty",
@@ -396,7 +396,25 @@
     "telemetryValue": "bateria {battery}%, {speed} km/h",
     "noMessages": "Brak komunikatów",
     "loadError": "Nie udało się wczytać mapy floty",
-    "selectHint": "Wybierz hulajnogę na mapie"
+    "selectHint": "Wybierz hulajnogę na mapie",
+    "sending": "Wysyłanie…",
+    "commandTimeout": "Hulajnoga nie potwierdziła komendy. Sprawdź łączność albo spróbuj ponownie.",
+    "commandRejected": "Hulajnoga odrzuciła komendę.",
+    "remoteEnd": "Zakończ zdalnie",
+    "lockBlocked": {
+      "ride": "Klient jest w trakcie przejazdu. Aby zatrzymać hulajnogę, zakończ przejazd zdalnie.",
+      "reserved": "Hulajnoga jest zarezerwowana przez klienta. Zablokuje się sama po końcu rezerwacji.",
+      "askDispatcher": "Poproś o to dyspozytora z uprawnieniem do kończenia przejazdów."
+    },
+    "lockConfirm": {
+      "title": "Zablokować hulajnogę {scooter}?",
+      "body": "Hulajnoga stoi w strefie {zone} i nie ma otwartego przejazdu. Komenda pójdzie do niej przez MQTT.",
+      "bodyOutside": "Hulajnoga stoi poza strefą parkowania i nie ma otwartego przejazdu. Komenda pójdzie do niej przez MQTT.",
+      "consequences": "Co się stanie",
+      "command": "Hulajnoga {scooter} dostanie komendę „Zablokuj” i ma {seconds} s na potwierdzenie. Do tego czasu przycisk w panelu jest zajęty.",
+      "status": "Stan we flocie się nie zmienia: hulajnoga zostaje dostępna, a aplikacja klienta odblokuje ją przy starcie przejazdu.",
+      "audit": "Komenda trafi do listy Flota → Komendy z Twoim nazwiskiem jako źródłem."
+    }
   },
   "resource": {
     "scooters": {

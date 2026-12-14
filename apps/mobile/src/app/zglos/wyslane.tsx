@@ -6,6 +6,7 @@ import { IconBadge, Steps } from '../../components/sheet';
 import { Button, useTheme } from '../../components/ui';
 import { t } from '../../i18n';
 import { scooterNo } from '../../lib/format';
+import { isRiding, useRental } from '../../lib/rental';
 import { categoryName } from '../../lib/tickets';
 
 const isCategory = (v: string | undefined): v is CustomerTicketCategory =>
@@ -14,7 +15,8 @@ const isCategory = (v: string | undefined): v is CustomerTicketCategory =>
 /**
  * Potwierdzenie zgłoszenia (makieta zgloszenie-wyslane; ADR 0055): numer Z-…, stałe kroki „Co dalej”
  * (dla reklamacji opłaty: sprawdzamy opłatę, odpowiedź i ewentualny zwrot) i karta „wyłączona z ruchu”
- * przy kategorii pilnej. „Gotowe” wraca tam, skąd otwarto formularz.
+ * przy kategorii pilnej. „Gotowe” wraca tam, skąd otwarto formularz; w trakcie przejazdu „Wróć do przejazdu”
+ * bez „Moich zgłoszeń”, bo ekran przejazdu trzyma aplikację (ICK U2).
  */
 export default function ReportSentScreen() {
   const theme = useTheme();
@@ -26,7 +28,10 @@ export default function ReportSentScreen() {
   }>();
   const claim = billing === '1';
   const scooterNumber = scooterNo(Number(scooter));
-  const done = () => (router.canGoBack() ? router.back() : router.replace('/mapa'));
+  const { rental } = useRental();
+  const riding = isRiding(rental?.view);
+  const done = () =>
+    riding ? router.dismissTo('/przejazd') : router.canGoBack() ? router.back() : router.replace('/mapa');
 
   return (
     <StatusScreen
@@ -36,8 +41,10 @@ export default function ReportSentScreen() {
       lead={t('tickets.sent.lead')}
       footer={
         <>
-          <Button label={t('tickets.sent.done')} onPress={done} />
-          <Button label={t('tickets.sent.mine')} kind="secondary" onPress={() => router.replace('/zgloszenia')} />
+          <Button label={riding ? t('tickets.sent.backToRide') : t('tickets.sent.done')} onPress={done} />
+          {!riding && (
+            <Button label={t('tickets.sent.mine')} kind="secondary" onPress={() => router.replace('/zgloszenia')} />
+          )}
         </>
       }
     >

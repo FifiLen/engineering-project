@@ -990,6 +990,41 @@ dialog.confirm .actions {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+/* Komenda niedostępna albo w toku (ICK U4): aria-disabled zamiast disabled, więc przycisk zostaje w kolejności Tab
+   i czyta powód z aria-describedby. */
+.panel-actions .btn[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.panel-actions .btn[aria-busy='true'] {
+  background: var(--neutral-tint);
+  cursor: progress;
+}
+.lock-blocked {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.lock-blocked p {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+}
+.lock-blocked p svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--muted);
+}
+.banner.warn {
+  background: var(--warning-tint);
+}
 .messages {
   margin-top: auto;
   font-size: 12px;

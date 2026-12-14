@@ -6,12 +6,21 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
 import { metersBetween } from '../../components/map/map-layers';
 import { ScooterRender, UnlockSlider } from '../../components/scooter';
-import { AlertHeader, FloatingSheet, RoundButton, SheetText, Stats, type BadgeTone } from '../../components/sheet';
+import { Lines } from '../../components/payment';
+import {
+  AlertHeader,
+  BottomSheet,
+  FloatingSheet,
+  RoundButton,
+  SheetText,
+  Stats,
+  type BadgeTone,
+} from '../../components/sheet';
 import { usePaymentGate } from '../../components/start-payment';
 import { Button, ErrorBox, useTheme } from '../../components/ui';
 import { t } from '../../i18n';
 import { ApiError, api, errorMessage } from '../../lib/api';
-import { distance, money, scooterNo, walkMinutes } from '../../lib/format';
+import { distance, money, pln, scooterNo, walkMinutes } from '../../lib/format';
 import { useLocation } from '../../lib/location';
 import { useMapIntent } from '../../lib/map-intent';
 import { useNotifications } from '../../lib/notifications';
@@ -45,6 +54,8 @@ export default function ScooterScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [rung, setRung] = useState(false);
+  // „Odblokuj bez przesuwania” (ICK U3): potwierdzenie w arkuszu zamiast gestu.
+  const [confirming, setConfirming] = useState(false);
   // Za mało środków, zaległość albo jazda kartą (ADR 0049): arkusze płatności przy starcie.
   const gate = usePaymentGate({
     action: t('cardStart.unlock'),
@@ -112,7 +123,13 @@ export default function ScooterScreen() {
       ? metersBetween(position, { lat: scooter.lat, lon: scooter.lon })
       : null;
 
+  const caption =
+    scooter.batteryPct !== null
+      ? t('cardStart.caption', { number: scooterNo(scooter.number), battery: scooter.batteryPct })
+      : t('cardStart.captionShort', { number: scooterNo(scooter.number) });
+
   async function unlock() {
+    setConfirming(false);
     setBusy(true);
     setError(null);
     try {
@@ -121,14 +138,7 @@ export default function ScooterScreen() {
       await start(scooter!.id);
       router.replace('/przejazd');
     } catch (e) {
-      const target = {
-        scooterId: scooter!.id,
-        caption:
-          scooter!.batteryPct !== null
-            ? t('cardStart.caption', { number: scooterNo(scooter!.number), battery: scooter!.batteryPct })
-            : t('cardStart.captionShort', { number: scooterNo(scooter!.number) }),
-        tariff: scooter!.tariff,
-      };
+      const target = { scooterId: scooter!.id, caption, tariff: scooter!.tariff };
       if (gate.handle(target, e)) return;
       if (e instanceof ApiError && (e.code === 'CONSENT_REQUIRED' || e.code === 'DOCUMENTS_NOT_ACCEPTED'))
         router.push('/zgody');
@@ -219,7 +229,42 @@ export default function ScooterScreen() {
         {error && <ErrorBox message={error} />}
         <View style={{ flex: 1 }} />
         <UnlockSlider label={t('scooter.unlock')} onUnlock={() => void unlock()} disabled={busy} />
+        <Button
+          kind="plain"
+          label={t('scooter.unlockWithoutSlide')}
+          disabled={busy}
+          onPress={() => setConfirming(true)}
+          style={{ marginTop: 8 }}
+        />
       </View>
+      <BottomSheet visible={confirming} onClose={() => setConfirming(false)}>
+        <Text style={{ fontSize: 13, fontWeight: '500', color: theme.muted }}>{caption}</Text>
+        <Text
+          accessibilityRole="header"
+          style={{ marginTop: 4, fontSize: 22, fontWeight: '600', letterSpacing: -0.4, color: theme.ink }}
+        >
+          {t('scooter.unlockConfirm.title')}
+        </Text>
+        <Text style={{ marginTop: 10, fontSize: 16, lineHeight: 24, color: theme.muted }}>
+          {t('scooter.unlockConfirm.lead')}
+        </Text>
+        <View style={{ marginTop: 20 }}>
+          <Lines
+            rows={[
+              { label: t('tariff.unlock'), value: pln(scooter.tariff.unlockFee) },
+              { label: t('tariff.minute'), value: pln(scooter.tariff.minuteRate) },
+              { label: t('tariff.pause'), value: pln(scooter.tariff.pauseMinuteRate) },
+            ]}
+          />
+        </View>
+        <Text style={{ marginTop: 12, fontSize: 14, lineHeight: 20, color: theme.muted }}>
+          {t('scooter.unlockConfirm.note')}
+        </Text>
+        <View style={{ marginTop: 20, gap: 10 }}>
+          <Button label={t('scooter.unlockConfirm.action')} busy={busy} onPress={() => void unlock()} />
+          <Button kind="secondary" label={t('scooter.unlockConfirm.cancel')} onPress={() => setConfirming(false)} />
+        </View>
+      </BottomSheet>
       {gate.sheets}
     </SafeAreaView>
   );

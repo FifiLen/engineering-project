@@ -47,6 +47,8 @@ export interface CommandTarget {
 /**
  * Reguły komend z panelu. Odblokowanie poza przejazdem jest dozwolone tylko w serwisie: dostępną
  * hulajnogę odblokowuje wyłącznie proces wypożyczenia, inaczej można by nią odjechać bez opłaty.
+ * Blokada przy otwartym przejeździe albo rezerwacji jest odrzucona (ICK U4, ADR 0087): zatrzymałaby
+ * hulajnogę jadącego klienta, a przejazd dalej naliczałby opłatę. Przejazd kończy „Zakończ zdalnie”.
  */
 export function ensurePanelCommandAllowed(
   command: CommandType,
@@ -57,6 +59,7 @@ export function ensurePanelCommandAllowed(
   }
   if (target.status === 'RETIRED') throw new DomainError('SCOOTER_RETIRED');
   if (!target.online) throw new DomainError('SCOOTER_OFFLINE');
+  if (command === 'LOCK' && target.hasOpenRental) throw new DomainError('SCOOTER_HAS_OPEN_RENTAL');
   if (command === 'UNLOCK') {
     if (target.hasOpenRental) throw new DomainError('SCOOTER_HAS_OPEN_RENTAL');
     if (target.status !== 'MAINTENANCE') throw new DomainError('UNLOCK_REQUIRES_MAINTENANCE');

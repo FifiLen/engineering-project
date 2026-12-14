@@ -13,8 +13,12 @@ import { holdsRideScreen, RentalProvider, useRental } from '../lib/rental';
 import { SessionProvider } from '../lib/session';
 import { WalletProvider } from '../lib/wallet';
 
-/** Ekrany dostępne w trakcie przejazdu; z każdego innego aplikacja wraca na ekran przejazdu. */
-const RIDE_PATHS = ['/przejazd', '/dokument', '/zdjecie'];
+/**
+ * Ekrany dostępne w trakcie przejazdu; z każdego innego aplikacja wraca na ekran przejazdu. Pomoc, zgłoszenie
+ * i zasady są osiągalne z jazdy (ICK U2, ADR 0087); „Moje zgłoszenia” (`/zgloszenia`) już nie.
+ */
+const RIDE_PATHS = ['/przejazd', '/dokument', '/zdjecie', '/pomoc', '/zglos', '/zasady'];
+const onRidePath = (pathname: string) => RIDE_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 /**
  * Otwarty przejazd przejmuje aplikację (także po ponownym uruchomieniu, bo stan pochodzi z
@@ -27,7 +31,7 @@ function RideTakeover() {
   const view = rental?.view;
   const riding = holdsRideScreen(view, !!view && photoSent(view.id));
   useEffect(() => {
-    if (riding && !RIDE_PATHS.some((p) => pathname.startsWith(p))) router.replace('/przejazd');
+    if (riding && !onRidePath(pathname)) router.replace('/przejazd');
   }, [riding, pathname]);
   // Zakończony przejazd bez wymaganego zdjęcia (np. aplikacja zamknięta na ekranie zdjęcia): raz po starcie.
   useEffect(() => {

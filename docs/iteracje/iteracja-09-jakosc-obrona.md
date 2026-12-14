@@ -397,6 +397,13 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 
 **Wynik grupy 12** (14 grudnia 2026): kolory interfejsu mają jedno źródło w `packages/shared/src/theme.ts` (kopia `tokens.json`) z testem kontrastu 28 par w obu trybach. Nowe tokeny `accentText` i `lineStrong` rozdzielają tekst akcji od tła przycisku i obramowanie pól od linii podziału. Pełny `pnpm a11y:scan`: `color-contrast` 654 → 0 elementów (panel 608 → 0, strona 8 → 0, aplikacja 38 → 0), trasy panelu bez naruszeń w trybie ciemnym 3 → 49. Wykres stanów floty i strefa zakazu na mapie nie polegają już tylko na kolorze (U25).
 
+**Wynik grupy 13** (14 grudnia 2026):
+- **Komendy panelu:** core odrzuca blokadę z panelu przy otwartym przejeździe albo rezerwacji. Mapa floty potwierdza „Zablokuj” i trzyma przyciski komend zajęte do odpowiedzi, a w przejeździe pokazuje powód i „Zakończ zdalnie”.
+- **Odblokowanie:** aplikacja odblokowuje bez gestu („Odblokuj bez przesuwania” z arkuszem stawek, w wersji web suwak z klawiatury).
+- **Zakończenie:** potwierdzenie z kosztem i strefą, a poza strefą od razu panel odmowy.
+- **Pomoc w przejeździe:** wejście do Pomocy i zgłoszenia z podstawionym przejazdem.
+- **Stary błąd:** przy teście wyszedł błąd z iteracji 1, `hasOpenRental` w `findState` był zawsze fałszywy (kolumny bez nazwy tabeli w podzapytaniu Drizzle). Poprawka ma test API.
+
 **Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).
 
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).

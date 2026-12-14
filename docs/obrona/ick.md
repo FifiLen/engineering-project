@@ -240,6 +240,23 @@ Na dwóch trasach aplikacji axe zgłosił też elementy nakładki deweloperskiej
 
   Ustalenie dotyka też przeglądu bezpieczeństwa (A06, niezamierzony skutek uprawnienia `scooters.command`).
 
+**Po poprawce (grupa 13, 14 grudnia 2026, [ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md)):**
+- **U2:**
+  - `RideTakeover` przepuszcza `/pomoc`, `/zglos` i `/zasady`.
+  - Arkusz jazdy i pauzy ma wiersz „Pomoc i zgłoszenie” z numerem pomocy.
+  - Zgłoszenie z przejazdu ma podstawioną hulajnogę i przejazd oraz ostrzeżenie, że nie kończy przejazdu.
+- **U3:**
+  - Pod suwakiem jest „Odblokuj bez przesuwania” z arkuszem potwierdzenia i stawkami.
+  - W wersji web suwak ma fokus oraz obsługę strzałek, Enter i spacji.
+- **U4:**
+  - `LOCK` z panelu przy otwartym przejeździe kończy się `409 SCOOTER_HAS_OPEN_RENTAL` (test core i API).
+  - „Zablokuj” ma okno potwierdzenia, a przyciski komend są zajęte do odpowiedzi.
+  - W przejeździe przycisk ma `aria-disabled` z powodem i „Zakończ zdalnie”.
+  - Przy teście wyszedł stary błąd: `hasOpenRental` był zawsze fałszywy (podzapytanie Drizzle bez nazwy tabeli), poprawiony.
+- **U8:**
+  - „Zakończ” w strefie parkowania otwiera arkusz z czasem, dystansem, kosztem i strefą („Zakończ przejazd” / „Jedź dalej”).
+  - Poza strefą od razu pojawia się panel „Tu nie zakończysz jazdy”.
+
 ### Średnie
 
 | Nr | Ustalenie | Zasady | Dowód | Rekomendacja |

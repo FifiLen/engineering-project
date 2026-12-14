@@ -2857,3 +2857,62 @@ Trasy panelu bez żadnych naruszeń: w trybie jasnym 35 → 50, w ciemnym 3 → 
 3. Zmiana `muted` w `tokens.json` i `theme.ts` na `#8A8C93` → `pnpm --filter @hulajnogi/shared test` zgłasza pary poniżej progu.
 
 **Następny krok:** grupa 13, przejazd i komendy (U2, U3, U4, U8).
+
+## Iteracja 9: grupa 13 poprawek, przejazd i komendy (14 grudnia 2026)
+
+Krok 6 planu, grupa 13: ustalenia ICK U2, U3, U4 (wysokie) i U8 (średnie), decyzja w [ADR 0087](adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md) („Reguła i potwierdzenia działań”), makiety `35-poprawki-jakosci/panel-mapa-zablokuj-potwierdzenie`, `panel-mapa-zablokuj-przejazd`, `mobile-odblokuj-bez-przesuwania`, `mobile-odblokuj-potwierdzenie`, `mobile-zakoncz-potwierdzenie`, `mobile-przejazd-pomoc` i `mobile-przejazd-zglos`.
+
+**Co powstało**
+- **Reguła blokady (U4):** `ensurePanelCommandAllowed` w core odrzuca `LOCK` z panelu przy otwartym przejeździe albo rezerwacji (`409 SCOOTER_HAS_OPEN_RENTAL`). Dzwonek zostaje dozwolony, bo pomaga znaleźć hulajnogę także w przejeździe.
+- **Mapa floty w panelu (U4):**
+  - „Zablokuj” na wolnej hulajnodze otwiera okno potwierdzenia z ramką „Co się stanie” (komenda i czas na potwierdzenie, stan we flocie bez zmian, wpis w Flota → Komendy). Fokus startuje na „Anuluj”.
+  - Po wysłaniu „Zablokuj” albo „Dzwonek” przycisk pokazuje „Wysyłanie…” z `aria-busy`, a oba przyciski komend są zajęte do wyniku z pokoju `fleet` (potwierdzenie, odrzucenie albo brak odpowiedzi). Podwójne kliknięcie nie wysyła drugiej komendy. Zapas na zgubione zdarzenie to limit potwierdzenia + 5 s. Brak odpowiedzi i odrzucenie mają komunikat nad przyciskami.
+  - W przejeździe „Zablokuj” ma `aria-disabled` (zostaje w kolejności Tab) i `aria-describedby` z powodem. Z `rentals.manage` pod powodem jest „Zakończ zdalnie” (okno z iteracji 3), a bez tego uprawnienia zdanie z prośbą do dyspozytora. Rezerwacja ma własny powód i nie ma zdalnego zakończenia.
+  - Odmowa z API po wyścigu (przejazd zaczął się po otwarciu okna) pokazuje przetłumaczony kod z radą i odświeża kartę, więc pojawia się stan z powodem.
+  - Wiersz strefy w przejeździe pokazuje „w trasie” zamiast „poza strefą”.
+  - Limit potwierdzenia `COMMAND_ACK_TIMEOUT_MS` ma kopię w shared (test w `fleet.e2e.test.ts` pilnuje zgodności z core), a okno podaje go w sekundach.
+- **Odblokowanie bez gestu (U3):**
+  - Pod suwakiem przycisk tekstowy „Odblokuj bez przesuwania” otwiera arkusz „Odblokować hulajnogę?” z numerem, baterią i stawkami. „Odblokuj” woła ten sam start co suwak (prośba o powiadomienia, `POST /rentals`, bramka płatności).
+  - W wersji web suwak ma fokus. Strzałki przesuwają gałkę o czwartą część toru (czwarte naciśnięcie odblokowuje), a Enter i spacja odblokowują od razu.
+- **Potwierdzenie zakończenia (U8):**
+  - „Zakończ” w jeździe i w pauzie otwiera arkusz „Zakończyć przejazd?” z czasem, dystansem i kosztem do teraz (odświeżane co sekundę) oraz strefą parkowania („Hulajnoga stoi w strefie P-04 Focus”). Przyciski: grafitowy „Zakończ przejazd” i „Jedź dalej”.
+  - Bez pewnej pozycji (hulajnoga bez łączności albo bez pozycji) ta sama ramka jest ostrzeżeniem: „Nie wiemy jeszcze, czy hulajnoga stoi w strefie”.
+  - Poza strefą arkusza nie ma: od razu otwiera się panel „Tu nie zakończysz jazdy”, bez żądania zakończenia (trasę do strefy wczytuje panel). Ponowienie po nieudanej blokadzie nie pyta drugi raz.
+  - Przypis na ekranie kończenia: „…do chwili naciśnięcia „Zakończ przejazd””.
+- **Pomoc w trakcie przejazdu (U2):**
+  - `RideTakeover` przepuszcza `/pomoc`, `/zglos` i `/zasady`. Ścieżki porównuje po całym segmencie, więc `/zgloszenia` dalej wraca na przejazd.
+  - Arkusz jazdy i pauzy ma stały wiersz „Pomoc i zgłoszenie” (min. 64 pt) z numerem pomocy z danych firmy. Arkusz jazdy ma `minHeight` 436 pt (w wolnej jeździe 452) zamiast stałej wysokości.
+  - Pomoc w trakcie przejazdu ma na górze „Zgłoś problem z hulajnogą #…” zamiast „Moich zgłoszeń”.
+  - Zgłoszenie z przejazdu (`/zglos?rental=…`) ma podstawioną hulajnogę i przejazd („Przejazd R-… trwa od …”), ramkę ostrzeżenia „Zgłoszenie nie kończy przejazdu” (bez obietnicy zakończenia poza strefą, decyzja autora z 13 grudnia) i nie ma sekcji „Opłata za przejazd”. Potwierdzenie ma „Wróć do przejazdu” bez „Moich zgłoszeń”. API przyjmowało zgłoszenie do trwającego przejazdu już od iteracji 6.
+
+**Błąd znaleziony przy teście (stary, z iteracji 1)**
+
+`DrizzleScooterRepository.findState` liczył `hasOpenRental` podzapytaniem `${rentals.scooterId} = ${scooters.id}`. W zapytaniu z jednej tabeli Drizzle pomija nazwę tabeli przy kolumnach, więc powstawało `"scooter_id" = "id"`, czyli porównanie dwóch kolumn `rentals`. Wynik był zawsze fałszywy.
+- **Skutek:** reguła odblokowania z panelu nie widziała otwartego przejazdu. Odmowa i tak przychodziła, bo hulajnoga w przejeździe nie jest w serwisie (`UNLOCK_REQUIRES_MAINTENANCE`), więc luki nie było, tylko zły kod błędu.
+- **Wykrycie:** nowy test API blokady w przejeździe dostał `202` zamiast `409`.
+- **Poprawka:** podzapytanie z aliasem i `${scooters}.id`. Test API sprawdza teraz `SCOOTER_HAS_OPEN_RENTAL` dla `LOCK` i `UNLOCK` w trakcie przejazdu. Inne repozytoria tego wzorca nie mają (sprawdzone wyszukiwaniem `${a.x} = ${b.y}` w `packages/db/src`).
+
+**Odstępstwa od makiet**
+- **Czas na potwierdzenie:** makieta podaje 30 s, a okno pokazuje rzeczywisty limit z core (10 s).
+- **Bramka płatności po potwierdzeniu:** makieta `mobile-odblokuj-potwierdzenie` zakłada, że przy potrzebie płatności zamiast arkusza od razu otworzy się bramka. Aplikacja nie zna jednak minimalnego salda ani stanu zaległości przed odmową API. Dlatego bramka otwiera się po „Odblokuj” w arkuszu, gdy API odmówi startu. Przejazd jeszcze się wtedy nie zaczął, a bramka pyta o co innego (karta, doładowanie, spłata), więc klient nie potwierdza dwa razy tej samej decyzji.
+- **Odrzucenie komendy:** makieta opisuje tylko brak odpowiedzi. Odrzucenie przez hulajnogę („Hulajnoga odrzuciła komendę.”, np. blokada już zablokowanej) ma ten sam komunikat nad przyciskami.
+- **Inne ustalenia na tych makietach:** pigułki kategorii 44 pt (U13), rola pola wyboru (U12) i suwak bez sprężynowania przy ograniczeniu ruchu (U18) należą do grupy 15.
+
+**Weryfikacja w przeglądarce** (`api`, `simulator`, `web`, `mobile-web-local`, lokalna baza z sesjami założonymi na czas próby i unieważnionymi na końcu):
+- **Panel:** okno blokady z fokusem na „Anuluj”, potem „Wysyłanie…” z `aria-busy` i powrót po odpowiedzi. W przejeździe powód z `aria-disabled`, kliknięcie niczego nie wysyła, a „Zakończ zdalnie” otwiera okno zdalnego zakończenia.
+- **Aplikacja (390×844):**
+  - Suwak z fokusem przesuwa się strzałkami.
+  - Arkusz „Odblokować hulajnogę?” uruchamia przejazd.
+  - „Pomoc i zgłoszenie” prowadzi do Pomocy, a Pomoc do formularza zgłoszenia. Zgłoszenie Z-1129 jest w bazie powiązane z przejazdem. Potem „Wróć do przejazdu”.
+  - „Zakończ” poza strefą od razu pokazuje panel odmowy (w logu API brak `/end`). W strefie P-04 (po `control goto 0002 P-04`) pojawia się arkusz potwierdzenia, a „Zakończ przejazd” kończy przejazd i prowadzi do zdjęcia parkowania.
+
+**Testy:** pełny przebieg 1064 testów (shared 172, core 345 z regułą blokady, simulator 54, db 136, api 357 z blokadą i odblokowaniem w przejeździe oraz zgodnością limitu potwierdzenia), lint i typecheck przechodzą.
+
+**Scenariusz demo**
+1. Panel → Mapa floty, wolna hulajnoga → „Zablokuj” → okno „Co się stanie” → „Zablokuj” → przycisk „Wysyłanie…” do potwierdzenia, wiersz „zablokuj, potwierdzono” w komunikatach.
+2. Aplikacja: hulajnoga → „Odblokuj bez przesuwania” → arkusz ze stawkami → „Odblokuj”.
+3. Panel: ta sama hulajnoga w przejeździe → „Zablokuj” z powodem i „Zakończ zdalnie”.
+4. Aplikacja: „Pomoc i zgłoszenie” → „Zgłoś problem z hulajnogą” → formularz z ostrzeżeniem → „Wróć do przejazdu”.
+5. Aplikacja: „Zakończ” poza strefą → panel odmowy; w strefie → arkusz z kosztem → „Zakończ przejazd”.
+
+**Następny krok:** grupa 14 według planu iteracji 9.
