@@ -32,7 +32,12 @@ export function Drawer({ labelledBy, className, initialFocus, onClose, children 
     const dialog = ref.current;
     if (!dialog) return;
     let pressedOutside = false;
-    const onDialogClose = () => close.current();
+    // Zdarzenie `close` przychodzi z kolejki zadań, nie od razu. W trybie ścisłym Reacta (development) efekt
+    // jest sprzątany i uruchamiany ponownie: zdarzenie z `close()` w sprzątaniu dociera po ponownym `showModal()`
+    // i zamknęłoby właśnie otwartą szufladę. Otwarte okno w chwili zdarzenia znaczy, że zamknięcie jest nieaktualne.
+    const onDialogClose = () => {
+      if (!dialog.open) close.current();
+    };
     // Kliknięcie w zasłonę trafia w sam `<dialog>` (treść wypełnia go w całości); zaznaczanie tekstu, które
     // kończy się poza szufladą, nie zamyka jej.
     const onPointerDown = (event: PointerEvent) => {

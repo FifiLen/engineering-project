@@ -3029,7 +3029,12 @@ Krok 6 planu, grupa 15: ustalenia ICK U10–U15 i U18 (średnie), decyzja w [ADR
 - **Niesprawdzone w przeglądarce:**
   - Ekran przejazdu bez połączenia (wymaga przejazdu z brokerem MQTT).
   - Duży tekst i ograniczenie ruchu w symulatorze iOS.
-  - Część panelu (szuflady, komunikaty zadań, pigułka połączenia), bo wymaga sesji operatora. Pokrywają ją typecheck, lint i testy.
+- **Przeglądarka, panel** (`api-history` i `web-reports`, sesja operatora założona w bazie `hulajnogi_history` i unieważniona po sprawdzeniu):
+  - Szuflada filtrów floty jest modalna, fokus zostaje w środku po 40 naciśnięciach Tab, Escape i kliknięcie w zasłonę ją zamykają, a fokus wraca na „Filtry”.
+  - Pigułki „Wariant” i „Status” w formularzu hulajnogi to `radiogroup` z jednym elementem w kolejności Tab; strzałki zmieniają wybór z zawijaniem.
+  - Eksport raportu „Przychody” (XLSX) z zamkniętym oknem daje w rogu „Raport gotowy” z „Pobierz” i „Pokaż w historii”. Przy otwartym oknie wynik pokazuje tylko okno.
+  - Pulpit: „Na żywo”, po zatrzymaniu API „Rozłączono, ponawiam…”, po ponownym starcie znowu „Na żywo”.
+  - **Znaleziony błąd:** w trybie development szuflada nie otwierała się wcale. Tryb ścisły Reacta sprząta i powtarza efekt, a zdarzenie `close` z `dialog.close()` w sprzątaniu przychodzi z kolejki dopiero po ponownym `showModal()` i zamykało szufladę. `Drawer` pomija teraz zdarzenie `close`, gdy okno jest otwarte. Build produkcyjny tego nie miał (efekt bez powtórzenia), więc testy i przegląd zmian tego nie wykryły.
 - **Testy:** nowe w `apps/web/test/quality.test.ts`: brak `accessibilityState` w aplikacji, nazwa każdego wskaźnika ładowania, logika stanu połączenia. Pełny przebieg 1074 testów (shared 172, core 345, simulator 54, db 136, api 358, web 9). Lint i typecheck przechodzą.
 
 **Scenariusz demo**
