@@ -4,11 +4,15 @@
  * Wspólny formularz zasobu (ADR 0031, makieta wzorzec-formularz): walidacja tym samym schematem Zod co API,
  * błędy przy polach, konflikt wersji z porównaniem i wczytaniem aktualnej wersji, operacja nieodwracalna
  * w osobnej karcie z potwierdzeniem.
+ *
+ * Poprawki jakości (ICK U5, U17; ADR 0087): strażnik niezapisanych zmian z listą pól „było → jest” i „Zapisz
+ * i przejdź”; po nieudanym zapisie podsumowanie błędów z odnośnikami do pól nad formularzem i fokus na pierwszym
+ * polu z błędem (makiety `35-poprawki-jakosci/panel-niezapisane-zmiany` i `panel-formularz-bledy`).
  */
 import type { RemovalResult, ResourceDefinition } from '@hulajnogi/shared';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { api, ApiRequestError, errorMessage } from '../../lib/api';
 import { t } from '../../lib/i18n';
@@ -18,6 +22,7 @@ import { MediaFieldInput } from './content/media-dialogs';
 import { HistoryCard } from './history-card';
 import { AlertIcon } from './icons';
 import { fieldLabel, valueLabel } from './labels';
+import { useUnsavedChanges, type ChangedField } from './unsaved-changes';
 
 export interface FormFieldSpec {
   name: string;
@@ -88,6 +93,22 @@ function issueMessage(issue: {
   return t.has(`validation.${issue.code}`) ? t.dynamic(`validation.${issue.code}`) : t('validation.invalid');
 }
 
+/** Fokus na polu formularza; grupa przycisków (`chips`) i pole grafiki dostają fokus na pierwszym przycisku. */
+function focusField(name: string): void {
+  const element = document.getElementById(`field-${name}`);
+  if (!element) return;
+  const target =
+    element instanceof HTMLInputElement ||
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLSelectElement
+      ? element
+      : (element.querySelector<HTMLElement>('button:not([disabled]), input:not([disabled])') ?? element);
+  target.focus();
+}
+
+/** Komunikat błędu w podsumowaniu: po nazwie pola z małej litery („Kod: nieprawidłowy format”). */
+const lowerFirst = (text: string) => text.charAt(0).toLocaleLowerCase('pl') + text.slice(1);
+
 function issuesToErrors(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; code: string }>): Errors {
   const errors: Errors = {};
   for (const issue of issues) {
@@ -114,6 +135,9 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  /** Kolejne nieudane zapisy: fokus przechodzi na pierwsze pole z błędem po wyrenderowaniu błędów. */
+  const [focusRequest, setFocusRequest] = useState(0);
+  const summaryRef = useRef<HTMLDivElement>(null);
 
   const load = (target: string) =>
     api<T>(`/admin/${resource.name}/${target}`).then((r) => {
@@ -135,8 +159,32 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
     ? fields.filter((f) => !f.createOnly && values[f.name] !== original[f.name]).map((f) => f.name)
     : fields.map((f) => f.name);
 
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const options = (spec: FormFieldSpec) =>
+    (record ? spec.options : (spec.createOptions ?? spec.options)) ??
+    (resource.fields[spec.name]?.values ?? []).map((v) => ({ value: v, label: valueLabel(resource, spec.name, v) }));
+  const display = (spec: FormFieldSpec, value: string | boolean | undefined): string => {
+    if (spec.kind === 'toggle') return valueLabel(resource, spec.name, value === true);
+    if (value === undefined || value === '') return '';
+    if (spec.kind === 'media') return t('form.unsaved.media');
+    if (spec.kind === 'select' || spec.kind === 'chips')
+      return options(spec).find((o) => o.value === value)?.label ?? String(value);
+    return String(value);
+  };
+  // „Brudne” pola: różne od wczytanej wersji (przy tworzeniu od wartości domyślnych), więc cofnięcie wartości zdejmuje
+  // ostrzeżenie. Bez uprawnienia do zapisu formularz jest tylko do odczytu i nic nie pilnuje.
+  const base = original ?? defaults;
+  const unsaved: ChangedField[] = canWrite
+    ? fields
+        .filter((f) => !(record && f.createOnly) && (values[f.name] ?? '') !== (base[f.name] ?? ''))
+        .map((f) => ({
+          label: fieldLabel(resource, f.name),
+          before: display(f, base[f.name]),
+          after: display(f, values[f.name]),
+        }))
+    : [];
+
+  /** Zapis formularza; `true`, gdy się udał (także „Zapisz i przejdź” w oknie niezapisanych zmian). */
+  const save = async (redirectAfterCreate: boolean): Promise<boolean> => {
     setFormError(null);
     setNotice(null);
     const payload = record
@@ -144,10 +192,12 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
       : toPayload(fields, values, changed);
     const schema = (record ? resource.updateSchema : resource.createSchema) as z.ZodType | undefined;
     const check = schema?.safeParse(payload);
-    if (check && !check.success) {
-      setErrors(issuesToErrors(check.error.issues));
-      return;
-    }
+    const invalid = (next: Errors) => {
+      setErrors(next);
+      setFocusRequest((n) => n + 1);
+      return false;
+    };
+    if (check && !check.success) return invalid(issuesToErrors(check.error.issues));
     setErrors({});
     setSaving(true);
     try {
@@ -156,26 +206,53 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
         json: check?.data ?? payload,
       });
       if (!record) {
-        router.replace(`${basePath}/${saved.id}`);
-        return;
+        // Po utworzeniu formularz przechodzi do rekordu; z okna niezapisanych zmian pod wybrany adres, więc wartości
+        // wracają do domyślnych, żeby strażnik nie pytał drugi raz.
+        if (redirectAfterCreate) router.replace(`${basePath}/${saved.id}`);
+        else setValues(defaults);
+        return true;
       }
       await load(saved.id);
       setNotice(t('form.saved'));
+      return true;
     } catch (error) {
       if (error instanceof ApiRequestError && error.code === 'VALIDATION_ERROR' && Array.isArray(error.details)) {
-        setErrors(issuesToErrors(error.details));
+        return invalid(issuesToErrors(error.details));
       } else if (error instanceof ApiRequestError && error.code === 'ALREADY_EXISTS') {
         const field = (error.details as { field?: string } | undefined)?.field ?? '';
-        setErrors({ [field]: t('error.ALREADY_EXISTS') });
+        // Błąd z API trafia pod pole, gdy API podało `details.field`; inaczej zostaje sam baner.
+        if (fields.some((f) => f.name === field)) return invalid({ [field]: t('error.ALREADY_EXISTS') });
+        setFormError(errorMessage(error));
       } else if (error instanceof ApiRequestError && error.code === 'CONFLICT' && record) {
         setConflict(await api<T>(`/admin/${resource.name}/${record.id}`));
       } else {
         setFormError(errorMessage(error));
       }
+      return false;
     } finally {
       setSaving(false);
     }
   };
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void save(true);
+  };
+
+  const { dialog: unsavedDialog } = useUnsavedChanges({
+    changes: unsaved,
+    subject: record ? recordLabel(record) : undefined,
+    onSave: () => save(false),
+  });
+
+  // Fokus na pierwszym polu z błędem w kolejności pól (WCAG 3.3.1, 2.4.3); podsumowanie czyta czytnik z fokusu.
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    const first = fields.find((f) => errors[f.name]);
+    if (first) focusField(first.name);
+    else summaryRef.current?.focus();
+    // Tylko po nowym nieudanym zapisie, nie przy każdej zmianie błędów.
+  }, [focusRequest]);
 
   const remove = async () => {
     setConfirmRemove(false);
@@ -208,9 +285,6 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
       </div>
     );
 
-  const options = (spec: FormFieldSpec) =>
-    (record ? spec.options : (spec.createOptions ?? spec.options)) ??
-    (resource.fields[spec.name]?.values ?? []).map((v) => ({ value: v, label: valueLabel(resource, spec.name, v) }));
   const set = (name: string, value: string | boolean) => setValues((v) => ({ ...v, [name]: value }));
   const diff =
     conflict && original
@@ -218,7 +292,7 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
       : [];
 
   return (
-    <form onSubmit={(e) => void submit(e)} noValidate>
+    <form onSubmit={submit} noValidate>
       <div className="page-head">
         <div>
           <nav className="crumbs" aria-label={t('form.backToList')}>
@@ -276,6 +350,12 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
           </div>
         </div>
       )}
+      <ErrorSummary
+        ref={summaryRef}
+        errors={fields
+          .filter((f) => errors[f.name])
+          .map((f) => ({ name: f.name, label: fieldLabel(resource, f.name), message: errors[f.name]! }))}
+      />
       {formError && (
         <div className="banner danger" role="alert" style={{ marginTop: 16 }}>
           <AlertIcon />
@@ -363,6 +443,7 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
                 )}
                 {spec.kind === 'chips' && (
                   <div
+                    id={inputId}
                     className="seg"
                     role="radiogroup"
                     aria-labelledby={`${inputId}-label`}
@@ -397,6 +478,7 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
                 )}
                 {error && (
                   <span className="err" id={`${inputId}-error`}>
+                    <AlertIcon size={13} />
                     {error}
                   </span>
                 )}
@@ -442,6 +524,47 @@ export function ResourceForm<T extends { id: string; version: number }>(props: R
         onConfirm={() => void remove()}
         onClose={() => setConfirmRemove(false)}
       />
+      {unsavedDialog}
     </form>
+  );
+}
+
+/**
+ * Podsumowanie błędów nad formularzem (ICK U17): liczba pól i odnośniki w kolejności pól; odnośnik przenosi fokus do
+ * pola. Bez `role="alert"`: komunikat czyta czytnik z fokusu na polu, a podwójne ogłoszenie przeszkadza.
+ */
+export function ErrorSummary({
+  errors,
+  ref,
+}: {
+  errors: ReadonlyArray<{ name: string; label: string; message: string }>;
+  ref?: React.Ref<HTMLDivElement>;
+}) {
+  if (errors.length === 0) return null;
+  return (
+    <div ref={ref} className="error-summary" role="group" aria-labelledby="error-summary-title" tabIndex={-1}>
+      <span className="ic" aria-hidden="true">
+        <AlertIcon size={16} />
+      </span>
+      <div>
+        <b id="error-summary-title">{t('form.errorSummary', { count: errors.length })}</b>
+        <ul>
+          {errors.map((error) => (
+            <li key={error.name}>
+              <a
+                href={`#field-${error.name}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  focusField(error.name);
+                }}
+              >
+                {error.label}
+              </a>
+              : {lowerFirst(error.message)}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

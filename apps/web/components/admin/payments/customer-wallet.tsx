@@ -388,13 +388,18 @@ export function AdjustmentDialog({
               placeholder={t('wallet.adjust.placeholder')}
               aria-label={t('wallet.adjust.amount')}
               aria-invalid={raw !== '' && !valid}
+              aria-describedby={raw !== '' && !valid ? 'adjust-amount-error' : undefined}
               autoFocus
               onChange={(e) => setRaw(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
             />
             <span className="suf">{t('tariffs.suffix.money')}</span>
           </span>
-          {raw !== '' && !valid && <span className="err">{t('wallet.adjust.invalidAmount')}</span>}
+          {raw !== '' && !valid && (
+            <span className="err" id="adjust-amount-error">
+              {t('wallet.adjust.invalidAmount')}
+            </span>
+          )}
         </div>
         <div className="prev">
           <span className="r">
@@ -439,6 +444,8 @@ export function AdjustmentDialog({
           value={note}
           maxLength={500}
           required={noteRequired}
+          // Błąd zapisu (np. brak wymaganej notatki) jest czytany razem z polem (ICK U17).
+          aria-describedby={error ? 'adjust-error' : undefined}
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
@@ -474,7 +481,7 @@ export function AdjustmentDialog({
       </div>
 
       {error && (
-        <div className="banner danger" role="alert">
+        <div className="banner danger" role="alert" id="adjust-error">
           <AlertIcon size={16} />
           <span>{error}</span>
         </div>

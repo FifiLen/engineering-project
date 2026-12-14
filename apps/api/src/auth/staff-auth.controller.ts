@@ -3,10 +3,12 @@ import {
   invitationInspectSchema,
   STAFF_REFRESH_COOKIE,
   staffLoginSchema,
+  staffReauthSchema,
   totpVerifySchema,
   type InvitationAccept,
   type InvitationInspect,
   type StaffLogin,
+  type StaffReauth,
   type StaffSession,
   type TotpVerify,
 } from '@hulajnogi/shared';
@@ -74,6 +76,35 @@ export class StaffAuthController {
     }
   }
 
+  // Publiczny, bo po wygaśnięciu sesji token dostępu i ciasteczko już nie działają; tożsamość potwierdzają hasło
+  // i kod TOTP jak przy logowaniu (ten sam limit żądań i blokada po 5 próbach).
+  @Public()
+  @Post('reauth')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Przedłużenie sesji z okna w panelu: hasło i kod TOTP w jednym żądaniu; nowa sesja w ciasteczku, stara zamknięta; `Origin` z listy CORS_ORIGINS',
+  })
+  async reauth(
+    @Body(new ZodPipe(staffReauthSchema)) body: StaffReauth,
+    @Req() request: FastifyRequest,
+    @Res({ passthrough: true }) reply: FastifyReply,
+  ): Promise<StaffSession> {
+    ensurePanelOrigin(request.headers.origin, this.config.CORS_ORIGINS);
+    return this.withCookie(
+      reply,
+      await this.auth.reauthenticate(
+        body.email,
+        body.password,
+        body.code,
+        body.remember,
+        request.cookies[STAFF_REFRESH_COOKIE],
+        userAgent(request),
+        request.ip,
+      ),
+    );
+  }
+
   @Public()
   @Post('logout')
   @HttpCode(204)
@@ -108,7 +139,7 @@ export class StaffAuthController {
   }
 
   private withCookie(reply: FastifyReply, session: StaffSessionWithRefresh): StaffSession {
-    const { refreshToken, refreshExpiresAt, ...rest } = session;
+    const { refreshToken, refreshExpiresAt } = session;
     reply.setCookie(STAFF_REFRESH_COOKIE, refreshToken, {
       httpOnly: true,
       sameSite: 'strict',
@@ -116,7 +147,14 @@ export class StaffAuthController {
       path: COOKIE_PATH,
       expires: refreshExpiresAt,
     });
-    return rest;
+    // Jawna lista pól: token odświeżający i rodzina sesji zostają po stronie serwera.
+    return {
+      accessToken: session.accessToken,
+      expiresInSeconds: session.expiresInSeconds,
+      staff: session.staff,
+      sessionExpiresAt: session.sessionExpiresAt,
+      remembered: session.remembered,
+    };
   }
 }
 

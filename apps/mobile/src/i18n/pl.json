@@ -51,7 +51,14 @@
     "age": "Potwierdzam, że mam ukończone {age} lat.",
     "terms": "Akceptuję Regulamin i Politykę prywatności.",
     "marketing": "Chcę dostawać informacje o promocjach.",
-    "submit": "Zakończ rejestrację"
+    "submit": "Zakończ rejestrację",
+    "leave": {
+      "title": "Przerwać rejestrację?",
+      "body": "Wpisane dane nie zostaną zapisane, a my wylogujemy Cię z numeru ",
+      "bodyEnd": ". Żeby wrócić, poprosisz o nowy kod SMS.",
+      "abandon": "Przerwij rejestrację",
+      "stay": "Dokończ rejestrację"
+    }
   },
   "rules": {
     "understood": "Rozumiem"
@@ -154,7 +161,19 @@
     "TICKET_RENTAL_REQUIRED": "Rozliczenie zgłosisz tylko z przejazdu.",
     "TICKET_TOO_MANY_PHOTOS": "Możesz dodać najwyżej 3 zdjęcia.",
     "DATA_EXPORT_LIMIT": "Nowy plik możesz zlecić raz na dobę.",
-    "DATA_EXPORT_IN_PROGRESS": "Plik jest już przygotowywany."
+    "DATA_EXPORT_IN_PROGRESS": "Plik jest już przygotowywany.",
+    "BAD_REQUEST": "Nie udało się wysłać danych. Spróbuj ponownie.",
+    "UNAUTHORIZED": "Sesja wygasła. Zaloguj się ponownie.",
+    "FORBIDDEN": "Nie masz dostępu do tej operacji.",
+    "CONFLICT": "Dane zmieniły się w międzyczasie. Odśwież ekran i spróbuj ponownie.",
+    "SESSION_REVOKED": "Sesja została zakończona. Zaloguj się ponownie.",
+    "USER_DELETED": "To konto zostało usunięte.",
+    "CONSENT_REQUIRED_FOR_ACCOUNT": "Tej zgody nie można wycofać: jest potrzebna do korzystania z konta.",
+    "DOCUMENT_NOT_PUBLISHED": "Ten dokument nie jest jeszcze dostępny.",
+    "FILE_ATTACHED": "Ten plik jest już dołączony.",
+    "FILE_SIGNATURE_INVALID": "Link do pliku jest nieprawidłowy. Otwórz go ponownie z aplikacji.",
+    "FILE_URL_EXPIRED": "Link do pliku wygasł. Otwórz go ponownie z aplikacji.",
+    "TICKET_RENTAL_MISMATCH": "Zgłoszenie dotyczy innego przejazdu."
   },
   "units": {
     "m": "{value} m",
@@ -298,7 +317,7 @@
       "close": "Zamknij komunikat"
     },
     "zonesChip": "Strefy",
-    "zonesLabel": "Pokaż legendę stref",
+    "zonesLabel": "Strefy, pokaż legendę",
     "legend": {
       "title": "Co oznaczają kolory",
       "back": "Wróć do mapy",
@@ -423,7 +442,9 @@
       }
     },
     "route": "Trasa",
-    "routeLabel": "Pokaż trasę pieszą do hulajnogi"
+    "routeLabel": "Pokaż trasę pieszą do hulajnogi",
+    "loadError": "Nie udało się wczytać hulajnogi #{number}",
+    "otherNumber": "Wpisz inny numer"
   },
   "ride": {
     "time": "Czas przejazdu",
@@ -1261,5 +1282,46 @@
     "failedLead": "Spróbuj ponownie. Nieudane zlecenie nie liczy się do limitu.",
     "expiredTitle": "Plik wygasł {date}",
     "expiredLead": "Plik był ważny {days} dni. Możesz przygotować nowy."
-  }
+  },
+  "screenTitles": {
+    "cennik": "Cennik",
+    "dane": "Twoje dane",
+    "dokument_slug": "Dokument",
+    "hulajnoga_number": "Hulajnoga",
+    "index": "Start",
+    "kod": "Kod SMS",
+    "lokalizacja": "Lokalizacja",
+    "mapa": "Mapa",
+    "numer": "Numer hulajnogi",
+    "paragon_id": "Paragon",
+    "platnosc_id": "Płatność",
+    "podsumowanie_id": "Podsumowanie przejazdu",
+    "pomoc": "Pomoc",
+    "portfel": "Portfel",
+    "portfel_doladowanie": "Doładowanie",
+    "portfel_karta": "Karta płatnicza",
+    "powiadomienia": "Powiadomienia",
+    "profil": "Profil",
+    "profil_dane": "Dane osobowe",
+    "profil_historia": "Historia przejazdów",
+    "profil_moje_dane": "Pobierz moje dane",
+    "profil_platnosci": "Metody płatności",
+    "profil_ustawienia": "Ustawienia",
+    "profil_usun": "Usuń konto",
+    "przejazd": "Przejazd",
+    "skan": "Skanuj kod QR",
+    "szukaj": "Szukaj",
+    "telefon": "Numer telefonu",
+    "witaj": "Witaj",
+    "zablokowane": "Konto zablokowane",
+    "zaleglosc_id": "Zaległa płatność",
+    "zasady": "Zasady jazdy",
+    "zdjecie_id": "Zdjęcie parkowania",
+    "zglos": "Zgłoś problem",
+    "zglos_wyslane": "Zgłoszenie wysłane",
+    "zgloszenia": "Moje zgłoszenia",
+    "zgloszenie_id": "Zgłoszenie",
+    "zgody": "Zmiany w dokumentach"
+  },
+  "screenTitleTemplate": "{title} · {brand}"
 }

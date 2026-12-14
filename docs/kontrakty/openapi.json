@@ -213,6 +213,21 @@
         ]
       }
     },
+    "/admin/auth/reauth": {
+      "post": {
+        "operationId": "StaffAuthController_reauth",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Przedłużenie sesji z okna w panelu: hasło i kod TOTP w jednym żądaniu; nowa sesja w ciasteczku, stara zamknięta; `Origin` z listy CORS_ORIGINS",
+        "tags": [
+          "panel: logowanie"
+        ]
+      }
+    },
     "/admin/auth/refresh": {
       "post": {
         "operationId": "StaffAuthController_refresh",

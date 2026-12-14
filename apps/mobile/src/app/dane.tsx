@@ -1,16 +1,21 @@
 import type { MeResponse } from '@hulajnogi/shared';
-import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { Body, Button, Checkbox, ErrorBox, Field, Lead, Screen, Title, TopBar } from '../components/ui';
+import { Redirect, router, usePreventRemove, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { Text, View } from 'react-native';
+import { BottomSheet } from '../components/sheet';
+import { Body, Button, Checkbox, ErrorBox, Field, Lead, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';
-import { api, errorMessage } from '../lib/api';
+import { api, errorMessage, formatPhone } from '../lib/api';
 import { homeFor, useSession } from '../lib/session';
 
 /**
  * Dokończenie rejestracji (makieta konto-dane): imię, e-mail, wiek z obowiązującego cennika i zgoda
  * marketingowa. Regulamin i politykę klient zaakceptował na ekranie numeru; przy pierwszym logowaniu
  * nowego numeru akceptuje je tutaj.
+ *
+ * „Wstecz”, gest cofania iOS i przycisk wstecz Androida pytają „Przerwać rejestrację?” (ICK U5, makieta
+ * `35-poprawki-jakosci/mobile-dane-przerwac`): przerwanie wylogowuje, a powrót wymaga nowego kodu SMS, więc arkusz
+ * pokazuje się zawsze, także przy pustych polach.
  */
 export default function ProfileScreen() {
   const { me, setMe, termsAccepted, signOut } = useSession();
@@ -21,7 +26,27 @@ export default function ProfileScreen() {
   const [terms, setTerms] = useState(termsAccepted);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  /** Cel po zapisie albo przerwaniu: strażnik wyłącza się przed przejściem, inaczej zatrzymałby też `replace`. */
+  const [next, setNext] = useState<Href | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const theme = useTheme();
+
+  usePreventRemove(next === null && !leaving, () => setConfirmLeave(true));
+  useEffect(() => {
+    if (next) router.replace(next);
+  }, [next]);
+  // Przerwanie: najpierw wyłączony strażnik, potem wylogowanie i ekran powitalny.
+  useEffect(() => {
+    if (leaving) void signOut().then(() => router.replace('/witaj'));
+  }, [leaving, signOut]);
+
   if (!me) return <Redirect href="/witaj" />;
+
+  function abandon() {
+    setConfirmLeave(false);
+    setLeaving(true);
+  }
 
   async function submit() {
     setBusy(true);
@@ -37,8 +62,8 @@ export default function ProfileScreen() {
           acceptedVersionIds: me!.pendingDocuments.map((d) => d.versionId),
         },
       });
+      setNext(updated.nextStep === 'READY' ? '/zasady' : homeFor(updated));
       setMe(updated);
-      router.replace(updated.nextStep === 'READY' ? '/zasady' : homeFor(updated));
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -48,7 +73,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen footer={<Button label={t('profile.submit')} onPress={() => void submit()} busy={busy} disabled={!name.trim() || !age || !terms} />}>
-      <TopBar onBack={() => void signOut().then(() => router.replace('/witaj'))} step={{ current: 3, total: 3 }} />
+      <TopBar onBack={() => setConfirmLeave(true)} step={{ current: 3, total: 3 }} />
       <Title>{t('profile.title')}</Title>
       <Lead>{t('profile.lead')}</Lead>
       <View style={{ gap: 12, marginTop: 28 }}>
@@ -77,6 +102,20 @@ export default function ProfileScreen() {
         </Checkbox>
       </View>
       {error && <ErrorBox message={error} />}
+      <BottomSheet visible={confirmLeave} onClose={() => setConfirmLeave(false)}>
+        <Text accessibilityRole="header" style={{ fontSize: 22, fontWeight: '600', letterSpacing: -0.4, color: theme.ink }}>
+          {t('profile.leave.title')}
+        </Text>
+        <Text style={{ marginTop: 10, fontSize: 16, lineHeight: 24, color: theme.muted }}>
+          {t('profile.leave.body')}
+          <Text style={{ fontWeight: '500', color: theme.ink }}>{formatPhone(me.phone)}</Text>
+          {t('profile.leave.bodyEnd')}
+        </Text>
+        <View style={{ marginTop: 20, gap: 10 }}>
+          <Button kind="dark" label={t('profile.leave.abandon')} onPress={abandon} />
+          <Button kind="secondary" label={t('profile.leave.stay')} onPress={() => setConfirmLeave(false)} />
+        </View>
+      </BottomSheet>
     </Screen>
   );
 }

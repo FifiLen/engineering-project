@@ -32,10 +32,15 @@ export default function HistoryScreen() {
   const [error, setError] = useState<string | null>(null);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/profil'));
 
-  useEffect(() => {
+  const load = () =>
     api<RentalHistoryItem[]>('/rentals?limit=100')
-      .then(setItems)
+      .then((list) => {
+        setError(null);
+        setItems(list);
+      })
       .catch((e: unknown) => setError(errorMessage(e)));
+  useEffect(() => {
+    void load();
   }, []);
 
   if (items && !items.length) {
@@ -65,7 +70,7 @@ export default function HistoryScreen() {
   let lastMonth = '';
   return (
     <PageScreen title={t('history.title')} onBack={back}>
-      {error && <ErrorBox message={error} />}
+      {error && <ErrorBox message={error} onRetry={load} />}
       {!items && !error && <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />}
       <View>
         {items?.map((item) => {

@@ -352,6 +352,76 @@ describe.skipIf(!adminUrl)('API: logowanie klientów i operatorów, strażnik up
       await pool.query(`UPDATE staff SET failed_logins = 0 WHERE id = $1`, [id]);
     });
 
+    it('przedłużenie sesji hasłem i kodem: nowa sesja na pełny okres, stara zamknięta, wpis w dzienniku (ADR 0080, U16)', async () => {
+      const id = await staffId(email);
+      const freshStep = () => pool.query(`UPDATE staff SET totp_last_step = NULL WHERE id = $1`, [id]);
+      await freshStep();
+      const login = await app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email, password, remember: true } });
+      const first = await app.inject({
+        method: 'POST',
+        url: '/admin/auth/totp',
+        payload: { mfaToken: login.json<shared.StaffLoginStep>().mfaToken, code: totpCode(secret, step()) },
+      });
+      const session = first.json<shared.StaffSession>();
+      // Panel zna koniec sesji (token odświeżający), a nie tylko 15 min tokenu dostępu.
+      expect(session.remembered).toBe(true);
+      expect(Date.parse(session.sessionExpiresAt) - Date.now()).toBeGreaterThan(6 * 24 * 3600_000);
+      const cookie = cookieOf(first)!;
+      await freshStep();
+
+      const reauth = (payload: Record<string, unknown>, origin: string | null = PANEL) =>
+        app.inject({
+          method: 'POST',
+          url: '/admin/auth/reauth',
+          headers: origin ? { origin } : {},
+          cookies: { [cookie.name]: cookie.value },
+          payload: { email, password, code: totpCode(secret, step()), remember: true, ...payload },
+        });
+      expect((await reauth({}, null)).json()).toMatchObject({ code: 'ORIGIN_NOT_ALLOWED' });
+      expect((await reauth({ password: 'złe-hasło-123' })).json()).toMatchObject({ code: 'INVALID_CREDENTIALS' });
+
+      const extended = await reauth({});
+      expect(extended.statusCode).toBe(200);
+      const next = extended.json<shared.StaffSession>();
+      expect(next).toMatchObject({ remembered: true, staff: { email } });
+      expect(next).not.toHaveProperty('refreshToken');
+      expect(next).not.toHaveProperty('familyId');
+      expect(cookieOf(extended)!.value).not.toBe(cookie.value);
+
+      // Stara rodzina sesji jest zamknięta: jej token dostępu i ciasteczko przestają działać, nowe działają.
+      expect((await asStaff(app, session.accessToken)({ method: 'GET', url: '/admin/auth/me' })).json()).toMatchObject({
+        code: 'SESSION_REVOKED',
+      });
+      const oldRefresh = await app.inject({ method: 'POST', url: '/admin/auth/refresh', headers: { origin: PANEL }, cookies: { [cookie.name]: cookie.value } });
+      expect(oldRefresh.statusCode).toBe(401);
+      expect((await asStaff(app, next.accessToken)({ method: 'GET', url: '/admin/auth/me' })).statusCode).toBe(200);
+
+      const families = await pool.query<{ family_id: string; revoked: boolean }>(
+        `SELECT DISTINCT family_id, bool_and(revoked_at IS NOT NULL) OVER (PARTITION BY family_id) AS revoked
+           FROM staff_sessions WHERE staff_id = $1`,
+        [id],
+      );
+      const entry = await pool.query<{ action: string; data: { previousSessionId: string; sessionId: string } }>(
+        `SELECT action, data FROM audit_log WHERE entity_id = $1 ORDER BY id DESC LIMIT 1`,
+        [id],
+      );
+      expect(entry.rows[0]!.action).toBe('staff.session_extended');
+      const { previousSessionId, sessionId } = entry.rows[0]!.data;
+      expect(families.rows.find((f) => f.family_id === previousSessionId)?.revoked).toBe(true);
+      expect(families.rows.find((f) => f.family_id === sessionId)?.revoked).toBe(false);
+
+      // Po wygaśnięciu przeglądarka nie ma ciasteczka: przedłużenie działa jak logowanie, bez starej rodziny.
+      await freshStep();
+      const withoutCookie = await app.inject({
+        method: 'POST',
+        url: '/admin/auth/reauth',
+        headers: { origin: PANEL },
+        payload: { email, password, code: totpCode(secret, step()), remember: false },
+      });
+      expect(withoutCookie.json()).toMatchObject({ remembered: false });
+      await pool.query(`UPDATE staff SET failed_logins = 0 WHERE id = $1`, [id]);
+    });
+
     it('po 5 nieudanych próbach logowanie jest wstrzymane; nieistniejące konto daje ten sam błąd', async () => {
       const attempt = (pwd: string, mail = email) =>
         app.inject({ method: 'POST', url: '/admin/auth/login', payload: { email: mail, password: pwd } });

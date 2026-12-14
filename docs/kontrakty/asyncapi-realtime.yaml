@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Zdarzenia na żywo (Socket.IO)
-  version: 1.8.1
+  version: 1.9.0
   description: |
     Kontrakt zdarzeń Socket.IO między backendem a panelem operatora i aplikacją (ADR 0012).
     Operacje opisane z perspektywy backendu. Typy w kodzie: packages/shared/src/realtime.ts.
@@ -62,6 +62,9 @@ info:
     * 1.8.1 (iteracja 9, S11): rentals.changed bez users.read ma userName i userPhone równe null, jak
       GET /admin/rentals; pełny wiersz idzie do wewnętrznego pokoju rentals:customer-data, do którego gniazdo
       z users.read dołącza przy rentals.subscribe. Kształt ładunku bez zmian.
+    * 1.9.0 (iteracja 9, ICK U16): powód session_extended w session.ended. Operator przedłużył sesję hasłem
+      i kodem TOTP (POST /admin/auth/reauth); stara rodzina sesji jest zamknięta, a nowy token odświeżający jest
+      już w ciasteczku, więc panel odświeża token i łączy się ponownie zamiast wracać do logowania.
 
 servers:
   lokalny:
@@ -376,7 +379,8 @@ components:
         properties:
           reason:
             type: string
-            enum: [token_expired, permissions_changed, session_revoked, account_inactive, account_blocked]
+            enum:
+              [token_expired, permissions_changed, session_revoked, account_inactive, account_blocked, session_extended]
             description: |
               * token_expired: minął exp tokenu dostępu; klient odświeża token i łączy się ponownie.
               * permissions_changed: zmiana ról operatora albo odebrane uprawnienie roli; po ponownym połączeniu
@@ -385,6 +389,8 @@ components:
                 albo ponowne użycie tokenu odświeżającego.
               * account_inactive: dezaktywacja operatora.
               * account_blocked: blokada klienta.
+              * session_extended: przedłużenie sesji z okna w panelu (od 1.9.0); klient odświeża token z nowego
+                ciasteczka i łączy się ponownie.
       examples:
         - name: wygasły token
           payload:

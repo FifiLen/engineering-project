@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SessionExpiry } from '../../../components/admin/session-expiry';
 import { Sidebar } from '../../../components/admin/sidebar';
 import { t } from '../../../lib/i18n';
 import { SessionProvider } from '../../../lib/session';
@@ -15,7 +16,11 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
     >
       <div className="admin">
         <Sidebar />
-        {children}
+        {/* Pasek „Sesja wygaśnie” nad treścią każdej strony i okno przedłużenia sesji (ICK U16). */}
+        <div className="admin-body">
+          <SessionExpiry />
+          {children}
+        </div>
       </div>
     </SessionProvider>
   );

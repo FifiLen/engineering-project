@@ -49,6 +49,7 @@ import {
   useContentHistory,
 } from './content-common';
 import { MediaPicker } from './media-dialogs';
+import { useUnsavedChanges } from '../unsaved-changes';
 import { MarkdownField } from './md-editor';
 
 /** Grafika w edytorze: opis z biblioteki (nazwa i rozmiar, gdy znane). */
@@ -249,6 +250,11 @@ export function SectionEditor({ sectionKey }: { sectionKey: string }) {
     }
     return issues;
   }, [def, header, items]);
+
+  // Strażnik niezapisanych zmian (ICK U5): odnośniki panelu i przeładowanie strony przy zmianach w sekcji.
+  const { dialog: unsavedDialog } = useUnsavedChanges({
+    changes: canWrite && section !== null && snapshot(header, items) !== baseline,
+  });
 
   if (!known || !def) return <Banner kind="danger">{t('content.editor.unknownSection', { key: sectionKey })}</Banner>;
   if (!section)
@@ -634,6 +640,7 @@ export function SectionEditor({ sectionKey }: { sectionKey: string }) {
         onConfirm={discard}
         onClose={() => setConfirmDiscard(false)}
       />
+      {unsavedDialog}
     </>
   );
 

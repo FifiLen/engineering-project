@@ -113,13 +113,14 @@ export function RefundDialog({ rental, ticketId = null, onClose, onRefunded }: R
                 placeholder={t('wallet.adjust.placeholder')}
                 aria-label={t('rentals.refund.amount')}
                 aria-invalid={raw !== '' && !valid}
+                aria-describedby="refund-amount-hint"
                 autoFocus
                 onChange={(e) => setRaw(e.target.value)}
               />
               <span className="suf">{t('tariffs.suffix.money')}</span>
             </span>
           )}
-          <span className={!whole && raw !== '' && !valid ? 'err' : 'hint'}>
+          <span className={!whole && raw !== '' && !valid ? 'err' : 'hint'} id="refund-amount-hint">
             {t('rentals.refund.max', {
               max: formatPln(refundable),
               paid: formatPln(settlement.paidAmount),
@@ -173,6 +174,8 @@ export function RefundDialog({ rental, ticketId = null, onClose, onRefunded }: R
           value={note}
           maxLength={500}
           required={noteRequired}
+          // Błąd zapisu (np. kwota ponad limit albo brak wymaganej notatki) jest czytany razem z polem (ICK U17).
+          aria-describedby={error ? 'refund-error' : undefined}
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
@@ -208,7 +211,7 @@ export function RefundDialog({ rental, ticketId = null, onClose, onRefunded }: R
       </div>
 
       {error && (
-        <div className="banner danger" role="alert">
+        <div className="banner danger" role="alert" id="refund-error">
           <AlertIcon size={16} />
           <span>{error}</span>
         </div>

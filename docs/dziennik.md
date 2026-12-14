@@ -2916,3 +2916,55 @@ Krok 6 planu, grupa 13: ustalenia ICK U2, U3, U4 (wysokie) i U8 (średnie), decy
 5. Aplikacja: „Zakończ” poza strefą → panel odmowy; w strefie → arkusz z kosztem → „Zakończ przejazd”.
 
 **Następny krok:** grupa 14 według planu iteracji 9.
+
+## Iteracja 9: grupa 14 poprawek, niezapisane zmiany, koniec sesji, błędy i tytuły (14 grudnia 2026)
+
+Krok 6 planu, grupa 14: ustalenia ICK U5, U6, U7 (wysokie), U16, U17 (średnie), U23 i U26 (niskie), decyzja w [ADR 0087](adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md), makiety `35-poprawki-jakosci/panel-niezapisane-zmiany`, `panel-sesja-ostrzezenie`, `panel-sesja-przedluz`, `panel-formularz-bledy`, `mobile-dane-przerwac` i `mobile-blad-ponow`.
+
+**Co powstało**
+- **Niezapisane zmiany w panelu (U5):**
+  - Hak `useUnsavedChanges` (`components/admin/unsaved-changes.tsx`) przechwytuje kliknięcia odnośników (faza przechwytywania na `window`), zamknięcie karty (`beforeunload`) i działania na stronie (`guard`).
+  - Okno „Niezapisane zmiany” (`role="alertdialog"`) wylicza zmienione pola jako „przed → po”. Przyciski: „Odrzuć zmiany”, „Zostań” (fokus startowy) i „Zapisz i przejdź”, gdy ekran umie zapisać bez dodatkowego okna.
+  - Hak działa w `ResourceForm` (wszystkie formularze zasobów, porównanie z rekordem albo wartościami domyślnymi, tylko z prawem zapisu), w edytorze stref (zamiast `window.confirm`), w sekcjach treści i w szablonach powiadomień (zamiast własnego okna).
+- **Przerwanie rejestracji w aplikacji (U5):** „Wstecz”, gest cofania i przycisk wstecz Androida na `/dane` otwierają arkusz „Przerwać rejestrację?” z numerem telefonu (`usePreventRemove`). „Przerwij rejestrację” wylogowuje i prowadzi na `/witaj`, „Dokończ rejestrację” zamyka arkusz.
+- **Tłumaczenia błędów (U6):**
+  - Test `apps/web/test/quality.test.ts` zbiera kody z `new DomainError(…)` w `apps/api` i `packages/core`, z błędów repozytoriów (`packages/db/src/repositories/errors.ts`) i kody HTTP Nesta. Każdy musi mieć `error.<kod>` (albo `reports.errors.<kod>`) w panelu.
+  - Aplikacja musi tłumaczyć kody z modułów klienta (przejazdy, płatności, zgłoszenia, konto, pliki, treści, eksport danych) i domyślne `BAD_REQUEST`, `UNAUTHORIZED`, `FORBIDDEN`, `CONFLICT`.
+  - Dopisane 32 tłumaczenia w panelu i 12 w aplikacji.
+- **Tytuły i język (U7):**
+  - Każda z 77 tras panelu eksportuje `metadata.title` z `meta.adminPages.<trasa>`, szablon „%s · panel [nazwa]”. Test sprawdza, że każda strona ma własny klucz.
+  - Wersja web aplikacji ma `app/+html.tsx` z `lang="pl"`, a tytuł karty ustawia `useDocumentTitle` w układzie z `screenTitles.<segmenty>` (test sprawdza 38 ekranów).
+- **Koniec sesji panelu (U16, ADR 0080):**
+  - Pasek 5 min przed końcem sesji z odliczaniem, „Przedłuż sesję” i „Ukryj do ostatniej minuty”. Czytnik ekranu dostaje komunikat przy 5:00, 1:00 i po wygaśnięciu (osobny region `role="alert"`, licznik z `aria-live="off"`).
+  - Okno „Przedłuż sesję” pyta o hasło i kod TOTP (e-mail tylko do odczytu). Po wygaśnięciu okno zostaje otwarte (Escape nie zamyka), żądania panelu czekają na ponowne zalogowanie i ponawiają się, więc niezapisana praca zostaje na ekranie. Drugie wyjście to „Zaloguj na innym koncie”.
+  - Nowy punkt `POST /admin/auth/reauth` (publiczny, ze sprawdzeniem `Origin` i limitem logowania) loguje hasłem i kodem w jednej transakcji, unieważnia poprzednią rodzinę sesji z ciasteczka (tylko tego samego operatora) i zapisuje `staff.session_extended` (zdarzenie bezpieczeństwa z migracji 0018). Działa też bez ciasteczka, bo to wygasa razem z sesją.
+  - Gniazda poprzedniej sesji dostają `session.ended` z nowym powodem `session_extended` (kontrakt Socket.IO 1.9.0), a inne karty tej przeglądarki odświeżają token przez `BroadcastChannel`.
+  - `StaffSession` ma `sessionExpiresAt` i `remembered` (OpenAPI zaktualizowane).
+- **Błędy w formularzach i ponowienie (U17):**
+  - `ResourceForm` po nieudanym zapisie pokazuje nad formularzem „Nie zapisano zmian. Popraw N pól:” z odnośnikami do pól i przenosi fokus na pierwsze błędne pole. `ALREADY_EXISTS` trafia pod pole tylko wtedy, gdy API wskazuje pole formularza.
+  - Okna korekty portfela i zwrotu łączą pola z tekstem błędu (`aria-describedby`).
+  - `ErrorBox` w aplikacji ma opcjonalne `onRetry`: przycisk „Spróbuj ponownie” 44 pt ze wskaźnikiem w trakcie. Używają go ekran hulajnogi, podsumowanie przejazdu, paragon, historia przejazdów i „Moje zgłoszenia”.
+  - Ekran hulajnogi po błędzie wczytania pokazuje numer z adresu i „Wróć do mapy”. `NOT_FOUND` nie ma ponowienia, tylko „Nie ma hulajnogi o numerze #…” i „Wpisz inny numer”.
+- **Etykiety stanów (U23):** oś czasu przejazdu pokazuje etykiety stanów zamiast wartości enum. Test sprawdza, że każda wartość pola wyboru w `ADMIN_RESOURCES` ma etykietę.
+- **Nazwa zgodna z tekstem (U26):** przyciski sklepów na stronie mają nazwę z widocznego tekstu („Pobierz z App Store”, ze spacją między elementami), a „Strefy” na mapie aplikacji ma nazwę „Strefy, pokaż legendę”.
+
+**Odstępstwa od makiet i zakresu**
+- **Kolor „po” w różnicy:** makieta `panel-niezapisane-zmiany` ma zieleń, której nie ma w palecie. Nowa wartość ma tło `accent-tint` i kolor `accent-text`.
+- **Strefy bez „Zapisz i przejdź”:** zapis strefy wymaga okna analizy wpływu, więc okno niezapisanych zmian ma tam tylko „Odrzuć” i „Zostań”.
+- **„Zaloguj na innym koncie”** po wygaśnięciu sesji nie ostrzega o niezapisanych zmianach (operator wybiera to świadomie w oknie, które już mówi o utracie sesji).
+- **Zakres haka:** formularze w oknach (zwrot, korekta portfela, zdalne zakończenie) go nie mają, bo zamknięcie okna jest jawnym anulowaniem.
+- **Portfel w aplikacji** nie ma ponowienia w `ErrorBox`, bo ten sam komunikat pokazuje błąd doładowania, którego ponowienie musi wywołać klient.
+- **Test etykiet** pomija wartości będące identyfikatorami (z kropką albo ukośnikiem, np. klucze sekcji `web.hero` i typy MIME).
+
+**Weryfikacja**
+- **Przeglądarka:** strona `/admin/logowanie` ma tytuł „Logowanie · panel [nazwa]”, a przyciski sklepów na stronie mają nazwę dostępną równą tekstowi („Pobierz z App Store”, „Pobierz z Google Play”). Okien panelu po zalogowaniu (niezapisane zmiany, pasek sesji, przedłużenie) nie sprawdziłem w przeglądarce, bo przeniesienie tokenu sesji do przeglądarki wymaga zgody autora. Ścieżkę API sprawdza test e2e.
+- **Testy:** pełny przebieg 1071 testów (shared 172, core 345, simulator 54, db 136, api 358 z przedłużeniem sesji, web 6: tłumaczenia błędów w obu klientach, etykiety wartości, tytuły panelu i aplikacji). Lint, typecheck i `pnpm api:openapi` przechodzą.
+
+**Scenariusz demo**
+1. Panel → Modele → dowolny model → zmiana nazwy → kliknięcie „Flota” w menu → okno „Niezapisane zmiany” z różnicą → „Zapisz i przejdź”.
+2. Panel → nowy model z pustymi polami → „Zapisz” → podsumowanie „Nie zapisano zmian. Popraw 2 pola:” i fokus na pierwszym polu.
+3. Sesja z `expires_at` za 6 min (baza demo): pasek „Sesja wygaśnie za 4:59” → „Przedłuż sesję” → hasło i kod → pasek znika, w dzienniku audytu „Przedłużenie sesji”.
+4. Aplikacja: rejestracja nowego numeru → `/dane` → „Wstecz” → arkusz „Przerwać rejestrację?”.
+5. Aplikacja z wyłączonym API: hulajnoga → „Nie udało się wczytać hulajnogi #0027” → włączenie API → „Spróbuj ponownie”.
+
+**Następny krok:** grupa 15 według planu iteracji 9.

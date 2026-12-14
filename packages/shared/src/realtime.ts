@@ -49,9 +49,11 @@ export const sessionRoom = (familyId: string): string => `session:${familyId}`;
  * - `permissions_changed`: zmiana ról operatora; po ponownym połączeniu pokoje subskrybuje się od nowa;
  * - `session_revoked`: wylogowanie, „Unieważnij sesje” albo ponowne użycie tokenu odświeżającego;
  * - `account_inactive`: dezaktywacja operatora;
- * - `account_blocked`: blokada klienta.
+ * - `account_blocked`: blokada klienta;
+ * - `session_extended`: operator przedłużył sesję hasłem i kodem TOTP (ADR 0080, ICK U16); stara rodzina sesji jest
+ *   zamknięta, a nowy token odświeżający jest już w ciasteczku, więc klient odświeża token i łączy się ponownie.
  *
- * Po trzech ostatnich odświeżenie tokenu się nie uda, więc klient kończy sesję.
+ * Po `session_revoked`, `account_inactive` i `account_blocked` odświeżenie tokenu się nie uda, więc klient kończy sesję.
  */
 export const SESSION_END_REASONS = [
   'token_expired',
@@ -59,6 +61,7 @@ export const SESSION_END_REASONS = [
   'session_revoked',
   'account_inactive',
   'account_blocked',
+  'session_extended',
 ] as const;
 export type SessionEndReason = (typeof SESSION_END_REASONS)[number];
 

@@ -24,6 +24,7 @@ import { Banner } from '../access/common';
 import { ConfirmDialog } from '../confirm-dialog';
 import { AlertIcon, BrandMark, SearchIcon } from '../icons';
 import { CodeEditor } from './code-editor';
+import { useUnsavedChanges } from '../unsaved-changes';
 import { NotificationsTabs } from './notification-lists';
 
 type Values = Record<string, string | number | boolean>;
@@ -76,7 +77,6 @@ export function TemplatesPage() {
   const [listError, setListError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [dirty, setDirty] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -87,10 +87,14 @@ export function TemplatesPage() {
 
   const code = searchParams.get('kod');
   const selected = items?.find((i) => i.code === code) ?? items?.[0] ?? null;
+  // Strażnik niezapisanych zmian (ICK U5): wybór innego szablonu, odnośniki panelu i przeładowanie strony.
+  const { dialog: unsavedDialog, guard } = useUnsavedChanges({ changes: dirty, subject: selected?.code });
   const select = (next: string) => {
     if (next === selected?.code) return;
-    if (dirty) setPending(next);
-    else router.replace(`${pathname}?kod=${encodeURIComponent(next)}`, { scroll: false });
+    guard(() => {
+      setDirty(false);
+      router.replace(`${pathname}?kod=${encodeURIComponent(next)}`, { scroll: false });
+    }, next);
   };
   const q = search.trim().toLowerCase();
   const shown = (items ?? []).filter(
@@ -161,20 +165,7 @@ export function TemplatesPage() {
         )}
       </div>
 
-      <ConfirmDialog
-        open={pending !== null}
-        danger
-        title={t('notifications.discard.title')}
-        body={t('notifications.discard.body')}
-        action={t('notifications.discard.action')}
-        onConfirm={() => {
-          const next = pending;
-          setPending(null);
-          setDirty(false);
-          if (next) router.replace(`${pathname}?kod=${encodeURIComponent(next)}`, { scroll: false });
-        }}
-        onClose={() => setPending(null)}
-      />
+      {unsavedDialog}
     </>
   );
 }

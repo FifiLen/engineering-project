@@ -8,7 +8,8 @@
     "build": "node scripts/maplibre-worker.mjs && next build",
     "start": "next start --port ${WEB_PORT:-3000}",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint app components lib"
+    "lint": "eslint app components lib",
+    "test": "vitest run"
   },
   "dependencies": {
     "@hulajnogi/shared": "workspace:*",
@@ -27,6 +28,7 @@
     "@types/node": "^24.0.0",
     "@types/qrcode": "1.5.6",
     "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0"
+    "@types/react-dom": "^19.2.0",
+    "vitest": "^4.0.0"
   }
 }

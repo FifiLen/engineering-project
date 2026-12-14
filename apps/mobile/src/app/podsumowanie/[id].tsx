@@ -81,7 +81,14 @@ export default function SummaryScreen() {
     return (
       <View style={{ flex: 1, backgroundColor: theme.bg, padding: 24, paddingTop: insets.top + 24 }}>
         {error ? (
-          <ErrorBox message={error} />
+          // Ponowienie wraca do wskaźnika ładowania (ICK U17).
+          <ErrorBox
+            message={error}
+            onRetry={() => {
+              setError(null);
+              load();
+            }}
+          />
         ) : (
           <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
         )}

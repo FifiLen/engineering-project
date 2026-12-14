@@ -7683,3 +7683,247 @@ dialog.pr-dialog::backdrop {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Poprawki jakości, grupa 14 (makiety 35-poprawki-jakosci: panel-niezapisane-zmiany, panel-sesja-wygasa,
+   panel-sesja-przedluz, panel-formularz-bledy; ICK U5, U16, U17). */
+.admin-body {
+  flex-grow: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.session-bar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 28px 32px 0;
+  padding: 12px 12px 12px 16px;
+  border-radius: 16px;
+  background: var(--warning-tint);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.session-bar .ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--warning);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.session-bar .text {
+  flex-grow: 1;
+}
+.session-bar b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.session-bar .num {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.session-bar + .page-main {
+  padding-top: 16px;
+}
+dialog.confirm.unsaved {
+  max-width: 480px;
+  width: calc(100vw - 48px);
+  padding: 28px;
+  border-radius: 28px;
+}
+dialog.confirm.reauth {
+  max-width: 470px;
+  width: calc(100vw - 48px);
+  padding: 28px;
+  border-radius: 28px;
+}
+dialog.confirm.reauth form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+dialog.confirm .dlg-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+dialog.confirm.reauth .dlg-head {
+  margin-bottom: 0;
+}
+dialog.confirm .dlg-head h2 {
+  margin: 0 0 4px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+dialog.confirm .dlg-head p {
+  margin: 0;
+  line-height: 1.45;
+}
+.dlg-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.dlg-ic.warn {
+  background: var(--warning-tint);
+  color: var(--warning);
+}
+.dlg-ic.accent {
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.changes-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: var(--bg);
+  margin-bottom: 18px;
+}
+.changes-box .label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.changes {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  align-items: center;
+}
+.changes .change {
+  display: contents;
+}
+.changes dt {
+  color: var(--muted);
+  margin: 0;
+}
+.changes dd {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.diff-old,
+.diff-new {
+  border-radius: 6px;
+  padding: 1px 6px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.diff-old {
+  background: var(--danger-tint);
+  text-decoration: line-through;
+  text-decoration-color: var(--danger);
+}
+.diff-new {
+  background: var(--accent-tint);
+  text-decoration: none;
+}
+.unsaved-actions,
+.reauth-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.unsaved-actions .spacer,
+.reauth-actions .spacer {
+  flex-grow: 1;
+}
+.reauth-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--warning);
+}
+.reauth-left .num {
+  font-variant-numeric: tabular-nums;
+}
+dialog.confirm.reauth .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+dialog.confirm.reauth .input {
+  height: 46px;
+}
+.input.ro {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--line);
+}
+dialog.confirm.reauth .code-cell {
+  height: 52px;
+  border-radius: 14px;
+  font-size: 22px;
+}
+dialog.confirm.reauth .auth-error {
+  margin-top: 0;
+}
+.error-summary {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 16px;
+  background: var(--danger-tint);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.error-summary .ic {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--danger);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.error-summary b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.error-summary ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.error-summary li + li::before {
+  content: '·';
+  color: var(--muted);
+  margin: 0 10px 0 -12px;
+}
+.error-summary a {
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.input[aria-invalid='true']:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}

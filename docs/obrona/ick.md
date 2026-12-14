@@ -257,6 +257,27 @@ Na dwóch trasach aplikacji axe zgłosił też elementy nakładki deweloperskiej
   - „Zakończ” w strefie parkowania otwiera arkusz z czasem, dystansem, kosztem i strefą („Zakończ przejazd” / „Jedź dalej”).
   - Poza strefą od razu pojawia się panel „Tu nie zakończysz jazdy”.
 
+**Po poprawce (grupa 14, 14 grudnia 2026, [ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md); obejmuje też U16, U17, U23 i U26 z dalszych tabel):**
+- **U5:**
+  - Hak `useUnsavedChanges` z oknem „Niezapisane zmiany” (lista pól „przed → po”, „Zapisz i przejdź”) w `ResourceForm`, strefach, sekcjach treści i szablonach powiadomień, także przy zamknięciu karty.
+  - Na `/dane` arkusz „Przerwać rejestrację?” przy każdym cofnięciu.
+- **U6:** 44 brakujące tłumaczenia. Test `apps/web/test/quality.test.ts` zbiera kody `DomainError`, błędów repozytoriów i HTTP i sprawdza klucze `error.*` w obu klientach.
+- **U7:**
+  - Własny tytuł każdej z 77 tras panelu („Flota · panel [nazwa]”).
+  - W wersji web aplikacji `lang="pl"` i tytuł z nazwy ekranu (38 ekranów). Oba pilnuje test.
+- **U16:**
+  - Pasek 5 min przed końcem sesji z odliczaniem i komunikatami dla czytnika przy 5:00, 1:00 i po wygaśnięciu.
+  - Okno przedłużenia hasłem i kodem TOTP (`POST /admin/auth/reauth`).
+  - Po wygaśnięciu żądania czekają na ponowne zalogowanie, więc niezapisana praca zostaje.
+- **U17:**
+  - Podsumowanie błędów nad formularzem z odnośnikami i fokus na pierwszym błędnym polu.
+  - `aria-describedby` w oknach portfela i zwrotu.
+  - `ErrorBox` z „Spróbuj ponownie” na ekranach hulajnogi, podsumowania, paragonu, historii i zgłoszeń.
+- **U23:** etykiety stanów na osi czasu przejazdu. Test sprawdza etykietę każdej wartości pól wyboru zasobów.
+- **U26:**
+  - Przyciski sklepów mają nazwę równą tekstowi („Pobierz z App Store”), sprawdzone w przeglądarce.
+  - „Strefy” ma nazwę „Strefy, pokaż legendę”.
+
 ### Średnie
 
 | Nr | Ustalenie | Zasady | Dowód | Rekomendacja |

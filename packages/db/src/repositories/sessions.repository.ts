@@ -228,4 +228,13 @@ export class DrizzleStaffSessionRepository extends DrizzleSessionRepository {
   protected inherit(next: NewSession, previous: Record<string, unknown>): NewSession {
     return { ...next, remembered: next.remembered ?? previous.remembered === true };
   }
+
+  /** „Zapamiętaj to urządzenie” sesji (odpowiedź odświeżenia; panel przekazuje wybór przy przedłużeniu, ADR 0080). */
+  async remembered(id: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ remembered: staffSessions.remembered })
+      .from(staffSessions)
+      .where(eq(staffSessions.id, id));
+    return row?.remembered === true;
+  }
 }

@@ -17,6 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../i18n';
+import { Icon } from './icons';
 import { usePreferences } from '../lib/preferences';
 import { colors, radius, type Theme } from '../theme/tokens';
 
@@ -314,9 +315,30 @@ export function Body({ children, muted, style }: { children: ReactNode; muted?: 
   return <Text style={[styles.body, { color: muted ? theme.muted : theme.ink }, style]}>{children}</Text>;
 }
 
-/** Komunikat błędu na czerwonym tle (makieta konto-kod-proby). */
-export function ErrorBox({ title, message }: { title?: string; message: string }) {
+/**
+ * Komunikat błędu na czerwonym tle (makieta konto-kod-proby). `onRetry`: przycisk „Spróbuj ponownie” pod tekstem
+ * (ICK U17, makieta `35-poprawki-jakosci/mobile-blad-ponow`); w trakcie ponowienia pokazuje wskaźnik i jest zajęty.
+ */
+export function ErrorBox({
+  title,
+  message,
+  onRetry,
+}: {
+  title?: string;
+  message: string;
+  onRetry?: () => Promise<unknown> | void;
+}) {
   const theme = useTheme();
+  const [retrying, setRetrying] = useState(false);
+  const retry = async () => {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } finally {
+      setRetrying(false);
+    }
+  };
   return (
     <View accessibilityRole="alert" style={[styles.errorBox, { backgroundColor: theme.dangerTint }]}>
       <View style={[styles.errorDot, { borderColor: theme.danger }]}>
@@ -325,6 +347,22 @@ export function ErrorBox({ title, message }: { title?: string; message: string }
       <View style={styles.flex}>
         {title && <Text style={[styles.errorTitle, { color: theme.ink }]}>{title}</Text>}
         <Text style={[styles.body, { color: theme.ink }]}>{message}</Text>
+        {onRetry && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ busy: retrying, disabled: retrying }}
+            disabled={retrying}
+            onPress={() => void retry()}
+            style={[styles.retry, { backgroundColor: theme.surface }]}
+          >
+            {retrying ? (
+              <ActivityIndicator size="small" color={theme.ink} />
+            ) : (
+              <Icon name="retry" color={theme.ink} size={18} />
+            )}
+            <Text style={[styles.retryText, { color: theme.ink }]}>{t('common.retry')}</Text>
+          </Pressable>
+        )}
       </View>
     </View>
   );
@@ -380,6 +418,17 @@ export const styles = StyleSheet.create({
   errorDot: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   errorMark: { fontSize: 12, fontWeight: '800', lineHeight: 14 },
   errorTitle: { fontSize: 15, fontWeight: '600', lineHeight: 22 },
+  retry: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 18,
+    borderRadius: radius.pill,
+    marginTop: 12,
+  },
+  retryText: { fontSize: 15, fontWeight: '600' },
   badge: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginTop: 40 },
   group: { borderRadius: radius.list, overflow: 'hidden' },
 });

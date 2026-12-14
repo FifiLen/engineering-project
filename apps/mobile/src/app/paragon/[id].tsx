@@ -1,6 +1,6 @@
 import type { ReceiptView, RentalView } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { ActionButton, StatusCard } from '../../components/document';
 import { PageScreen } from '../../components/list';
@@ -32,18 +32,24 @@ export default function ReceiptScreen() {
   const pdf = useReceiptPdf(id);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/portfel'));
 
+  const load = useCallback(
+    () =>
+      api<ReceiptView>(`/me/receipts/${id}`)
+        .then((r) => {
+          setError(null);
+          setReceipt(r);
+          if (r.rentalId) {
+            api<RentalView>(`/rentals/${r.rentalId}`)
+              .then(setRental)
+              .catch(() => undefined);
+          }
+        })
+        .catch((e: unknown) => setError(errorMessage(e))),
+    [id],
+  );
   useEffect(() => {
-    api<ReceiptView>(`/me/receipts/${id}`)
-      .then((r) => {
-        setReceipt(r);
-        if (r.rentalId) {
-          api<RentalView>(`/rentals/${r.rentalId}`)
-            .then(setRental)
-            .catch(() => undefined);
-        }
-      })
-      .catch((e: unknown) => setError(errorMessage(e)));
-  }, [id]);
+    void load();
+  }, [load]);
 
   const dashed = (key: string) => (
     <View
@@ -87,7 +93,7 @@ export default function ReceiptScreen() {
     return (
       <PageScreen title={t('receipt.title')} onBack={back}>
         {error ? (
-          <ErrorBox message={error} />
+          <ErrorBox message={error} onRetry={load} />
         ) : (
           <ActivityIndicator style={{ marginTop: 40 }} color={theme.accentText} />
         )}

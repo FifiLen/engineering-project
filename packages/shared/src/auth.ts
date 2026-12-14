@@ -150,7 +150,27 @@ export interface StaffSession {
   accessToken: string;
   expiresInSeconds: number;
   staff: StaffMe;
+  /**
+   * Koniec sesji panelu (token odświeżający: 12 h albo 7 dni z „Zapamiętaj to urządzenie”). Panel ostrzega 5 min
+   * wcześniej i pozwala przedłużyć sesję bez opuszczania strony (ADR 0080, ICK U16).
+   */
+  sessionExpiresAt: string;
+  /** Sesja z „Zapamiętaj to urządzenie”; przedłużenie zachowuje wybór. */
+  remembered: boolean;
 }
+
+/**
+ * Przedłużenie sesji z okna w panelu (`POST /admin/auth/reauth`, ADR 0080): hasło i kod TOTP w jednym żądaniu. Adres
+ * e-mail podaje panel (konto z bieżącej sesji, pole tylko do odczytu), bo po wygaśnięciu przeglądarka nie ma już
+ * ciasteczka sesji.
+ */
+export const staffReauthSchema = z.object({
+  email: z.string().trim().toLowerCase().max(254),
+  password: z.string().min(1).max(256),
+  code: code6,
+  remember: z.boolean().default(false),
+});
+export type StaffReauth = z.infer<typeof staffReauthSchema>;
 
 export interface InvitationView {
   email: string;

@@ -206,7 +206,11 @@ export function buildTimeline(r: RentalAdminDetails): TimelineItem[] {
         at: e.at,
         title: t.has(`rentals.timeline.titles.${action}`) ? t.dynamic(`rentals.timeline.titles.${action}`) : action,
         detail,
-        state: `${e.fromState ?? ''} → ${e.toState ?? ''}`.trim(),
+        // Etykiety stanów zamiast wartości wyliczenia (ICK U23).
+        state: [e.fromState, e.toState]
+          .map((value) => (value ? valueLabel(rentalsResource, 'state', value) : ''))
+          .join(' → ')
+          .trim(),
         tone,
       });
       continue;
@@ -272,7 +276,8 @@ export function buildTimeline(r: RentalAdminDetails): TimelineItem[] {
       at: e.at,
       title: t.has(`rentals.timeline.titles.${e.type}`) ? t.dynamic(`rentals.timeline.titles.${e.type}`) : e.type,
       detail,
-      state: e.type,
+      // Zdarzenie bez zmiany stanu: tytuł już je nazywa, więc kolumna stanu zostaje pusta (ICK U23).
+      state: '',
       tone,
     });
   }
@@ -285,7 +290,7 @@ export function buildTimeline(r: RentalAdminDetails): TimelineItem[] {
       detail: r.pendingCommand
         ? t('rentals.timeline.waiting', { command: t.dynamic(`command.${r.pendingCommand}`) })
         : t('rentals.timeline.liveDetail'),
-      state: r.state,
+      state: valueLabel(rentalsResource, 'state', r.state),
       tone: 'accent',
     });
   }

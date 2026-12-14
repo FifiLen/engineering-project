@@ -20,6 +20,7 @@ export const AUTH_RATE_LIMITED_ROUTES: ReadonlySet<string> = new Set([
   'POST /admin/auth/login',
   'POST /admin/auth/totp',
   'POST /admin/auth/refresh',
+  'POST /admin/auth/reauth',
   'POST /admin/auth/invitations/inspect',
   'POST /admin/auth/invitations/accept',
 ]);

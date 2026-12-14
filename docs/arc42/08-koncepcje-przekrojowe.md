@@ -13,10 +13,14 @@ Użytkownicy logują się kodem SMS i dostają krótki token dostępowy (15 min)
 - **Stan i dokumentacja:** `GET /health` zwraca tylko `{ status }` z ostatniego sprawdzenia bazy (co 30 s). Bazę, PostGIS, silnik dokumentów i broker operator widzi w `GET /admin/health`. `/docs` tylko poza produkcją.
 
 **Sesja operatora przy każdym żądaniu (od iteracji 9, [ADR 0080](../adr/0080-sesja-operatora-przy-kazdym-zadaniu.md)):**
-- **Strażnik:** przed uprawnieniami sprawdza stan rodziny sesji z `sid` tokenu (`familyState` w repozytorium sesji, zapytanie po indeksie częściowym sesji nieunieważnionych). Pamięć w instancji trzyma wynik 10 s, jak uprawnienia. Sesja unieważniona albo wygasła daje `401 SESSION_REVOKED`, a panel wraca wtedy do logowania z komunikatem, bez próby odświeżenia.
+- **Strażnik:** przed uprawnieniami sprawdza stan rodziny sesji z `sid` tokenu (`familyState` w repozytorium sesji, zapytanie po indeksie częściowym sesji nieunieważnionych). Pamięć w instancji trzyma wynik 10 s, jak uprawnienia. Sesja unieważniona albo wygasła daje `401 SESSION_REVOKED` (zachowanie panelu po tym kodzie: „Koniec i przedłużenie sesji w panelu” niżej).
 - **Rodzina, nie wiersz:** rotacja tokenu odświeżającego unieważnia wiersz poprzednika, a druga karta panelu ma jeszcze token sprzed rotacji. Dlatego liczy się rodzina: aktywna, gdy ma wiersz nieunieważniony i niewygasły.
 - **Koniec sesji od razu:** wylogowanie, „Unieważnij sesje”, unieważnienie z listy, reset TOTP, nowy e-mail, dezaktywacja i ponowne użycie tokenu odświeżającego wołają po zatwierdzeniu `SessionRevocations.ended`. Usługa czyści pamięć w instancji i rozłącza gniazda. Inne instancje widzą zmianę najpóźniej po 10 s, a ich gniazda rozłącza zegar tokenu.
 - **Klient:** token REST bez zmian (pytanie 5 planu iteracji 9); sesję klienta sprawdza tylko bramka Socket.IO przy połączeniu.
+- **Koniec i przedłużenie sesji w panelu** (grupa 14, ICK U16):
+  - Pasek `SessionExpiry` ostrzega 5 min przed `sessionExpiresAt`, a okno przedłużenia loguje hasłem i TOTP przez `POST /admin/auth/reauth`.
+  - Punkt jest publiczny (ciasteczko wygasa razem z sesją), ze sprawdzeniem `Origin` i limitem logowania. W jednej transakcji tworzy nową rodzinę, unieważnia rodzinę z ciasteczka tego samego operatora i zapisuje `staff.session_extended`. Potem `SessionRevocations.ended` z powodem `session_extended`.
+  - Po `SESSION_REVOKED` panel najpierw próbuje odświeżyć token (inna karta mogła przedłużyć sesję i ogłosić to przez `BroadcastChannel`). Gdy sesja minęła, żądania czekają na ponowne zalogowanie w oknie i ponawiają się, więc stan ekranu zostaje.
 
 **Przydział ról w granicach uprawnień zlecającego (od iteracji 9, [ADR 0085](../adr/0085-przydzial-rol-w-granicach-uprawnien.md)):**
 - **Reguła:** `ensureWithinActorPermissions` w core. Uprawnienia spoza zbioru zlecającego dają `403 PERMISSION_ESCALATION` z `details.missing`.
@@ -87,7 +91,7 @@ Od iteracji 9 ([kontrakt Socket.IO 1.8.0](../kontrakty/asyncapi-realtime.yaml), 
 - **Połączenie i subskrypcja:** połączenie wymaga aktywnej sesji z tokenu (operator także aktywnego konta), a subskrypcja pokoju sprawdza sesję jak REST i czeka na wynik uwierzytelnienia gniazda;
 - **Dane klienta w `rentals.changed`** (kontrakt 1.8.1, S11): bez `users.read` wiersz przychodzi z `userName` i `userPhone` równymi `null`, a gniazdo z `users.read` jest też w pokoju `rentals:customer-data` i dostaje pełny wiersz jeden raz (`except`);
 - **Pokój sesji:** gniazdo dołącza do `session:{familyId}`, więc unieważnienie jednej sesji rozłącza tylko jej gniazda;
-- **Rozłączanie:** serwer rozłącza gniazdo po `exp` tokenu (`token_expired`), po końcu sesji (`session_revoked`), dezaktywacji (`account_inactive`), zmianie ról albo odebraniu uprawnienia roli (`permissions_changed`) i blokadzie klienta (`account_blocked`). Powód przychodzi w `session.ended` tuż przed rozłączeniem;
+- **Rozłączanie:** serwer rozłącza gniazdo po `exp` tokenu (`token_expired`), po końcu sesji (`session_revoked`), dezaktywacji (`account_inactive`), zmianie ról albo odebraniu uprawnienia roli (`permissions_changed`), blokadzie klienta (`account_blocked`) i przedłużeniu sesji panelu nową rodziną (`session_extended`, kontrakt 1.9.0). Powód przychodzi w `session.ended` tuż przed rozłączeniem;
 - **Klienci:** panel obsługuje rozłączenie w jednym miejscu dla każdego gniazda (`followServerDisconnects` w `apps/web/lib/realtime.ts`, także mapa floty). Aplikacja po rozłączeniu odświeża token jak dotąd, a po końcu sesji odświeżenie się nie udaje.
 
 ## 8.8. Obsługa błędów

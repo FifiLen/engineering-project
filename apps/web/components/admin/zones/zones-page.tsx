@@ -33,6 +33,7 @@ import { useSession } from '../../../lib/session';
 import { AREA_PATHS } from '../areas';
 import { ListIcon, PencilIcon, PlusIcon, TrashIcon, UndoIcon } from '../icons';
 import { ExportButton, exportParams, exportScope } from '../list-export';
+import { useUnsavedChanges } from '../unsaved-changes';
 import { ZoneCard, type FieldErrors, type GeometryProblem, type ZoneForm } from './zone-card';
 import { ZoneImpactDialog, ZoneRemovalDialog, type ImpactChange } from './zone-dialogs';
 import {
@@ -283,11 +284,19 @@ export function ZonesScreen() {
     ? polygon !== null || form.code.trim() !== '' || form.name.trim() !== '' || form.type !== null
     : details !== null && (!sameForm(form, formOf(details)) || !samePolygon(polygon, savedPolygon));
 
+  // Strażnik niezapisanych zmian (ICK U5): odnośniki panelu, przeładowanie i wybór innej strefy na liście. Zapis strefy
+  // może wymagać potwierdzenia wpływu na przejazdy, więc okno nie ma „Zapisz i przejdź”.
+  const { dialog: unsavedDialog, guard } = useUnsavedChanges({
+    changes: dirty,
+    subject: details?.code ?? (form.code.trim().toUpperCase() || undefined),
+  });
+
   const select = (zone: string | null, fit = false) => {
     if (zone === selection) return;
-    if (dirty && !window.confirm(t('zones.card.discardConfirm'))) return;
-    fitOnLoad.current = fit;
-    replaceUrl(new URLSearchParams(listParams), zone);
+    guard(() => {
+      fitOnLoad.current = fit;
+      replaceUrl(new URLSearchParams(listParams), zone);
+    });
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -867,6 +876,7 @@ export function ZonesScreen() {
           onClose={() => setDialog(null)}
         />
       )}
+      {unsavedDialog}
     </div>
   );
 }

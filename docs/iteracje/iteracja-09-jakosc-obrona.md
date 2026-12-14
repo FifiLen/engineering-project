@@ -404,6 +404,13 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 - **Pomoc w przejeździe:** wejście do Pomocy i zgłoszenia z podstawionym przejazdem.
 - **Stary błąd:** przy teście wyszedł błąd z iteracji 1, `hasOpenRental` w `findState` był zawsze fałszywy (kolumny bez nazwy tabeli w podzapytaniu Drizzle). Poprawka ma test API.
 
+**Wynik grupy 14** (14 grudnia 2026):
+- **Niezapisane zmiany:** hak `useUnsavedChanges` z oknem różnic w formularzach zasobów, strefach, sekcjach treści i szablonach powiadomień; w aplikacji arkusz „Przerwać rejestrację?” na `/dane`.
+- **Sesja panelu:** pasek 5 min przed końcem i okno przedłużenia hasłem i TOTP (`POST /admin/auth/reauth`, `staff.session_extended`, Socket.IO 1.9.0); po wygaśnięciu żądania czekają na ponowne zalogowanie, więc praca zostaje na ekranie.
+- **Błędy:** podsumowanie błędów z fokusem na pierwszym polu, `aria-describedby` w oknach portfela i zwrotu, `ErrorBox` z „Spróbuj ponownie” w aplikacji, 44 brakujące tłumaczenia kodów.
+- **Tytuły, język i etykiety:** tytuł każdej z 77 tras panelu, `lang="pl"` i tytuły 38 ekranów wersji web aplikacji, etykiety stanów na osi czasu przejazdu, nazwy dostępne zgodne z tekstem (sklepy, „Strefy”).
+- **Testy kompletności** w nowym pakiecie testów `apps/web` (kody błędów w obu klientach, etykiety wartości, tytuły).
+
 **Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).
 
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).

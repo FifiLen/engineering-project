@@ -49,6 +49,13 @@ const dummyHash = passwords.hash(generateToken());
 export interface StaffSessionWithRefresh extends StaffSession {
   refreshToken: string;
   refreshExpiresAt: Date;
+  /** Rodzina nowej sesji (wpis `staff.session_extended`); kontroler nie zwraca jej panelowi. */
+  familyId: string;
+}
+
+/** Przedłużenie sesji z okna w panelu (ADR 0080): rodzina sesji z ciasteczka, którą zamyka nowa sesja. */
+interface SessionExtension {
+  previousFamilyId: string | null;
 }
 
 /**
@@ -151,6 +158,7 @@ export class StaffAuthService {
     code: string,
     userAgent: string | null,
     ip: string | null = null,
+    extension: SessionExtension | null = null,
   ): Promise<StaffSessionWithRefresh> {
     const now = new Date();
     const claims = this.jwt.verify(mfaToken, 'staff_mfa', now);
@@ -206,21 +214,70 @@ export class StaffAuthService {
           );
         }
         const session = await this.openSession(tx, record!.id, claims.remember === true, userAgent, now);
-        await audit.append(
-          auditEntry({
-            staffId: record!.id,
-            action: 'staff.signed_in',
+        if (extension) {
+          // Stara rodzina zamknięta w tej samej transakcji co nowa sesja (ADR 0080); wpis z obiema rodzinami (ADR 0086).
+          if (extension.previousFamilyId) {
+            await new DrizzleStaffSessionRepository(tx).revokeFamily(extension.previousFamilyId, now);
+          }
+          await this.events.staff(tx, record!.id, {
+            action: 'staff.session_extended',
             entityType: 'staff',
             entityId: record!.id,
-            data: { device: userAgent, remember: claims.remember === true },
-          }),
-        );
+            data: {
+              previousSessionId: extension.previousFamilyId,
+              sessionId: session.familyId,
+              device: userAgent,
+              remember: claims.remember === true,
+              ip,
+            },
+          });
+        } else {
+          await audit.append(
+            auditEntry({
+              staffId: record!.id,
+              action: 'staff.signed_in',
+              entityType: 'staff',
+              entityId: record!.id,
+              data: { device: userAgent, remember: claims.remember === true },
+            }),
+          );
+        }
         return session;
       });
     } catch (error) {
       if (error !== reused) throw error;
       throw await this.failAttempt(staff, record!.id, attempt, 'TOTP', now, ip);
     }
+  }
+
+  /**
+   * Przedłużenie sesji z okna w panelu (ADR 0080, ICK U16): hasło i kod TOTP w jednym żądaniu, z tymi samymi limitami
+   * prób i blokadą co logowanie. Nowa sesja trwa pełny okres (12 h albo 7 dni); rodzina z ciasteczka (jeśli należy do
+   * tego samego operatora) zostaje zamknięta w tej samej transakcji, a jej gniazda dostają `session_extended`. Po
+   * wygaśnięciu przeglądarka nie ma już ciasteczka, więc przedłużenie działa też bez niego (jak logowanie).
+   */
+  async reauthenticate(
+    email: string,
+    password: string,
+    code: string,
+    remember: boolean,
+    refreshToken: string | undefined,
+    userAgent: string | null,
+    ip: string | null = null,
+  ): Promise<StaffSessionWithRefresh> {
+    const step = await this.login(email, password, remember, ip);
+    // Operator z sesją ma potwierdzony TOTP; konfiguracja kodu to zwykłe logowanie.
+    if (step.step !== 'TOTP') throw unauthenticated('LOGIN_STATE_CHANGED');
+    const claims = this.jwt.verify(step.mfaToken, 'staff_mfa', new Date());
+    const previous = refreshToken
+      ? await new DrizzleStaffSessionRepository(this.db).findByTokenHash(hashToken(refreshToken))
+      : null;
+    const previousFamilyId = previous && previous.ownerId === claims.sub ? previous.familyId : null;
+    const session = await this.verifyTotp(step.mfaToken, code, userAgent, ip, { previousFamilyId });
+    if (previousFamilyId) {
+      this.revocations.ended({ kind: 'staff-session', familyId: previousFamilyId, reason: 'session_extended' });
+    }
+    return session;
   }
 
   /** Odświeżenie z ciasteczka; dezaktywowany operator traci wszystkie sesje. */
@@ -271,7 +328,8 @@ export class StaffAuthService {
         now,
       );
       if (!rotated) throw unauthenticated('SESSION_ROTATED');
-      return this.session(tx, record.id, rotated.id, token, remaining, now);
+      const remembered = await new DrizzleStaffSessionRepository(tx).remembered(rotated.id);
+      return this.session(tx, record.id, rotated, token, remaining, remembered, now);
     });
   }
 
@@ -379,27 +437,27 @@ export class StaffAuthService {
       // Lista sesji operatorów pokazuje „Zapamiętaj to urządzenie” (ADR 0076); rotacja zachowuje wartość.
       remembered: remember,
     });
-    return this.session(tx, staffId, session.id, token, expiresAt, now);
+    return this.session(tx, staffId, session, token, expiresAt, remember, now);
   }
 
   private async session(
     tx: DbExecutor,
     staffId: string,
-    sessionId: string,
+    row: { id: string; familyId: string },
     refreshToken: string,
     refreshExpiresAt: Date,
+    remembered: boolean,
     now: Date,
   ): Promise<StaffSessionWithRefresh> {
     return {
-      accessToken: this.jwt.sign(
-        { sub: staffId, typ: 'staff', sid: sessionId },
-        SESSION_POLICY.accessTokenSeconds,
-        now,
-      ),
+      accessToken: this.jwt.sign({ sub: staffId, typ: 'staff', sid: row.id }, SESSION_POLICY.accessTokenSeconds, now),
       expiresInSeconds: SESSION_POLICY.accessTokenSeconds,
       staff: await this.me(staffId, tx),
+      sessionExpiresAt: refreshExpiresAt.toISOString(),
+      remembered,
       refreshToken,
       refreshExpiresAt,
+      familyId: row.familyId,
     };
   }
 }

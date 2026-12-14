@@ -4,6 +4,10 @@
  *
  * Sesja (ADR 0035): token dostępowy jest tylko w pamięci tej karty, token odświeżający w ciasteczku
  * httpOnly API (ścieżka `/admin/auth`). Odpowiedź 401 wywołuje jedno wspólne odświeżenie i ponowienie.
+ *
+ * Koniec sesji (ADR 0080, ICK U16): po czasie `sessionExpiresAt` panel nie wraca do logowania, tylko czeka na
+ * przedłużenie w oknie (`reauthenticate`). Żądania z 401 czekają na nie i ponawiają się z nowym tokenem, więc ekran
+ * i wpisane dane zostają. Karty panelu uzgadniają przedłużenie przez `BroadcastChannel`.
  */
 import type { StaffSession } from '@hulajnogi/shared';
 import { t } from './i18n';
@@ -22,11 +26,73 @@ export class ApiRequestError extends Error {
 }
 
 let accessToken: string | null = null;
+let current: StaffSession | null = null;
 let refreshing: Promise<StaffSession | null> | null = null;
 const listeners = new Set<(session: StaffSession | null, ended: boolean) => void>();
 
+/** Sesja wygasła, a żądania czekają na przedłużenie w oknie (`null` po „Zaloguj na innym koncie”). */
+let expiry: { promise: Promise<StaffSession | null>; resolve: (session: StaffSession | null) => void } | null = null;
+const expiryListeners = new Set<(expired: boolean) => void>();
+/** Zapas na różnicę zegarów: chwilę przed końcem odświeżenie i tak by się nie udało. */
+const EXPIRY_MARGIN_MS = 5_000;
+const CHANNEL = 'hulajnogi.panel-session';
+let channel: BroadcastChannel | null = null;
+
 export function getAccessToken(): string | null {
   return accessToken;
+}
+
+/** Bieżąca sesja z logowania albo odświeżenia (koniec sesji, „Zapamiętaj to urządzenie”, operator). */
+export function getSession(): StaffSession | null {
+  return current;
+}
+
+/** Czy minął koniec sesji (token odświeżający): wtedy panel czeka na przedłużenie zamiast przekierować. */
+export function sessionOver(now = Date.now()): boolean {
+  return current !== null && now >= Date.parse(current.sessionExpiresAt) - EXPIRY_MARGIN_MS;
+}
+
+export function isSessionExpired(): boolean {
+  return expiry !== null;
+}
+
+export function onSessionExpired(listener: (expired: boolean) => void): () => void {
+  expiryListeners.add(listener);
+  return () => expiryListeners.delete(listener);
+}
+
+/**
+ * Wspólne oczekiwanie wszystkich żądań na przedłużenie sesji w oknie (ICK U16). Woła je też odliczanie w panelu, gdy
+ * czas sesji minie, zanim jakieś żądanie dostanie 401.
+ */
+export function waitForReauth(): Promise<StaffSession | null> {
+  if (!expiry) {
+    let resolve!: (session: StaffSession | null) => void;
+    const promise = new Promise<StaffSession | null>((r) => (resolve = r));
+    expiry = { promise, resolve };
+    for (const listener of expiryListeners) listener(true);
+  }
+  return expiry.promise;
+}
+
+function settleExpiry(session: StaffSession | null): void {
+  const pending = expiry;
+  expiry = null;
+  pending?.resolve(session);
+  for (const listener of expiryListeners) listener(false);
+}
+
+/**
+ * Kanał między kartami: przedłużenie w jednej karcie odświeża sesję w pozostałych (to samo ciasteczko), więc ich
+ * pasek ostrzeżenia znika, a czekające żądania idą dalej.
+ */
+function sessionChannel(): BroadcastChannel | null {
+  if (channel || typeof BroadcastChannel === 'undefined') return channel;
+  channel = new BroadcastChannel(CHANNEL);
+  channel.onmessage = (event: MessageEvent<{ type?: string }>) => {
+    if (event.data?.type === 'extended' && current) void refreshSession();
+  };
+  return channel;
 }
 
 /**
@@ -35,7 +101,30 @@ export function getAccessToken(): string | null {
  */
 export function applySession(session: StaffSession | null, ended = false): void {
   accessToken = session?.accessToken ?? null;
+  current = session;
+  if (session) sessionChannel();
+  if (expiry) settleExpiry(session);
   for (const listener of listeners) listener(session, ended);
+}
+
+/**
+ * Przedłużenie sesji hasłem i kodem TOTP bez opuszczania strony (`POST /admin/auth/reauth`, ADR 0080). Konto
+ * i „Zapamiętaj to urządzenie” z bieżącej sesji; czekające żądania ponawiają się z nowym tokenem.
+ */
+export async function reauthenticate(password: string, code: string): Promise<StaffSession> {
+  if (!current) throw new ApiRequestError(401, 'UNAUTHENTICATED');
+  const session = await request<StaffSession>(`${AUTH_PATH}/reauth`, {
+    method: 'POST',
+    json: { email: current.staff.email, password, code, remember: current.remembered },
+  });
+  applySession(session);
+  sessionChannel()?.postMessage({ type: 'extended' });
+  return session;
+}
+
+/** „Zaloguj na innym koncie” po wygaśnięciu: czekające żądania kończą się błędem, panel wraca do logowania. */
+export function abandonSession(): void {
+  applySession(null);
 }
 
 /** Koniec sesji z `401 SESSION_REVOKED` albo `session.ended` z Socket.IO; odświeżenie i tak by się nie udało. */
@@ -50,8 +139,10 @@ export function endSession(): void {
 async function recovered(error: unknown, refresh = true): Promise<boolean> {
   if (!(error instanceof ApiRequestError)) return false;
   if (error.code === 'SESSION_REVOKED') {
-    endSession();
-    return false;
+    // Po końcu sesji żądanie czeka na przedłużenie w oknie. Inna karta mogła już przedłużyć sesję (nowa rodzina
+    // w ciasteczku): wtedy odświeżenie się uda. Unieważniona sesja kończy się powrotem do logowania z komunikatem.
+    if (sessionOver()) return (await waitForReauth()) !== null;
+    return (await refreshSession(true)) !== null;
   }
   return refresh && error.code === 'UNAUTHENTICATED' && (await refreshSession()) !== null;
 }
@@ -61,15 +152,20 @@ export function onSessionChange(listener: (session: StaffSession | null, ended: 
   return () => listeners.delete(listener);
 }
 
-/** Nowy token z ciasteczka; równoległe wywołania czekają na jedno żądanie (rotacja tokenu). */
-export function refreshSession(): Promise<StaffSession | null> {
+/**
+ * Nowy token z ciasteczka; równoległe wywołania czekają na jedno żądanie (rotacja tokenu). Po końcu sesji czeka na
+ * przedłużenie w oknie; `ended`: nieudane odświeżenie to sesja zakończona przez serwer (komunikat przy logowaniu).
+ */
+export function refreshSession(ended = false): Promise<StaffSession | null> {
+  if (expiry) return expiry.promise;
   refreshing ??= request<StaffSession>(`${AUTH_PATH}/refresh`, { method: 'POST' })
     .then((session) => {
       applySession(session);
       return session;
     })
     .catch(() => {
-      applySession(null);
+      if (sessionOver()) return waitForReauth();
+      applySession(null, ended);
       return null;
     })
     .finally(() => {

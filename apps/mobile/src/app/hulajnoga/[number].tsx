@@ -1,6 +1,6 @@
 import type { CustomerScooterView, UnavailableReason } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
@@ -52,6 +52,8 @@ export default function ScooterScreen() {
   const { askOnce } = useNotifications();
   const [scooter, setScooter] = useState<CustomerScooterView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Błąd wczytania hulajnogi (ICK U17): `NOT_FOUND` bez ponowienia, inne z „Spróbuj ponownie”. */
+  const [loadError, setLoadError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [rung, setRung] = useState(false);
   // „Odblokuj bez przesuwania” (ICK U3): potwierdzenie w arkuszu zamiast gestu.
@@ -65,22 +67,61 @@ export default function ScooterScreen() {
     },
   });
 
+  const load = useCallback(
+    () =>
+      api<CustomerScooterView>(`/scooters/by-number/${Number(number)}`)
+        .then((next) => {
+          setLoadError(null);
+          setScooter(next);
+        })
+        .catch((e: unknown) => setLoadError(e)),
+    [number],
+  );
   useEffect(() => {
-    api<CustomerScooterView>(`/scooters/by-number/${Number(number)}`)
-      .then(setScooter)
-      .catch((e: unknown) => setError(errorMessage(e)));
-  }, [number]);
+    void load();
+  }, [load]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/mapa'));
 
   if (!scooter) {
+    const notFound = loadError instanceof ApiError && loadError.code === 'NOT_FOUND';
+    const digits = scooterNo(Number(number));
     return (
       <SafeAreaView style={{ flex: 1, backgroundColor: theme.bg, padding: 20 }}>
-        <RoundButton label={t('scooter.back')} onPress={back}>
-          <Icon name="back" color={theme.ink} />
-        </RoundButton>
-        {error ? (
-          <ErrorBox message={error} />
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <RoundButton label={t('scooter.back')} onPress={back}>
+            <Icon name="back" color={theme.ink} />
+          </RoundButton>
+          {/* Numer z adresu: hulajnoga jest znana, nawet gdy nie ma jej danych (makieta mobile-blad-ponow). */}
+          <Text
+            accessibilityRole="header"
+            style={{
+              flex: 1,
+              textAlign: 'center',
+              marginRight: 44,
+              fontSize: 15,
+              fontWeight: '600',
+              color: theme.muted,
+            }}
+          >
+            {t('number.hash')}
+            {digits}
+          </Text>
+        </View>
+        {loadError ? (
+          <>
+            <ErrorBox
+              title={t('scooter.loadError', { number: digits })}
+              message={notFound ? t('number.notFound', { number: digits }) : errorMessage(loadError)}
+              onRetry={notFound ? undefined : load}
+            />
+            <View style={{ flex: 1 }} />
+            {notFound ? (
+              <Button label={t('scooter.otherNumber')} onPress={() => router.replace('/numer')} />
+            ) : (
+              <Button kind="secondary" label={t('scooter.back')} onPress={() => router.dismissTo('/mapa')} />
+            )}
+          </>
         ) : (
           <ActivityIndicator style={{ marginTop: 80 }} color={theme.accentText} />
         )}

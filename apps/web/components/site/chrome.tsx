@@ -132,7 +132,9 @@ export function StoreButtons({ items, className = 'site-stores' }: { items: Publ
             key={item.id}
             href={item.buttonHref}
             className="site-store"
-            aria-label={item.buttonLabel ?? item.title ?? undefined}
+            // Nazwa dostępna zaczyna się od widocznego tekstu (WCAG 2.5.3, ICK U26): podpis z panelu tylko wtedy, gdy
+            // go rozwija; inaczej nazwą jest sam tekst przycisku.
+            aria-label={storeLabel(item)}
             {...(item.buttonHref.startsWith('https:') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
           >
             {item.buttonHref.includes('apple.com') ? (
@@ -141,14 +143,20 @@ export function StoreButtons({ items, className = 'site-stores' }: { items: Publ
               <PlayIcon />
             ) : null}
             <span className="site-store-text">
-              <span className="s1">{t('site.storePrefix')}</span>
-              <span className="s2">{item.title}</span>
+              <span className="s1">{t('site.storePrefix')}</span> <span className="s2">{item.title}</span>
             </span>
           </a>
         ) : null,
       )}
     </div>
   );
+}
+
+function storeLabel(item: PublicContentItem): string | undefined {
+  const visible = `${t('site.storePrefix')} ${item.title ?? ''}`.trim();
+  return item.buttonLabel && item.buttonLabel.startsWith(visible) && item.buttonLabel !== visible
+    ? item.buttonLabel
+    : undefined;
 }
 
 const capital = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0 });
