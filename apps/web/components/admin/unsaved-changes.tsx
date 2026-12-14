@@ -134,9 +134,15 @@ function UnsavedDialog(props: {
 }) {
   const { open, subject, target, rows, canSave, saving, onDiscard, onStay, onSave } = props;
   const ref = useRef<HTMLDialogElement>(null);
+  const stay = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog?.open) dialog?.showModal();
+    if (open && !dialog?.open) {
+      dialog?.showModal();
+      // `showModal` ustawia fokus na pierwszym przycisku („Odrzuć zmiany”), a `autoFocus` Reacta działa przed nim:
+      // bezpieczny wybór („Zostań”) dostaje fokus jawnie.
+      stay.current?.focus();
+    }
     if (!open && dialog?.open) dialog.close();
   }, [open]);
 
@@ -187,7 +193,7 @@ function UnsavedDialog(props: {
           {t('form.unsaved.discard')}
         </button>
         <span className="spacer" />
-        <button type="button" className="btn" onClick={onStay} autoFocus>
+        <button ref={stay} type="button" className="btn" onClick={onStay}>
           {t('form.unsaved.stay')}
         </button>
         {canSave && (

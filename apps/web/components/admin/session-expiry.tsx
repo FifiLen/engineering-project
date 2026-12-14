@@ -147,6 +147,7 @@ function ReauthDialog(props: {
 }) {
   const { open, expired, remaining, onClose, onLogout } = props;
   const ref = useRef<HTMLDialogElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -155,7 +156,11 @@ function ReauthDialog(props: {
 
   useEffect(() => {
     const dialog = ref.current;
-    if (open && !dialog?.open) dialog?.showModal();
+    if (open && !dialog?.open) {
+      dialog?.showModal();
+      // `showModal` ustawia fokus na pierwszym polu (e-mail tylko do odczytu): hasło dostaje fokus jawnie.
+      passwordRef.current?.focus();
+    }
     if (!open && dialog?.open) dialog.close();
   }, [open]);
 
@@ -188,11 +193,17 @@ function ReauthDialog(props: {
       className="confirm reauth"
       aria-labelledby="reauth-title"
       aria-describedby="reauth-lead"
-      // Po wygaśnięciu okna nie da się zamknąć: praca na ekranie czeka na ponowne logowanie.
+      // Po wygaśnięciu okna nie da się zamknąć: praca na ekranie czeka na ponowne logowanie. Chrome pozwala anulować
+      // `cancel` tylko po interakcji użytkownika, więc okno zamknięte mimo to (Escape) otwiera się od razu ponownie.
       onCancel={(e) => {
         if (expired) e.preventDefault();
       }}
       onClose={() => {
+        if (expired) {
+          ref.current?.showModal();
+          passwordRef.current?.focus();
+          return;
+        }
         reset();
         onClose();
       }}
@@ -223,8 +234,8 @@ function ReauthDialog(props: {
             id="reauth-password"
             className="input"
             type="password"
+            ref={passwordRef}
             autoComplete="current-password"
-            autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />

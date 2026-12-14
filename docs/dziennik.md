@@ -2957,7 +2957,14 @@ Krok 6 planu, grupa 14: ustalenia ICK U5, U6, U7 (wysokie), U16, U17 (średnie),
 - **Test etykiet** pomija wartości będące identyfikatorami (z kropką albo ukośnikiem, np. klucze sekcji `web.hero` i typy MIME).
 
 **Weryfikacja**
-- **Przeglądarka:** strona `/admin/logowanie` ma tytuł „Logowanie · panel [nazwa]”, a przyciski sklepów na stronie mają nazwę dostępną równą tekstowi („Pobierz z App Store”, „Pobierz z Google Play”). Okien panelu po zalogowaniu (niezapisane zmiany, pasek sesji, przedłużenie) nie sprawdziłem w przeglądarce, bo przeniesienie tokenu sesji do przeglądarki wymaga zgody autora. Ścieżkę API sprawdza test e2e.
+- **Przeglądarka** (`api`, `web`, sesja operatora założona w bazie na czas próby, z ważnością skracaną w bazie, na końcu unieważniona):
+  - **Tytuły i nazwy:** tytuły kart z tras („Logowanie · panel [nazwa]”, „Flota · panel [nazwa]”), a przyciski sklepów na stronie mają nazwę równą tekstowi.
+  - **Formularz:** nowy model z błędnym kodem i pustą nazwą pokazuje „Nie zapisano zmian. Popraw 2 pola:” z odnośnikami `#field-code` i `#field-name`. Fokus trafia na „Kod” z `aria-invalid` i opisem błędu.
+  - **Niezapisane zmiany:** kliknięcie „Flota” w menu otwiera okno z wierszem „Kod — → zly kod”, a „Odrzuć zmiany” przechodzi do Floty. W edycji modelu `BASE` „Zapisz i przejdź” zapisał zmianę (wersja 3) i przeszedł do Stref.
+  - **Sesja:** pasek „Sesja wygaśnie za 4:52” z komunikatem dla czytnika i okno przedłużenia z fokusem na haśle. Po wygaśnięciu okno „Sesja wygasła” zostaje na ekranie Floty bez przejścia na logowanie. Samego przedłużenia nie wykonałem, bo wymaga hasła i kodu TOTP operatora; tę ścieżkę sprawdza test API.
+- **Błędy znalezione w przeglądarce i poprawione:**
+  - **Fokus startowy w oknach:** `showModal` przenosił fokus na pierwszy element okna, a `autoFocus` Reacta działał wcześniej. W oknie niezapisanych zmian fokus trafiał więc na „Odrzuć zmiany”, a w oknie sesji na pole e-mail tylko do odczytu. Teraz oba okna ustawiają fokus jawnie po `showModal` („Zostań” i „Hasło”); sprawdzone w przeglądarce.
+  - **Escape po wygaśnięciu:** Escape zamykał okno „Sesja wygasła”, bo Chrome pozwala anulować `cancel` tylko po wcześniejszej interakcji użytkownika. Teraz zdarzenie `close` po wygaśnięciu otwiera okno ponownie z fokusem na haśle. Mechanizm sprawdziłem w przeglądarce na oknie testowym (dwa razy Escape, okno otwarte); w panelu nie, bo po wygaśnięciu serwer usuwa ciasteczko, a nowa sesja próbna wymagałaby kolejnej zgody autora.
 - **Testy:** pełny przebieg 1071 testów (shared 172, core 345, simulator 54, db 136, api 358 z przedłużeniem sesji, web 6: tłumaczenia błędów w obu klientach, etykiety wartości, tytuły panelu i aplikacji). Lint, typecheck i `pnpm api:openapi` przechodzą.
 
 **Scenariusz demo**
