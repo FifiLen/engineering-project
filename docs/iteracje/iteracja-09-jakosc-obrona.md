@@ -429,6 +429,14 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 
 **ADR 0082** (baza demonstracyjna) zostaje przed scenariuszem w kroku 8, bo zależy od kont startowych z [ADR 0084](../adr/0084-konfiguracja-domyslnie-zamknieta.md).
 
+**Krok 8, część pierwsza** (15 grudnia 2026, przed krokiem 7, bo nie zależy od nazwy marki):
+- [ADR 0082](../adr/0082-baza-demonstracyjna.md);
+- `pnpm demo:prepare` z bazą `hulajnogi_demo` (26 s, 18 231 przejazdów, 17 z 17 kontroli spójności);
+- konfiguracje `demo-*`;
+- szkic [scenariusza demo](../obrona/scenariusz-demo.md).
+
+Zostaje próba generalna z pomiarem czasu i nagraniem planu awaryjnego.
+
 **Kolejność w kroku 6.**
 1. **Grupy 1–2:** fundament dla reszty i dla bazy demo, bo zmieniają rolę bazy i sposób uruchamiania.
 2. **Grupy 3–9:** bezpieczeństwo.

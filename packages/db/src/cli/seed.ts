@@ -1,57 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Pool } from 'pg';
 import { missingCoordinates, readPlaces } from '../places.js';
-import { loadSeedMedia, loadStarterTemplates, type SeedFileStorage } from '../seed-assets.js';
-import type { SeedContentFiles } from '../seed-content.js';
 import { inviteExistingStaff } from '../bootstrap.js';
 import { seedDatabase } from '../seed.js';
 import { databaseUrl, refuseInProduction, requireEnv } from './env.js';
-
-/** Treść deweloperska dokumentu z `seed/documents` (bez komentarza HTML z nagłówka pliku). */
-function doc(slug: string): string {
-  const path = join(import.meta.dirname, '..', '..', 'seed', 'documents', `${slug}.md`);
-  return readFileSync(path, 'utf8')
-    .replace(/^<!--[\s\S]*?-->\n/, '')
-    .trim();
-}
-
-/**
- * Grafiki i szablony startowe trafiają do SeaweedFS przez bramę S3 (ADR 0024), tak jak pliki wysyłane do API,
- * więc seed wymaga `pnpm infra:up`. Klucze z `.env` jak w API (`pnpm infra:secrets`, ADR 0083).
- * `FILE_STORAGE=memory` pomija grafiki i szablony (treści powstają bez nich).
- */
-function contentFiles(): { files: SeedContentFiles; close: () => void } | null {
-  if (process.env.FILE_STORAGE === 'memory') return null;
-  const bucket = process.env.S3_BUCKET ?? 'hulajnogi';
-  const client = new S3Client({
-    endpoint: process.env.S3_ENDPOINT ?? 'http://localhost:8333',
-    region: process.env.S3_REGION ?? 'us-east-1',
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: requireEnv('S3_ACCESS_KEY'),
-      secretAccessKey: requireEnv('S3_SECRET_KEY'),
-    },
-  });
-  const storage: SeedFileStorage = {
-    async put(key, body, contentType) {
-      await client.send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: key,
-          Body: body,
-          ContentType: contentType,
-          ContentLength: body.length,
-        }),
-      );
-    },
-  };
-  return {
-    files: { storage, media: loadSeedMedia(), templates: loadStarterTemplates() },
-    close: () => client.destroy(),
-  };
-}
+import { contentFiles, seedDocuments } from './seed-input.js';
 
 async function main() {
   refuseInProduction('pnpm db:seed');
@@ -81,37 +33,7 @@ async function main() {
         { email: 'dyspozytor@hulajnogi.local', name: 'Marta Wiśniewska', role: 'Dyspozytor' },
         { email: 'serwisant@hulajnogi.local', name: 'Tomasz Nowak', role: 'Serwisant' },
       ],
-      documents: [
-        {
-          slug: 'regulamin',
-          name: 'Regulamin',
-          consentType: 'TERMS',
-          title: 'Regulamin świadczenia usług',
-          bodyMd: doc('regulamin'),
-        },
-        {
-          slug: 'polityka-prywatnosci',
-          name: 'Polityka prywatności',
-          consentType: 'PRIVACY',
-          title: 'Polityka prywatności',
-          bodyMd: doc('polityka-prywatnosci'),
-        },
-        {
-          slug: 'zasady-jazdy',
-          name: 'Zasady jazdy',
-          consentType: null,
-          title: 'Zanim ruszysz',
-          bodyMd: doc('zasady-jazdy'),
-        },
-        // Strona bez ciasteczek i banera; stopka prowadzi do tego dokumentu (ADR 0065, pytanie 11).
-        {
-          slug: 'polityka-cookies',
-          name: 'Polityka cookies',
-          consentType: null,
-          title: 'Polityka cookies',
-          bodyMd: doc('polityka-cookies'),
-        },
-      ],
+      documents: seedDocuments(),
     });
     console.log(
       `Dane startowe gotowe: ${summary.zones} stref, ${summary.scootersTotal} hulajnóg (nowych: ${summary.scootersCreated}).`,

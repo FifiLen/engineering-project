@@ -84,6 +84,7 @@ Szablon: [0000-szablon.md](0000-szablon.md)
 | 0078 | [Uwierzytelnianie i ACL brokera MQTT](0078-uwierzytelnianie-i-acl-brokera-mqtt.md) | zaakceptowana |
 | 0079 | [Limity żądań i nagłówki bezpieczeństwa](0079-limity-zadan-i-naglowki.md) | zaakceptowana |
 | 0080 | [Sesja operatora przy każdym żądaniu](0080-sesja-operatora-przy-kazdym-zadaniu.md) | zaakceptowana |
+| 0082 | [Baza demonstracyjna](0082-baza-demonstracyjna.md) | zaakceptowana |
 | 0083 | [Infrastruktura na pętli zwrotnej, sekrety z `.env` i rola bazy aplikacji](0083-infrastruktura-lokalna-i-rola-bazy.md) | zaakceptowana |
 | 0084 | [Konfiguracja domyślnie zamknięta i konta startowe](0084-konfiguracja-domyslnie-zamknieta.md) | zaakceptowana |
 | 0085 | [Przydział ról w granicach uprawnień zlecającego](0085-przydzial-rol-w-granicach-uprawnien.md) | zaakceptowana |

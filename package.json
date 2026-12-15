@@ -24,6 +24,7 @@
     "db:staff:create": "pnpm --filter @hulajnogi/db run staff:create",
     "db:history": "pnpm --filter @hulajnogi/db run history",
     "db:totp:rekey": "pnpm --filter @hulajnogi/db run totp:rekey",
+    "demo:prepare": "pnpm --filter @hulajnogi/db run demo:prepare",
     "api:openapi": "pnpm --filter @hulajnogi/api run openapi",
     "load:prepare": "pnpm --filter @hulajnogi/load run setup",
     "load:run": "pnpm --filter @hulajnogi/load run scenario",

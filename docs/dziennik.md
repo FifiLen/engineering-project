@@ -3265,3 +3265,46 @@ Gałąź `iteracja-9` wypchnięta i przeniesiona na `main` bez scalenia (`a60c22
 - `pnpm build` lokalnie przechodzi.
 
 **Wynik:** przebieg [49537404418](https://github.com/FifiLen/engineering-project/actions/runs/49537404418) na `ef5cf28` zielony (lint, typy, migracje, testy, build).
+
+## Iteracja 9: baza demonstracyjna i szkic scenariusza demo (15 grudnia 2026)
+
+Krok 8 planu w części, która nie zależy od nazwy marki. Według odpowiedzi autora na pytanie 11 z 27 listopada, [ADR 0082](adr/0082-baza-demonstracyjna.md).
+
+**Polecenie `pnpm demo:prepare`** (`packages/db/src/cli/demo-prepare.ts`, logika w `packages/db/src/demo.ts`) tworzy bazę `hulajnogi_demo` obok roboczej:
+- migracje;
+- dane startowe z 40 hulajnogami bez przykładowych przejazdów;
+- generator 90 dób z ziarnem 2026 i kontrola spójności;
+- konta operatorów w czterech rolach (Administrator, Dyspozytor, Serwisant, Redaktor) jako zaproszenia z linkami aktywacji w terminalu;
+- klient pokazowy z 50 zł w portfelu przez `sp_wallet_post` (`+48 199 000 001`, zgody na obowiązujące dokumenty, potwierdzenie wieku);
+- `pnpm infra:mqtt-users`.
+
+Blokady:
+- produkcja;
+- istniejąca baza bez `--force`;
+- nazwa bez końcówki `_demo` albo równa bazie z `DATABASE_URL`.
+
+`--links` daje nowe linki dla kont bez hasła. Dokumenty prawne i pliki dla SeaweedFS z `cli/seed.ts` przeniesione do `cli/seed-input.ts`, wspólnego dla `db:seed` i `demo:prepare`.
+
+**Konfiguracje** `demo-api` (3001, z MQTT i kolejką, limity jak w produkcji), `demo-simulator` (40 hulajnóg, pliki `fleet-demo.json` i `control-demo.json`), `demo-web` (`next start` na 3002) i `demo-mobile-web` (8082). Porty są już w `DEV_ORIGINS`.
+
+**Szkic scenariusza:** [scenariusz-demo.md](obrona/scenariusz-demo.md), z przygotowaniem i pięcioma częściami z planu.
+
+**Odstępstwo od planu:** limit logowania w `demo-api` zostaje produkcyjny (10 na minutę). Operatorzy logują się przed obroną w osobnych profilach przeglądarki (wspólne ciasteczko `hj_staff_refresh` dla portów `localhost`), żeby `429` po serii logowań dało się pokazać na pytanie komisji.
+
+**Weryfikacja**
+- `pnpm demo:prepare` na świeżej bazie: 26 s, 18 231 przejazdów i 1200 klientów z generatora, 17 z 17 kontroli spójności, broker przeładowany z kontami bazy demo;
+- odmowy sprawdzone ręcznie: istniejąca baza, `NODE_ENV=production`, nazwa `hulajnogi`; `--links` daje cztery nowe linki;
+- `demo-api` z buildu i `demo-simulator` na tej bazie: 40 z 40 hulajnóg online po kilku sekundach, symulator wczytał 8 stref z API; oba zatrzymane;
+- test `packages/db/src/demo.test.ts`: nazwa bazy, cztery konta w rolach, linki tylko dla kont bez hasła z unieważnieniem poprzedniego, klient ze zgodami i saldem bez dublowania;
+- `history.test.ts` bez zmian zielony.
+
+Panelu z logowaniem na bazie demo nie sprawdzałem: aktywacja kont wymaga hasła i TOTP autora.
+
+Linki aktywacji z uruchomienia sprawdzającego nie trafiły do repozytorium ani do dziennika. Autor bierze własne z `pnpm demo:prepare --links` (poprzednie tracą ważność).
+
+**Scenariusz demo**
+1. `pnpm demo:prepare` → odmowa „Baza hulajnogi_demo już istnieje”; `pnpm demo:prepare --force` → nowa baza i cztery linki.
+2. `demo-api`, `demo-simulator`, `demo-web` → panel `/admin` → aktywacja Administratora z linku → mapa floty z 40 hulajnogami, pulpit z 90 dniami, raport przychodów za październik.
+3. Aplikacja z `+48 199 000 001` (kod w logu `demo-api`) → portfel 50 zł → rezerwacja.
+
+**Następny krok:** aktywacja kont i próba generalna według scenariusza (autor); krok 7 po nazwie marki.
