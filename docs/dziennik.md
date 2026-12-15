@@ -3153,7 +3153,11 @@ Koniec kroku 6 planu iteracji 9: pełny przegląd dostępności po grupach 12–
   - drugi, po poprawkach: 73 i 73;
   - trzeci miał aplikację w trybie jasnym w trakcie przebudowy pakietów Metro: dymek „Bundling…” Expo Router bez nazwy (`aria-progressbar-name`) na 33 trasach i tylko 58 elementów w próbie celów;
   - zapisany jest czwarty, z rozgrzanym Metro.
-- **Ręcznie niesprawdzone:** obsługa listy wyboru hulajnogi z klawiatury i wygląd zmienionych tabel w panelu. Wymagają sesji operatora w przeglądarce. axe potwierdza strukturę, a `tsc`, ESLint i testy panelu przechodzą.
+- **Sprawdzone ręcznie po commicie `7cf5f4f`** (sesja operatora w `hulajnogi_history`, wylogowana po sprawdzeniu):
+  - **Lista wyboru w telemetrii:** strzałka w dół otwiera listę i wskazuje opcję z obwódką, `aria-activedescendant` wskazuje ją, a w liście nie ma przycisków. Strzałka w górę z zamkniętej listy zawija na ostatnią opcję. Enter wybiera hulajnogę (adres dostaje `scooterId`), Escape zamyka listę, fokus cały czas zostaje w polu. Kliknięcie myszą działa jak dotąd.
+  - **Lista wyboru w symulatorze:** filtr „3”, strzałka i Enter wybierają `#0003`, fokus zostaje w polu.
+  - **Tabele:** FAQ, szablony wydruków i lista floty wyglądają w 1440 px jak przed zmianą. Wiersze grup i „Brak szablonu” są na całą szerokość, a ukryte tytuły kolumn niczego nie przesuwają. W wąskim oknie (800 px) nazwy szablonów są ucięte, ale to układ sprzed zmiany.
+  - **Strona płatności:** `h1`, pod nim `h2` „Zdarzenia operatora”, z tym samym wyglądem co w szufladzie.
 
 **Weryfikacja**
 - `tsc` i ESLint w `apps/web`, `apps/mobile` i `tools/a11y`; testy `apps/web` (9).
