@@ -3263,3 +3263,5 @@ Gałąź `iteracja-9` wypchnięta i przeniesiona na `main` bez scalenia (`a60c22
 - test dostaje atrapę silnika, jak pozostałe;
 - błąd odtworzony lokalnie z adresem Gotenberga na nieużywanym porcie (bez poprawki `documents: 'down'`, z poprawką 6 z 6);
 - `pnpm build` lokalnie przechodzi.
+
+**Wynik:** przebieg [49537404418](https://github.com/FifiLen/engineering-project/actions/runs/49537404418) na `ef5cf28` zielony (lint, typy, migracje, testy, build).
