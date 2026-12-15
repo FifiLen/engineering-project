@@ -419,6 +419,7 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
           <div className="row head" role="row" style={{ gridTemplateColumns: grid }}>
             {selectable && (
               <span role="columnheader">
+                <span className="visually-hidden">{t('list.columns.select')}</span>
                 {canDelete && (
                   <input
                     type="checkbox"
@@ -437,7 +438,7 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
               if (header !== undefined)
                 return (
                   <span key={field} role="columnheader">
-                    {header}
+                    {header ?? <span className="visually-hidden">{t('list.columns.actions')}</span>}
                   </span>
                 );
               const sortable = resource.fields[field]?.sortable && !maskedFields.has(field);
@@ -459,7 +460,7 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
                       {active && (sortInfo.desc ? <ArrowDown /> : <ArrowUp />)}
                     </button>
                   ) : (
-                    fieldLabel(resource, field)
+                    fieldLabel(resource, field) || <span className="visually-hidden">{t('list.columns.actions')}</span>
                   )}
                 </span>
               );

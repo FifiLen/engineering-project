@@ -164,7 +164,7 @@ export function InlineList<T>(props: InlineListProps<T>) {
             if (header !== undefined)
               return (
                 <span key={field} role="columnheader">
-                  {header}
+                  {header ?? <span className="visually-hidden">{t('list.columns.actions')}</span>}
                 </span>
               );
             const sortable = resource.fields[field]?.sortable;
@@ -186,12 +186,16 @@ export function InlineList<T>(props: InlineListProps<T>) {
                     {active && (sortInfo.desc ? <ArrowDown /> : <ArrowUp />)}
                   </button>
                 ) : (
-                  fieldLabel(resource, field)
+                  fieldLabel(resource, field) || <span className="visually-hidden">{t('list.columns.actions')}</span>
                 )}
               </span>
             );
           })}
-          {props.trailing && <span role="columnheader" />}
+          {props.trailing && (
+            <span role="columnheader">
+              <span className="visually-hidden">{t('list.columns.actions')}</span>
+            </span>
+          )}
         </div>
         {state.status === 'loading' && <div className="row" aria-busy="true" />}
         {data?.items.map((item) => (

@@ -23,6 +23,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { api, ApiRequestError, errorMessage } from '../../../lib/api';
 import { formatDuration, formatTime, t } from '../../../lib/i18n';
+import { useListboxKeys } from '../listbox';
 import { useStaffFeed } from '../../../lib/realtime';
 import { useSession } from '../../../lib/session';
 import { Banner } from '../access/common';
@@ -635,6 +636,18 @@ function ScooterPicker({
       .filter(Boolean)
       .join(' · ');
 
+  const pick = (s: ScooterListItem) => {
+    onChange(s);
+    setOpen(false);
+  };
+  const keys = useListboxKeys({
+    listId: 'sim-scooter-list',
+    count: results.length,
+    open,
+    setOpen,
+    onPick: (i) => pick(results[i]!),
+  });
+
   return (
     <div className="field sim-picker">
       <label className="label" htmlFor="sim-scooter">
@@ -651,6 +664,8 @@ function ScooterPicker({
           aria-expanded={open}
           aria-controls="sim-scooter-list"
           aria-autocomplete="list"
+          aria-activedescendant={keys.activeDescendant}
+          onKeyDown={keys.onKeyDown}
           onFocus={() => {
             setOpen(true);
             setQuery('');
@@ -663,20 +678,19 @@ function ScooterPicker({
       {open && (
         <ul id="sim-scooter-list" className="picker-list" role="listbox">
           {error && <li className="small bad">{error}</li>}
-          {results.map((s) => (
-            <li key={s.id} role="option" aria-selected={value?.id === s.id}>
-              <button
-                type="button"
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  onChange(s);
-                  setOpen(false);
-                }}
-              >
-                <span className="mono">{scooterNumber(s.number)}</span>
-                <span className="small ellipsis">{describe(s)}</span>
-                {!s.online && <AlertIcon size={14} />}
-              </button>
+          {results.map((s, i) => (
+            <li
+              key={s.id}
+              id={keys.optionId(i)}
+              role="option"
+              aria-selected={value?.id === s.id}
+              className={i === keys.active ? 'active' : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(s)}
+            >
+              <span className="mono">{scooterNumber(s.number)}</span>
+              <span className="small ellipsis">{describe(s)}</span>
+              {!s.online && <AlertIcon size={14} />}
             </li>
           ))}
           {!error && results.length === 0 && <li className="small sim-empty">{t('simulator.picker.none')}</li>}

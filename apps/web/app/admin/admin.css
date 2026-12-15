@@ -1777,6 +1777,12 @@ dialog.confirm .dialog-fields {
   line-height: 1.6;
   color: var(--ink);
 }
+/* Pole bez ramki: fokus pokazuje obwódka (WCAG 2.4.7; próba klawiatury 15 grudnia 2026). */
+.editor textarea:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 4px;
+  border-radius: 8px;
+}
 .md-preview h3 {
   font-size: 16px;
   margin: 0 0 8px;
@@ -2113,6 +2119,7 @@ dialog.confirm .dialog-fields {
   justify-content: space-between;
   margin-bottom: 10px;
 }
+.rd-section-head h2,
 .rd-section-head h3 {
   margin: 0;
   font-size: 15px;
@@ -5589,24 +5596,24 @@ dialog.end-dialog.stock-dialog {
   max-height: 320px;
   overflow: auto;
 }
-.picker-list button {
-  width: 100%;
+.picker-list [role='option'] {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
-  border: none;
   border-radius: 10px;
-  background: transparent;
-  font: inherit;
   font-size: 14px;
   color: var(--ink);
-  text-align: left;
   cursor: pointer;
 }
-.picker-list button:hover,
-.picker-list [aria-selected='true'] button {
+.picker-list [role='option']:hover,
+.picker-list [role='option'][aria-selected='true'] {
   background: var(--bg);
+}
+/* Opcja wskazana strzałkami (fokus zostaje w polu, `aria-activedescendant`). */
+.picker-list [role='option'].active {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
 }
 .picker-list .small {
   flex-grow: 1;

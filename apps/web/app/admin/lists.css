@@ -364,24 +364,25 @@ dialog.end-dialog .actions {
   padding: 10px;
   font-size: 13px;
 }
-.tm-options button {
-  width: 100%;
+.tm-options [role='option'] {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
-  border: none;
   border-radius: 10px;
-  background: transparent;
-  font: inherit;
   font-size: 14px;
   color: var(--ink);
   cursor: pointer;
 }
-.tm-options button:hover,
-.tm-options li[aria-selected='true'] button {
+.tm-options [role='option']:hover,
+.tm-options [role='option'][aria-selected='true'] {
   background: var(--accent-tint);
+}
+/* Opcja wskazana strzałkami (fokus zostaje w polu, `aria-activedescendant`). */
+.tm-options [role='option'].active {
+  outline: 2px solid var(--accent-text);
+  outline-offset: -2px;
 }
 .tm-options small {
   color: var(--muted);

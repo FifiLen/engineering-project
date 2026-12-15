@@ -260,7 +260,9 @@ export function TemplatesPage() {
               <span role="columnheader">{t('prints.templates.columns.fields')}</span>
               <span role="columnheader">{t('prints.templates.columns.default')}</span>
               <span role="columnheader">{t('prints.templates.columns.prints30')}</span>
-              <span role="columnheader" />
+              <span role="columnheader">
+                <span className="visually-hidden">{t('list.columns.actions')}</span>
+              </span>
             </div>
             {rows === null && !error && <div className="row" aria-busy="true" />}
             {rows &&
@@ -271,20 +273,24 @@ export function TemplatesPage() {
                 if (own.length === 0 && (any || activity !== 'all' || needle)) return null;
                 return (
                   <Fragment key={type}>
-                    <div className="pr-grp" role="row">
-                      <span className="pr-grp-name">{typeName(type)}</span>
-                      <span className="code">{type}</span>
-                      <span className="pr-grp-from">{t.dynamic(`prints.types.${type}.from`)}</span>
+                    <div role="row">
+                      <div className="pr-grp" role="cell" aria-colspan={6}>
+                        <span className="pr-grp-name">{typeName(type)}</span>
+                        <span className="code">{type}</span>
+                        <span className="pr-grp-from">{t.dynamic(`prints.types.${type}.from`)}</span>
+                      </div>
                     </div>
                     {!any && (
-                      <div className="pr-missing" role="row">
-                        <span>{t.dynamic(`prints.types.${type}.missing`)}</span>
-                        {write && (
-                          <button type="button" className="link pr-link-btn" onClick={() => setCreating(type)}>
-                            <UploadIcon size={14} />
-                            {t('prints.templates.upload')}
-                          </button>
-                        )}
+                      <div role="row">
+                        <div className="pr-missing" role="cell" aria-colspan={6}>
+                          <span>{t.dynamic(`prints.types.${type}.missing`)}</span>
+                          {write && (
+                            <button type="button" className="link pr-link-btn" onClick={() => setCreating(type)}>
+                              <UploadIcon size={14} />
+                              {t('prints.templates.upload')}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                     {own.map((row) => (

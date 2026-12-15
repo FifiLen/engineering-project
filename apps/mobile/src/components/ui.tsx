@@ -278,7 +278,8 @@ export function CodeInput({
         onBlur={() => setFocused(false)}
         keyboardType="number-pad"
         textContentType={sms ? 'oneTimeCode' : 'none'}
-        autoComplete={sms ? 'sms-otp' : 'off'}
+        // Wersja web: wartość z HTML (`sms-otp` to nazwa Androida, przeglądarka jej nie zna).
+        autoComplete={sms ? (Platform.OS === 'web' ? 'one-time-code' : 'sms-otp') : 'off'}
         maxLength={6}
         caretHidden
         style={styles.codeHidden}

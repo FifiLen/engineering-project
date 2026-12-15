@@ -249,7 +249,12 @@
     "errorCode": "Kod błędu: {code}",
     "retry": "Spróbuj ponownie",
     "bulkConfirmTitle": "{action}: {count, plural, one {# rekord} few {# rekordy} other {# rekordów}}",
-    "bulkDone": "Zmieniono {done} z {count}. {failed, plural, =0 {} other {Nie udało się: #.}}"
+    "bulkDone": "Zmieniono {done} z {count}. {failed, plural, =0 {} other {Nie udało się: #.}}",
+    "columns": {
+      "select": "Zaznaczenie",
+      "actions": "Działania",
+      "order": "Kolejność"
+    }
   },
   "form": {
     "newTitle": "{resource}: nowy rekord",

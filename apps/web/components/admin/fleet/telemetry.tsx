@@ -23,6 +23,7 @@ import { api, ApiRequestError, errorMessage } from '../../../lib/api';
 import { formatClock, formatDate, formatDateTime, formatTime, isToday, t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
 import { FleetTabs, useFleetSubtitle } from '../areas';
+import { useListboxKeys } from '../listbox';
 import {
   AlertIcon,
   BatteryIcon,
@@ -541,6 +542,19 @@ function ScooterPicker({ value, onChange }: { value: string | null; onChange: (i
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
 
+  const pick = (s: ScooterListItem) => {
+    setOpen(false);
+    setSelected(null);
+    onChange(s.id);
+  };
+  const keys = useListboxKeys({
+    listId: 'tm-options',
+    count: options.length,
+    open,
+    setOpen,
+    onPick: (i) => pick(options[i]!),
+  });
+
   return (
     <div className="tm-picker" ref={ref}>
       <label className="tm-picker-input">
@@ -550,6 +564,9 @@ function ScooterPicker({ value, onChange }: { value: string | null; onChange: (i
           role="combobox"
           aria-expanded={open}
           aria-controls="tm-options"
+          aria-autocomplete="list"
+          aria-activedescendant={keys.activeDescendant}
+          onKeyDown={keys.onKeyDown}
           value={open ? text : selected ? scooterNumber(selected.number) : ''}
           placeholder={t('fleetLists.telemetry.scooterPlaceholder')}
           onFocus={() => {
@@ -564,19 +581,18 @@ function ScooterPicker({ value, onChange }: { value: string | null; onChange: (i
       {open && (
         <ul className="tm-options" id="tm-options" role="listbox">
           {options.length === 0 && <li className="muted">{t('fleetLists.telemetry.noScooters')}</li>}
-          {options.map((s) => (
-            <li key={s.id} role="option" aria-selected={s.id === value}>
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setSelected(null);
-                  onChange(s.id);
-                }}
-              >
-                <span className="num strong">{scooterNumber(s.number)}</span>
-                <small>{t.dynamic(`fleetStatus.${s.fleetStatus}`)}</small>
-              </button>
+          {options.map((s, i) => (
+            <li
+              key={s.id}
+              id={keys.optionId(i)}
+              role="option"
+              aria-selected={s.id === value}
+              className={i === keys.active ? 'active' : undefined}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(s)}
+            >
+              <span className="num strong">{scooterNumber(s.number)}</span>
+              <small>{t.dynamic(`fleetStatus.${s.fleetStatus}`)}</small>
             </li>
           ))}
         </ul>

@@ -16,7 +16,7 @@ Gdy materiały się znajdą, tabele dostaną kolumnę z nazwami zasad z wykładu
   - w panelu i na stronie robi próbę klawiatury: do 80 przystanków klawiszem Tab, z oceną widoczności fokusu i nazwy elementu;
   - w aplikacji mierzy cele dotykowe.
 
-  Trasy zbiera z plików tras Next.js i Expo Router, więc nowy ekran sam trafia do przeglądu. Wynik: [podsumowanie](ick/axe/podsumowanie.md) i JSON z przykładami elementów w `docs/obrona/ick/axe/`.
+  Trasy zbiera z plików tras Next.js i Expo Router, więc nowy ekran sam trafia do przeglądu. Wynik: [podsumowanie](ick/axe/podsumowanie.md) (ostatni pełny przegląd; ten z 13 grudnia w [`podsumowanie-2026-12-13.md`](ick/axe/podsumowanie-2026-12-13.md)) i JSON z przykładami elementów w `docs/obrona/ick/axe/`.
 - **Kontrast par tokenów** z [`tokens.json`](../projekt/tokens.json), liczony wzorem WCAG ([tabela niżej](#kontrast-tokenów)).
 - **Przegląd kodu** panelu (`apps/web`) i aplikacji (`apps/mobile`) pod kątem każdej heurystyki, z odwołaniem do pliku i wiersza. Najważniejsze ustalenia sprawdziliśmy drugi raz w kodzie.
 - **Zrzuty ekranów** z przeglądu (`tools/a11y/.out/`, poza repozytorium). Wybrane leżą w [`ick/zrzuty/`](ick/zrzuty).
@@ -93,7 +93,7 @@ Pozostałe pary tekstowe spełniają próg z zapasem. Przykłady: `ink` na `bg` 
 
 ## Automatyczny przegląd (axe-core)
 
-Pełne liczby: [podsumowanie](ick/axe/podsumowanie.md). Najważniejsze wyniki:
+Pełne liczby: [podsumowanie z 13 grudnia](ick/axe/podsumowanie-2026-12-13.md). Wynik po poprawkach: [niżej](#ponowny-przegląd-po-poprawkach-15-grudnia-2026). Najważniejsze wyniki z 13 grudnia:
 
 | Reguła axe | Kryterium | Panel | Strona | Aplikacja (web) | Ustalenie |
 |---|---|---|---|---|---|
@@ -125,6 +125,59 @@ Na dwóch trasach aplikacji axe zgłosił też elementy nakładki deweloperskiej
   - wiersze zgód (23 px);
   - odnośnik „Zmień” (18 px).
 - Szczegóły w U13.
+
+## Ponowny przegląd po poprawkach (15 grudnia 2026)
+
+Koniec kroku 6 planu iteracji 9, po grupach 12–16 i po poprawkach z tego przeglądu. To samo środowisko i to samo polecenie (`pnpm db:with hulajnogi_history pnpm a11y:scan`), 242 przebiegi bez błędów i pominięć. Wynik: [`2026-12-15.json`](ick/axe/2026-12-15.json) i [podsumowanie](ick/axe/podsumowanie.md).
+
+**Trasy bez żadnego naruszenia**
+
+| Klient | Tryb jasny | Tryb ciemny |
+|---|---|---|
+| panel (77 tras) | 35 → 74 | 3 → 74 |
+| strona (6 tras) | 4 → 6 | 0 → 6 |
+| aplikacja web (38 tras) | 0 → 0 | 0 → 0 |
+
+W aplikacji 37 z 38 tras w każdym trybie ma już tylko `region` (dobra praktyka, nie kryterium WCAG): react-native-web nie tworzy punktów orientacyjnych (U22).
+
+**Naruszenia według reguły (elementy, 13 → 15 grudnia)**
+
+| Reguła axe | Wpływ | Elementy | Co zmieniło wynik |
+|---|---|---|---|
+| `color-contrast` | serious | 654 → 0 | jedno źródło kolorów i test kontrastu (grupa 12, U1, U9) |
+| `document-title`, `html-has-lang` | serious | 76 → 0, 4 → 0 | tytuły tras i `lang="pl"` (grupa 14, U7) |
+| `aria-required-attr`, `aria-allowed-attr` | critical | 62 → 0, 22 → 0 | `aria-checked` w aplikacji, `radiogroup` w panelu (grupa 15, U12) |
+| `aria-required-children` | critical | 66 → 0 | stan pusty poza tabelą (grupa 15); komórki w tabeli FAQ i wiersze grup w wydrukach (ten przegląd) |
+| `nested-interactive` | serious | 16 → 0 | wiersz wersji szablonu (grupa 15); lista wyboru hulajnogi bez przycisków w opcjach i mapa przejazdu jako `region` (ten przegląd) |
+| `empty-table-header` | minor | 22 → 0 | ukryty tekst w kolumnach zaznaczania i działań (ten przegląd) |
+| `autocomplete-valid` | serious | 2 → 0 | `one-time-code` w polu kodu SMS w wersji web (ten przegląd) |
+| `heading-order` | moderate | 2 → 0 | sekcje strony płatności jako `<h2>` (ten przegląd) |
+| `scrollable-region-focusable`, `svg-img-alt` | serious | 8 → 0, 4 → 0 | nakładka deweloperska Expo nie pojawiła się w przeglądzie |
+| `target-size` | serious | 8 → 4 | „Pobierz” w wersjach szablonu i wiersze zgód (grupa 15); zostały etykiety stref, niżej |
+| `label-content-name-mismatch` | serious | 18 → 2 | przyciski sklepów i „Strefy” (grupa 14); zostaje wiersz „Moich zgłoszeń”, niżej |
+| `landmark-one-main`, `page-has-heading-one` | moderate | 8 → 4, 6 → 2 | w aplikacji (`/mapa`, `/zablokowane`, te same trasy co nakładka Expo) już nie występują; zostają `/admin/mapa` i `/admin/strefy` (U22) |
+| `region` | moderate | 350 → 322 | U22, dług świadomy |
+| `aria-allowed-role` | minor | 2 → 2 | wiersz-odnośnik `<a role="row">` w Treściach, dług świadomy |
+
+**Co zostało i dlaczego**
+- **`/admin/strefy`, `target-size`:** etykiety obszaru działania i strefy S-01 mają ten sam punkt kotwicy, więc nachodzą na siebie (19 px wysokości, 1 px wolnego miejsca). Tę samą strefę wybiera lista stref obok mapy, co WCAG 2.5.8 przyjmuje jako równoważny element. Rozsuwanie etykiet jest długiem w [arc42 §11](../arc42/11-ryzyka-i-dlug-techniczny.md).
+- **`/zgloszenia`, `label-content-name-mismatch`:** nazwa wiersza to teraz widoczny tekst w tej samej kolejności („Inne, Rozwiązane, Z-1232 · #0028 · 1 paź”, nowa odpowiedź na końcu). Funkcje tekstowe axe dają dla tego wiersza identyczny tekst widoczny i nazwę po normalizacji. Mimo to reguła zgłasza błąd nawet przy nazwie skopiowanej z tekstu widocznego, a ten sam fragment odtworzony poza aplikacją przechodzi. Uznajemy to za fałszywy alarm axe na drzewie react-native-web. Kryterium 2.5.3 (nazwa zawiera widoczny tekst i od niego się zaczyna) jest spełnione.
+- **`/admin/mapa`, `/admin/strefy`:** bez `<main>` i `<h1>` (U22, niski).
+- **Wskaźnik „Bundling…”:** w przebiegu z przebudową pakietów Metro axe zgłaszał `aria-progressbar-name` na trasach aplikacji w trybie jasnym. To dymek serwera deweloperskiego Expo Router (`SuspenseFallback`), którego nie ma w buildzie, tak jak nakładka `expo-log` 13 grudnia. Każdy `ActivityIndicator` aplikacji ma nazwę. Wynik zapisany wyżej pochodzi z przebiegu z rozgrzanym Metro.
+
+**Klawiatura (panel i strona, 83 trasy):** pola bez widocznego fokusu 4 → 0.
+- **Edytor treści dokumentu prawnego** (`/admin/tresci/wersje/[id]`) to była prawdziwa usterka. Pole bez ramki miało `outline: none`, a 13 grudnia omyłkowo zaliczyliśmy je do fałszywych alarmów edytora Markdown. Ma teraz obwódkę `:focus-visible`.
+- **Pola daty** w nowej wersji cennika i w formularzu aktualności były fałszywym alarmem próby. Ostatni przystanek pola `datetime-local` w Chrome to przycisk kalendarza w cieniu pola: `:focus` nie pasuje wtedy do pola, a przycisk ma własną obwódkę przeglądarki (sprawdzone ręcznie). Próba uznaje ten przystanek za widoczny.
+- **Edytory Markdown:** próba porównuje teraz styl czterech przodków zamiast dwóch, więc widzi ramkę `.md-box:focus-within`.
+- **Pole `.changed`** w cenniku ma obwódkę fokusu od grupy 15.
+- **Bez zmian:** odnośnika „przejdź do treści” nadal nie ma (U22).
+
+**Cele dotykowe (aplikacja web, 38 tras):** elementów 279 → 292, poniżej 44 px 52 → 30, poniżej 24 px 26 → 24. Pozostałe poniżej 24 px to:
+- pola tekstowe mierzone bez ramki pola (20 px), bo cel to cała ramka 60 pt;
+- atrybucja mapy MapLibre (14 px);
+- odnośniki „Regulamin” i „Politykę prywatności” w zdaniu zgody (wyjątek dla celów w tekście).
+
+Przełączniki ustawień (51 × 31) mają `hitSlop` 8, czyli 47 pt w aplikacji natywnej. W wersji web, gdzie `hitSlop` nie działa, też przekraczają 24 px z WCAG 2.5.8.
 
 ## Heurystyki Nielsena
 

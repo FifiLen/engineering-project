@@ -46,15 +46,17 @@ export async function keyboardProbe(page: Page): Promise<KeyboardProbe> {
       const s = getComputedStyle(el) as unknown as Record<string, string>;
       return props.map((p) => s[p]).join('|');
     };
+    // Element i trzech przodków: ramka `:focus-within` bywa na dalszym przodku (edytor Markdown, `.md-box`).
+    const chain = (el: Element): string => {
+      const parts: string[] = [];
+      for (let node: Element | null = el, depth = 0; node && depth < 4; node = node.parentElement, depth++)
+        parts.push(snapshot(node));
+      return parts.join('#');
+    };
     for (const el of document.querySelectorAll(
       'a[href], button, input, select, textarea, summary, [tabindex], [contenteditable="true"]',
-    )) {
-      const parent = el.parentElement;
-      baseline.set(
-        el,
-        `${snapshot(el)}#${parent ? snapshot(parent) : ''}#${parent?.parentElement ? snapshot(parent.parentElement) : ''}`,
-      );
-    }
+    ))
+      baseline.set(el, chain(el));
     (window as unknown as { __a11yBaseline: Map<Element, string> }).__a11yBaseline = baseline;
     window.scrollTo(0, 0);
   }, FOCUS_PROPS);
@@ -72,11 +74,19 @@ export async function keyboardProbe(page: Page): Promise<KeyboardProbe> {
         return props.map((p) => s[p]).join('|');
       };
       const baseline = (window as unknown as { __a11yBaseline: Map<Element, string> }).__a11yBaseline.get(el);
-      const parent = el.parentElement;
-      const now = `${snapshot(el)}#${parent ? snapshot(parent) : ''}#${parent?.parentElement ? snapshot(parent.parentElement) : ''}`;
+      const parts: string[] = [];
+      for (let node: Element | null = el, depth = 0; node && depth < 4; node = node.parentElement, depth++)
+        parts.push(snapshot(node));
+      const now = parts.join('#');
       const s = getComputedStyle(el);
       const outline = s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0;
-      const indicator = outline || (baseline !== undefined ? baseline !== now : s.boxShadow !== 'none');
+      // Ostatni przystanek pola daty w Chrome to przycisk kalendarza w cieniu pola: `:focus` nie pasuje
+      // wtedy do pola, a przycisk ma własną obwódkę przeglądarki (sprawdzone ręcznie 15 grudnia 2026).
+      const datePicker =
+        el instanceof HTMLInputElement &&
+        ['date', 'datetime-local', 'time', 'month', 'week'].includes(el.type) &&
+        !el.matches(':focus');
+      const indicator = outline || datePicker || (baseline !== undefined ? baseline !== now : s.boxShadow !== 'none');
       const labelledBy = el.getAttribute('aria-labelledby');
       const labelText = labelledBy
         ? labelledBy

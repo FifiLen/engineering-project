@@ -269,7 +269,9 @@ export function FaqPage() {
           <div className="card" style={{ padding: '14px 0 0' }} aria-busy={!data}>
             <div className="table" role="table">
               <div className="row head" role="row" style={{ gridTemplateColumns: grid }}>
-                <span />
+                <span role="columnheader">
+                  <span className="visually-hidden">{t('list.columns.order')}</span>
+                </span>
                 <span role="columnheader">{t('content.faq.columns.no')}</span>
                 <span role="columnheader">{t('resource.faq-items.fields.question')}</span>
                 <span role="columnheader">{t('content.faq.columns.visible')}</span>
@@ -282,51 +284,57 @@ export function FaqPage() {
                 if (shown.length === 0 && (q || filter.kind === 'status')) return null;
                 return (
                   <Fragment key={category.id}>
-                    <div className="ct-grp">
-                      <b>{category.name}</b>
-                      <span>{t('content.faq.questions', { count: category.items })}</span>
-                      {canWrite && (
-                        <button
-                          type="button"
-                          className="icon-btn plain sm"
-                          aria-label={t('content.faq.rename', { name: category.name })}
-                          onClick={() => {
-                            setRename(category);
-                            setNewName(category.name);
-                          }}
-                        >
-                          <PencilIcon size={13} />
-                        </button>
-                      )}
-                      <span className="grow" />
-                      {canWrite && category.items === 0 && (
-                        <button type="button" className="link danger-text" onClick={() => setRemoveCategory(category)}>
-                          {t('content.faq.deleteCategory')}
-                        </button>
-                      )}
-                      {canWrite && categories.length > 1 && (
-                        <span className="ct-catorder">
-                          {t('content.faq.categoryOrder')}
+                    <div role="row">
+                      <div className="ct-grp" role="cell" aria-colspan={5}>
+                        <b>{category.name}</b>
+                        <span>{t('content.faq.questions', { count: category.items })}</span>
+                        {canWrite && (
                           <button
                             type="button"
                             className="icon-btn plain sm"
-                            disabled={index === 0}
-                            aria-label={t('content.faq.categoryUp', { name: category.name })}
-                            onClick={() => void moveCategory(index, index - 1)}
+                            aria-label={t('content.faq.rename', { name: category.name })}
+                            onClick={() => {
+                              setRename(category);
+                              setNewName(category.name);
+                            }}
                           >
-                            <ArrowUp />
+                            <PencilIcon size={13} />
                           </button>
+                        )}
+                        <span className="grow" />
+                        {canWrite && category.items === 0 && (
                           <button
                             type="button"
-                            className="icon-btn plain sm"
-                            disabled={index === categories.length - 1}
-                            aria-label={t('content.faq.categoryDown', { name: category.name })}
-                            onClick={() => void moveCategory(index, index + 1)}
+                            className="link danger-text"
+                            onClick={() => setRemoveCategory(category)}
                           >
-                            <ArrowDown />
+                            {t('content.faq.deleteCategory')}
                           </button>
-                        </span>
-                      )}
+                        )}
+                        {canWrite && categories.length > 1 && (
+                          <span className="ct-catorder">
+                            {t('content.faq.categoryOrder')}
+                            <button
+                              type="button"
+                              className="icon-btn plain sm"
+                              disabled={index === 0}
+                              aria-label={t('content.faq.categoryUp', { name: category.name })}
+                              onClick={() => void moveCategory(index, index - 1)}
+                            >
+                              <ArrowUp />
+                            </button>
+                            <button
+                              type="button"
+                              className="icon-btn plain sm"
+                              disabled={index === categories.length - 1}
+                              aria-label={t('content.faq.categoryDown', { name: category.name })}
+                              onClick={() => void moveCategory(index, index + 1)}
+                            >
+                              <ArrowDown />
+                            </button>
+                          </span>
+                        )}
+                      </div>
                     </div>
                     {shown.map((item) => {
                       const position = list.indexOf(item);
@@ -358,12 +366,16 @@ export function FaqPage() {
                           tabIndex={0}
                           aria-label={t('content.faq.rowLabel', { question: item.question })}
                         >
-                          <span className="handle" aria-hidden="true">
+                          <span className="handle" role="cell">
                             {draggable && <GripIcon size={14} />}
                           </span>
-                          <span className="num muted">{position + 1}</span>
-                          <span className="strong-500">{item.question}</span>
-                          <span className="ct-vis-row">
+                          <span className="num muted" role="cell">
+                            {position + 1}
+                          </span>
+                          <span className="strong-500" role="cell">
+                            {item.question}
+                          </span>
+                          <span className="ct-vis-row" role="cell">
                             <span className={item.showOnWeb ? 'ct-vis' : 'ct-vis off'}>
                               <GlobeIcon size={12} />
                               {t('content.faq.web')}
@@ -373,7 +385,7 @@ export function FaqPage() {
                               {t('content.faq.app')}
                             </span>
                           </span>
-                          <span className="ct-status">
+                          <span className="ct-status" role="cell">
                             <StatusPill status={item.status} plural={item.status !== 'DRAFT'} />
                             {draggable && (
                               <span className="ct-row-arrows">
@@ -408,8 +420,10 @@ export function FaqPage() {
                       );
                     })}
                     {list.length === 0 && (
-                      <div className="row">
-                        <span className="small">{t('content.faq.emptyCategory')}</span>
+                      <div className="row" role="row">
+                        <span className="small" role="cell" aria-colspan={5}>
+                          {t('content.faq.emptyCategory')}
+                        </span>
                       </div>
                     )}
                   </Fragment>

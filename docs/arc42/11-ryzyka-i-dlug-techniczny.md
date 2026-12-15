@@ -81,6 +81,7 @@
 | U20: rezerwacji nie da się przedłużyć; ekran kodu SMS nie podaje ważności | Niski | Przedłużenie rezerwacji to zmiana procesu poza zakresem; ważność kodu do dopisania przy okazji zmian ekranu |
 | U21: przycisk zapisu w panelu nie mówi „Zapisywanie…” | Niski | Przycisk jest nieaktywny w trakcie zapisu; kierunek: etykieta stanu |
 | U22: brak odnośnika „przejdź do treści”, mapa i strefy bez `<main>`, edytor stref tylko myszą | Niski | Kierunek: odnośnik do `#main`, import GeoJSON jako alternatywa dla rysowania |
+| Resztki przeglądu axe z 15 grudnia 2026 (koniec kroku 6 iteracji 9) | Niski | [Zestawienie](../obrona/ick.md#ponowny-przegląd-po-poprawkach-15-grudnia-2026): etykiety obszaru działania i strefy S-01 na `/admin/strefy` mają ten sam punkt kotwicy i nachodzą na siebie (tę samą strefę wybiera lista obok mapy; kierunek: rozsuwanie etykiet), wiersz-odnośnik `<a role="row">` w Treściach, `region` w wersji web aplikacji (react-native-web nie tworzy punktów orientacyjnych; razem z U22) |
 | U24: trzy style „Wstecz” i kilka sposobów budowy odnośników w aplikacji | Niski | Kierunek: jeden `TextLink` i opis wariantów „Wstecz” w design systemie |
 | U27: brak skrótów klawiszowych i zapisanych filtrów w panelu | Niski | Kierunek rozwoju |
 | U28: zasady jazdy tylko po rejestracji, panel bez strony pomocy | Niski | Kierunek: „Zasady jazdy” w profilu i w Pomocy (ekran `/zasady` już istnieje, a ADR 0087 dopuszcza go w trakcie przejazdu); pomoc panelu jako dokument |

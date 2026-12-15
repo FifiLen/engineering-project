@@ -72,60 +72,63 @@ export default function TicketsScreen() {
       ) : (
         <>
           <ListGroup>
-            {items.map((item, i) => (
-              <Pressable
-                key={item.id}
-                accessibilityRole="button"
-                accessibilityLabel={[
-                  categoryList(item.categories),
-                  statusName(item.status),
-                  item.hasUnreadReply ? t('tickets.list.unread') : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                onPress={() => router.push({ pathname: '/zgloszenie/[id]', params: { id: item.id } })}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: 14,
-                  minHeight: 76,
-                  paddingLeft: 16,
-                  paddingRight: 12,
-                  borderTopWidth: i ? 1 : 0,
-                  borderColor: theme.line,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <IconBadge icon={ticketIcon(item.categories)} tone="neutral" size={40} iconSize={19} />
-                <View style={{ flex: 1, gap: 4, paddingVertical: 12, minWidth: 0 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        flex: 1,
-                        fontSize: 16,
-                        fontWeight: item.hasUnreadReply ? '600' : '500',
-                        color: theme.ink,
-                      }}
-                    >
-                      {categoryList(item.categories)}
-                    </Text>
-                    {item.hasUnreadReply && (
-                      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentText }} />
-                    )}
-                    <StatusChip status={item.status} />
+            {items.map((item, i) => {
+              const line = t('tickets.list.line', {
+                ticket: ticketLabel(item.number),
+                scooter: scooterNo(item.scooterNumber),
+                when: listDate(item.updatedAt),
+              });
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  // Nazwa zaczyna się od widocznego tekstu w tej samej kolejności (WCAG 2.5.3), nowa odpowiedź na końcu.
+                  accessibilityLabel={[
+                    categoryList(item.categories),
+                    statusName(item.status),
+                    line,
+                    item.hasUnreadReply ? t('tickets.list.unread') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                  onPress={() => router.push({ pathname: '/zgloszenie/[id]', params: { id: item.id } })}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 14,
+                    minHeight: 76,
+                    paddingLeft: 16,
+                    paddingRight: 12,
+                    borderTopWidth: i ? 1 : 0,
+                    borderColor: theme.line,
+                    opacity: pressed ? 0.7 : 1,
+                  })}
+                >
+                  <IconBadge icon={ticketIcon(item.categories)} tone="neutral" size={40} iconSize={19} />
+                  <View style={{ flex: 1, gap: 4, paddingVertical: 12, minWidth: 0 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          flex: 1,
+                          fontSize: 16,
+                          fontWeight: item.hasUnreadReply ? '600' : '500',
+                          color: theme.ink,
+                        }}
+                      >
+                        {categoryList(item.categories)}
+                      </Text>
+                      {item.hasUnreadReply && (
+                        <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.accentText }} />
+                      )}
+                      <StatusChip status={item.status} />
+                    </View>
+                    <Text style={{ fontSize: 13, color: theme.muted }}>{line}</Text>
                   </View>
-                  <Text style={{ fontSize: 13, color: theme.muted }}>
-                    {t('tickets.list.line', {
-                      ticket: ticketLabel(item.number),
-                      scooter: scooterNo(item.scooterNumber),
-                      when: listDate(item.updatedAt),
-                    })}
-                  </Text>
-                </View>
-                <Icon name="chevron" color={theme.lineStrong} size={18} />
-              </Pressable>
-            ))}
+                  <Icon name="chevron" color={theme.lineStrong} size={18} />
+                </Pressable>
+              );
+            })}
           </ListGroup>
           <Note style={{ marginTop: -4, paddingHorizontal: 4 }}>{t('tickets.list.note')}</Note>
         </>

@@ -197,7 +197,11 @@ export default function ReportScreen() {
               {rentalLine && <Text style={{ fontSize: 14, color: theme.muted }}>{rentalLine}</Text>}
             </View>
             {subject.changeable && (
-              <Pressable accessibilityRole="button" onPress={() => setChangeOpen(true)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setChangeOpen(true)}
+                style={{ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' }}
+              >
                 <Text style={{ fontSize: 16, fontWeight: '500', color: theme.accentText }}>
                   {t('tickets.form.change')}
                 </Text>

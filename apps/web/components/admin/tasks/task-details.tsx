@@ -364,7 +364,9 @@ function PartsCard({
           <span role="columnheader" className="right-cell">
             {t('tasks.parts.cost')}
           </span>
-          <span role="columnheader" />
+          <span role="columnheader">
+            <span className="visually-hidden">{t('list.columns.actions')}</span>
+          </span>
         </div>
         {task.parts.map((p) => (
           <div key={p.partId} className="prow" role="row">

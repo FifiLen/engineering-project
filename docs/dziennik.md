@@ -3109,3 +3109,59 @@ Krok 6 planu, grupa 16: zmiany z pytania 10 planu iteracji 9 (w zakresie te, kt�
 4. Panel → Raporty: „Ostatnio … · P. Mazur” → Historia → „Filtry” → „Zlecił”.
 
 **Następny krok:** pełny `pnpm a11y:scan` i porównanie z przeglądem z 13 grudnia, duży tekst i ograniczenie ruchu w symulatorze iOS; potem krok 7 planu iteracji 9.
+
+## Iteracja 9: przegląd końcowy kroku 6, pełny `a11y:scan` i porównanie z 13 grudnia (15 grudnia 2026)
+
+Koniec kroku 6 planu iteracji 9: pełny przegląd dostępności po grupach 12–16 i porównanie z przeglądem ICK z 13 grudnia. Przegląd pokazał resztki ustaleń średnich U11–U13, więc zgodnie z decyzją autora z 13 grudnia (poprawiamy wysokie i średnie) poprawiłem je przed zapisaniem wyniku. Bez ADR i migracji. Zestawienie z dowodami: [ICK, ponowny przegląd](obrona/ick.md#ponowny-przegląd-po-poprawkach-15-grudnia-2026).
+
+**Wynik** (`pnpm db:with hulajnogi_history pnpm a11y:scan`, 242 przebiegi, [`2026-12-15.json`](obrona/ick/axe/2026-12-15.json), [podsumowanie](obrona/ick/axe/podsumowanie.md); podsumowanie z 13 grudnia zostaje jako [`podsumowanie-2026-12-13.md`](obrona/ick/axe/podsumowanie-2026-12-13.md)):
+- **Trasy panelu bez naruszeń:** w trybie jasnym 35 → 74, w ciemnym 3 → 74 (na 77).
+- **Strona:** 6 z 6 tras w obu trybach bez naruszeń.
+- **Aplikacja web:** 37 z 38 tras w każdym trybie ma już tylko `region` (react-native-web nie tworzy punktów orientacyjnych, U22).
+- **Naruszenia krytyczne:** 150 → 0 elementów.
+- **`color-contrast`:** 654 → 0.
+- **Klawiatura:** pola bez widocznego fokusu 4 → 0.
+- **Cele dotykowe poniżej 44 px:** 52 → 30.
+
+**Poprawione w tym przeglądzie**
+- **Tabele panelu (U12):**
+  - FAQ: komórki `role="cell"`, wiersz kategorii jako `role="row"` z jedną komórką `aria-colspan`, kolumna uchwytu z ukrytym tytułem;
+  - Wydruki → Szablony: wiersze rodzajów dokumentu i „brak szablonu” w ten sam sposób;
+  - kolumny bez tytułu (zaznaczanie, działania, „Pobierz”) mają ukryty tekst `list.columns.*` w `ResourceList`, `InlineList`, szablonach, zadaniu i pulpicie (`empty-table-header` 22 → 0).
+- **Lista wyboru hulajnogi (U12):** w telemetrii i symulatorze opcje `role="option"` miały w środku przyciski (`nested-interactive`). Nowy `useListboxKeys` (`components/admin/listbox.ts`): fokus zostaje w polu, strzałki przesuwają wskazaną opcję (`aria-activedescendant`, obwódka), Enter wybiera, Escape zamyka; kliknięcie myszą bez zmian.
+- **Mapa przejazdu:** kontener MapLibre z elementami do fokusu miał `role="img"`; teraz `role="region"` z tą samą nazwą.
+- **Fokus (U11):** edytor treści dokumentu prawnego (`/admin/tresci/wersje/[id]`) miał `outline: none` bez ramki. 13 grudnia omyłkowo uznałem go za fałszywy alarm edytora Markdown. Ma teraz obwódkę `:focus-visible`.
+- **Nagłówki:** sekcja „Zdarzenia operatora” na stronie płatności jest `<h2>` pod `<h1>`, a w szufladzie zostaje `<h3>` pod `<h2>`.
+- **Aplikacja:**
+  - „Zmień” w zgłoszeniu ma cel 44 pt (U13; `hitSlop` nie działa w wersji web);
+  - pole kodu SMS w wersji web ma `autoComplete="one-time-code"` (`sms-otp` to nazwa Androida);
+  - nazwa wiersza „Moich zgłoszeń” to widoczny tekst w tej samej kolejności, nowa odpowiedź na końcu.
+- **Próba klawiatury (`tools/a11y`):**
+  - porównuje styl elementu i czterech przodków (było dwóch), więc widzi ramkę `.md-box:focus-within`;
+  - uznaje przycisk kalendarza pola daty za przystanek z obwódką przeglądarki. W Chrome ostatni przystanek `datetime-local` jest w cieniu pola, `:focus` wtedy do pola nie pasuje, a przycisk ma własną obwódkę. Sprawdzone ręcznie w Chrome i w Chrome bez okna.
+
+**Zostaje** (dług świadomy w arc42 §11):
+- **Etykiety stref na `/admin/strefy`:** etykiety obszaru działania i S-01 nachodzą na siebie, bo mają ten sam punkt kotwicy. Tę samą strefę wybiera lista obok mapy.
+- **`<a role="row">` w Treściach.**
+- **`/admin/mapa` i `/admin/strefy` bez `<main>` i `<h1>`** (U22).
+- **`region` w wersji web aplikacji** (U22).
+
+**Odstępstwa i uwagi**
+- **Wiersz „Moich zgłoszeń”:** axe dalej zgłasza `label-content-name-mismatch`. Funkcje tekstowe axe dają dla tego wiersza ten sam tekst widoczny i nazwę po normalizacji, a reguła odrzuca nawet nazwę skopiowaną z tekstu widocznego. Ten sam fragment odtworzony poza aplikacją przechodzi. Uznane za fałszywy alarm; kryterium WCAG 2.5.3 jest spełnione.
+- **Cztery pełne przebiegi:**
+  - pierwszy, przed poprawkami: panel 60 i 59 tras bez naruszeń;
+  - drugi, po poprawkach: 73 i 73;
+  - trzeci miał aplikację w trybie jasnym w trakcie przebudowy pakietów Metro: dymek „Bundling…” Expo Router bez nazwy (`aria-progressbar-name`) na 33 trasach i tylko 58 elementów w próbie celów;
+  - zapisany jest czwarty, z rozgrzanym Metro.
+- **Ręcznie niesprawdzone:** obsługa listy wyboru hulajnogi z klawiatury i wygląd zmienionych tabel w panelu. Wymagają sesji operatora w przeglądarce. axe potwierdza strukturę, a `tsc`, ESLint i testy panelu przechodzą.
+
+**Weryfikacja**
+- `tsc` i ESLint w `apps/web`, `apps/mobile` i `tools/a11y`; testy `apps/web` (9).
+- Sesje operatora i klienta zakłada i unieważnia samo narzędzie przeglądu. `api-history`, `web-reports-start` i `mobile-web` zatrzymane po przeglądzie.
+
+**Scenariusz demo**
+1. Panel → Flota → Telemetria → pole „Hulajnoga” → strzałka w dół, strzałka w dół, Enter: wybrana druga hulajnoga, fokus zostaje w polu.
+2. Panel → Treści → Dokumenty → wersja → Tab do treści: obwódka wokół pola.
+3. `docs/obrona/ick.md`, sekcja „Ponowny przegląd po poprawkach”: tabela 13 → 15 grudnia.
+
+**Następny krok:** duży tekst i ograniczenie ruchu w symulatorze iOS (development build), potem krok 7 planu iteracji 9 (spis widoków, po decyzji o nazwie marki).

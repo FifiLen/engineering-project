@@ -155,7 +155,7 @@ export function RouteMap({ route, position, ended, interactive = true, label }: 
 
   return (
     <div className="route-map">
-      <div ref={container} className="route-canvas" role="img" aria-label={label} />
+      <div ref={container} className="route-canvas" role="region" aria-label={label} />
       {zonesLoaded && located.length === 0 && <div className="route-empty">{t('rentals.map.noRoute')}</div>}
     </div>
   );

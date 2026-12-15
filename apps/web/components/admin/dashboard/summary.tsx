@@ -302,7 +302,9 @@ export function MyTasksCard({ data, now }: { data: NonNullable<DashboardSummary[
           <span role="columnheader">{t('dashboard.myTasks.scooter')}</span>
           <span role="columnheader">{t('dashboard.myTasks.status')}</span>
           <span role="columnheader">{t('dashboard.myTasks.due')}</span>
-          <span role="columnheader" />
+          <span role="columnheader">
+            <span className="visually-hidden">{t('list.columns.actions')}</span>
+          </span>
         </div>
         {data.items.map((task) => (
           <Link key={task.taskId} role="row" className="dash-task-row" href={`/admin/zadania/${task.taskId}`}>

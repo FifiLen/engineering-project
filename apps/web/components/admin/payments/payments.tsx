@@ -225,7 +225,7 @@ export function PaymentPage({ id }: { id: string }) {
         </div>
       </div>
       <section className="card section-card detail-card">
-        <PaymentBody payment={payment} />
+        <PaymentBody payment={payment} sectionHeading="h2" />
       </section>
     </>
   );
@@ -250,7 +250,14 @@ function PaymentHead({ payment }: { payment: PaymentAdminDetails | null }) {
 }
 
 /** Kwota, dane płatności i zdarzenia operatora (webhooki, zwroty). */
-function PaymentBody({ payment }: { payment: PaymentAdminDetails }) {
+/** `sectionHeading`: na stronie płatności pod `<h1>` sekcje są `<h2>`, w szufladzie pod `<h2>` są `<h3>`. */
+function PaymentBody({
+  payment,
+  sectionHeading: Heading = 'h3',
+}: {
+  payment: PaymentAdminDetails;
+  sectionHeading?: 'h2' | 'h3';
+}) {
   const { can } = useSession();
   const card = cardOf(payment.cardBrand, payment.cardLast4);
   return (
@@ -329,7 +336,7 @@ function PaymentBody({ payment }: { payment: PaymentAdminDetails }) {
       </dl>
       <section>
         <div className="rd-section-head">
-          <h3>{t('payments.details.events')}</h3>
+          <Heading>{t('payments.details.events')}</Heading>
           <span className="small">{t('payments.details.eventsHint')}</span>
         </div>
         <PaymentEvents payment={payment} />
