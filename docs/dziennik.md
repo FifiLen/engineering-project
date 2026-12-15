@@ -3250,3 +3250,16 @@ Przejazd na #0021 zakończony w aplikacji (paragon 5,40 zł z portfela). `api`, 
 3. Ustawienia → Dostępność → Ruch → Redukuj ruch. Suwak puszczony w połowie wraca bez sprężyny.
 
 **Następny krok:** krok 7 planu iteracji 9 (spis widoków, po decyzji o nazwie marki).
+
+## Iteracja 9: pierwszy przebieg CI po iteracji 8 (15 grudnia 2026)
+
+Gałąź `iteracja-9` wypchnięta i przeniesiona na `main` bez scalenia (`a60c220..08668c9`), bo CI działa tylko na `main` i w pull requestach. Przebieg [49536368188](https://github.com/FifiLen/engineering-project/actions/runs/49536368188):
+- lint, typy i migracje przeszły;
+- testy: jeden błąd, build pominięty.
+
+**Przyczyna:** `apps/api/test/http-security.e2e.test.ts` (grupa 5, 13 grudnia) budował API z domyślnym silnikiem wydruków. `/admin/health` podawał więc stan lokalnego Gotenberga: u autora `up`, w CI (bez kontenera) `down`. Pozostałe testy API używają atrapy (`DOCUMENT_RENDERER: 'fake'`).
+
+**Poprawka:**
+- test dostaje atrapę silnika, jak pozostałe;
+- błąd odtworzony lokalnie z adresem Gotenberga na nieużywanym porcie (bez poprawki `documents: 'down'`, z poprawką 6 z 6);
+- `pnpm build` lokalnie przechodzi.

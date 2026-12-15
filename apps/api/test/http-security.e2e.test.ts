@@ -48,6 +48,9 @@ describe.skipIf(!adminUrl)('API: limity żądań, nagłówki i pochodzenie (ADR 
         API_DATABASE_URL: appDatabaseUrl(url),
         MQTT_ENABLED: 'false',
         JOBS_ENABLED: 'false',
+        // Atrapa silnika wydruków jak w pozostałych testach API: `/admin/health` nie zależy od lokalnego Gotenberga
+        // (w CI go nie ma).
+        DOCUMENT_RENDERER: 'fake',
         RATE_LIMIT_ENABLED: 'true',
         RATE_LIMIT_PER_MIN: '20',
         RATE_LIMIT_AUTH_PER_MIN: '10',
