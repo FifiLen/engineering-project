@@ -1,7 +1,8 @@
 import type { TariffDetailsView } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../components/text';
 import { PageScreen } from '../components/list';
 import { ScooterRender } from '../components/scooter';
 import { ErrorBox, useTheme } from '../components/ui';

@@ -9,13 +9,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   useColorScheme,
-  useWindowDimensions,
   View,
   type TextInputProps,
 } from 'react-native';
+import { Text, TextInput } from './text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { Icon } from './icons';
@@ -27,15 +25,10 @@ const THEMES: Record<'light' | 'dark', Theme> = {
   dark: { ...colors.dark, scheme: 'dark' },
 };
 
+// Duży tekst systemowy: definicja w components/text (Text z niej korzysta), tu dla dotychczasowych importów.
+export { LARGE_TEXT_SCALE, useLargeText } from './text';
+
 /** Motyw z ustawień (systemowy, jasny, ciemny; decyzja D6). */
-/**
- * Duży tekst systemowy (ICK U13, makieta `35-poprawki-jakosci/mobile-duzy-tekst`): od tej skali układy w rzędzie
- * (statystyki, dwa przyciski) przechodzą w kolumnę, żeby liczby i etykiety się nie obcinały.
- */
-export const LARGE_TEXT_SCALE = 1.35;
-export function useLargeText(): boolean {
-  return useWindowDimensions().fontScale >= LARGE_TEXT_SCALE;
-}
 
 export function useTheme(): Theme {
   const system = useColorScheme();
@@ -433,9 +426,16 @@ export const styles = StyleSheet.create({
   title: { fontWeight: '600', letterSpacing: -1, lineHeight: 36, marginTop: 36 },
   lead: { fontSize: 16, lineHeight: 24, marginTop: 10 },
   body: { fontSize: 15, lineHeight: 22 },
-  button: { minHeight: 56, paddingVertical: 10, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  plainButton: { height: 48 },
-  buttonText: { fontSize: 17, fontWeight: '600' },
+  button: {
+    minHeight: 56,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plainButton: { minHeight: 48 },
+  buttonText: { fontSize: 17, fontWeight: '600', textAlign: 'center' },
   fieldRow: { flexDirection: 'row', gap: 10 },
   field: { flex: 1, minHeight: 60, borderRadius: radius.field, paddingHorizontal: 16, justifyContent: 'center' },
   fieldLabel: { fontSize: 12 },

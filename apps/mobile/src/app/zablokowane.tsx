@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { Badge, Body, Button, Group, Lead, Screen, Title, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { mailtoHref, telHref, useCompany } from '../lib/content';

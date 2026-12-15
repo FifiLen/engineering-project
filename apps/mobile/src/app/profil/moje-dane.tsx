@@ -8,7 +8,8 @@ import {
 } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../../components/text';
 import { ActionButton, CardBody, ContentRow, Numbers, StatusCard } from '../../components/document';
 import type { IconName } from '../../components/icons';
 import { ListGroup, PageScreen, SectionLabel } from '../../components/list';

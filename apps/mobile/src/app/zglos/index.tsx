@@ -14,7 +14,8 @@ import {
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '../../components/text';
 import { Icon } from '../../components/icons';
 import { ListGroup, PageScreen } from '../../components/list';
 import { Note } from '../../components/payment';

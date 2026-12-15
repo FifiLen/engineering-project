@@ -15,7 +15,8 @@ import {
   type MarkdownProfile,
 } from '@hulajnogi/shared';
 import { Fragment, useMemo, type ReactNode } from 'react';
-import { Linking, Text, View, type TextStyle } from 'react-native';
+import { Linking, View, type TextStyle } from 'react-native';
+import { Text } from './text';
 import { useTheme } from './ui';
 
 const OPENABLE = /^(https:|mailto:|tel:)/i;

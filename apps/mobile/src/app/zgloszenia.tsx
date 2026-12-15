@@ -1,7 +1,8 @@
 import { ticketLabel, type CustomerTicketListItem } from '@hulajnogi/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { Icon } from '../components/icons';
 import { ListGroup, PageScreen } from '../components/list';
 import { Note } from '../components/payment';

@@ -252,6 +252,20 @@ describe('role i nazwy w aplikacji (ICK U12, grupa 15)', () => {
   });
 });
 
+describe('liczba mnoga w aplikacji natywnej (przegląd dużego tekstu, 15 grudnia)', () => {
+  it('teksty `{…, plural, …}` mają polyfill `Intl.PluralRules` przed tłumaczem (Hermes na iOS go nie ma)', () => {
+    const catalog = read('apps/mobile/src/i18n/pl.json');
+    const entry = read('apps/mobile/src/i18n/index.ts');
+    expect(catalog).toMatch(/\{\w+, plural,/);
+    const polyfill = entry.indexOf("import '@formatjs/intl-pluralrules/polyfill.js'");
+    const localeData = entry.indexOf("import '@formatjs/intl-pluralrules/locale-data/pl.js'");
+    const translator = entry.indexOf('createTranslator(');
+    expect(polyfill).toBeGreaterThanOrEqual(0);
+    expect(localeData).toBeGreaterThan(polyfill);
+    expect(translator).toBeGreaterThan(localeData);
+  });
+});
+
 describe('stan połączenia aplikacji (ICK U15, grupa 15)', () => {
   it('nieudane żądanie albo zerwane gniazdo włącza pasek, odpowiedź go wyłącza i odświeża ekrany', async () => {
     const connection = await import('../../mobile/src/lib/connection');

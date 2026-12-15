@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, ScrollView, View } from 'react-native';
+import { Text } from '../components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/icons';
 import { AppIcon } from '../components/notification-banner';

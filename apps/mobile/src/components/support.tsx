@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Linking, Pressable, Text, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Linking, Pressable, View, type TextStyle, type ViewStyle } from 'react-native';
+import { Text } from './text';
 import { t } from '../i18n';
 import { telHref, useCompany } from '../lib/content';
 import { Icon } from './icons';

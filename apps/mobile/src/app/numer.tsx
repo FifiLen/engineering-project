@@ -1,7 +1,8 @@
 import { parseScooterCode, type CustomerScooterView } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { Icon } from '../components/icons';
 import { metersBetween } from '../components/map/map-layers';
 import { ScooterRender } from '../components/scooter';

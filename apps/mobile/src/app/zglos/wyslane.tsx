@@ -1,6 +1,7 @@
 import { CUSTOMER_TICKET_CATEGORIES, ticketLabel, type CustomerTicketCategory } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/text';
 import { Group, StatusScreen } from '../../components/payment';
 import { IconBadge, Steps } from '../../components/sheet';
 import { Button, useTheme } from '../../components/ui';

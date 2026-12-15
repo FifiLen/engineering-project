@@ -1,6 +1,7 @@
 import { isAllowedHref, type PublicContentSection } from '@hulajnogi/shared';
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, Text, View } from 'react-native';
+import { Linking, Pressable, View } from 'react-native';
+import { Text } from './text';
 import { t } from '../i18n';
 import { useSection } from '../lib/content';
 import { readSetting, saveSetting } from '../lib/storage';

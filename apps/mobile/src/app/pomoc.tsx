@@ -1,7 +1,8 @@
 import { ticketLabel, type CustomerTicketListItem, type PublicFaqCategory } from '@hulajnogi/shared';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/text';
 import { Icon, type IconName } from '../components/icons';
 import { ListGroup, PageScreen, SectionLabel } from '../components/list';
 import { MarkdownView } from '../components/markdown';

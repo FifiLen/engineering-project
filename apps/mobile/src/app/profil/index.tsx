@@ -1,7 +1,8 @@
 import type { ProfileSummary } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/text';
 import { ListGroup, ListRow, PageScreen } from '../../components/list';
 import { Stats } from '../../components/sheet';
 import { ErrorBox, useTheme } from '../../components/ui';
@@ -47,6 +48,7 @@ export default function ProfileScreen() {
       {profile && (
         <View style={{ paddingVertical: 16, backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.line, borderRadius: 20 }}>
           <Stats
+            inCard
             items={[
               { value: String(profile.stats.ridesCount), label: t('account.rides') },
               { value: totalDistance(profile.stats.distanceM), label: t('account.distance') },

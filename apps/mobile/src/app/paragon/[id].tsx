@@ -1,7 +1,8 @@
 import type { ReceiptView, RentalView } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Fragment, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../../components/text';
 import { ActionButton, StatusCard } from '../../components/document';
 import { PageScreen } from '../../components/list';
 import { Group, Note } from '../../components/payment';

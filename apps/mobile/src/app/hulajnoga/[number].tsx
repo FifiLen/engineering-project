@@ -1,7 +1,8 @@
 import type { CustomerScooterView, UnavailableReason } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../../components/icons';
 import { metersBetween } from '../../components/map/map-layers';
@@ -17,7 +18,7 @@ import {
   type BadgeTone,
 } from '../../components/sheet';
 import { usePaymentGate } from '../../components/start-payment';
-import { Button, ErrorBox, useTheme } from '../../components/ui';
+import { Button, ErrorBox, useLargeText, useTheme } from '../../components/ui';
 import { t } from '../../i18n';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { distance, money, pln, scooterNo, walkMinutes } from '../../lib/format';
@@ -45,6 +46,7 @@ const REASON_ICON: Record<UnavailableReason, { icon: IconName; tone: BadgeTone }
  */
 export default function ScooterScreen() {
   const theme = useTheme();
+  const large = useLargeText();
   const { number } = useLocalSearchParams<{ number: string }>();
   const { position } = useLocation();
   const { start } = useRental();
@@ -215,64 +217,66 @@ export default function ScooterScreen() {
           </Text>
           <View style={{ width: 44 }} />
         </View>
-        <View style={{ alignItems: 'center', marginTop: 28, gap: 6 }}>
-          <Text
-            accessibilityRole="header"
-            style={{ fontSize: 34, fontWeight: '600', letterSpacing: -1, color: theme.ink }}
-          >
-            {scooter.reservedByMe ? t('scooter.reserved') : t('scooter.ready')}
-          </Text>
-          {away !== null && (
-            <Text style={{ fontSize: 15, color: theme.muted }}>
-              {t('scooter.away', { distance: distance(away), minutes: walkMinutes(away) })}
+        {/* Treść przewija się nad przypiętym suwakiem: przy dużym tekście nie mieści się na ekranie. */}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 16 }}>
+          <View style={{ alignItems: 'center', marginTop: 28, gap: 6 }}>
+            <Text
+              accessibilityRole="header"
+              style={{ fontSize: 34, fontWeight: '600', letterSpacing: -1, color: theme.ink }}
+            >
+              {scooter.reservedByMe ? t('scooter.reserved') : t('scooter.ready')}
             </Text>
-          )}
-        </View>
-        <ScooterRender
-          variant={scooter.variant}
-          style={{ height: 280, width: '100%', marginTop: 12 }}
-          label={t('variants.render', { variant: t(`variants.${scooter.variant}`) })}
-        />
-        <View style={{ marginTop: 8 }}>
-          <Stats
-            size={27}
-            items={[
-              {
-                value:
-                  scooter.batteryPct !== null
-                    ? t('units.percent', { value: scooter.batteryPct })
-                    : t('scooter.noValue'),
-                label: t('scooter.battery'),
-              },
-              {
-                value: scooter.rangeKm !== null ? t('units.km', { value: scooter.rangeKm }) : t('scooter.noValue'),
-                label: t('scooter.range'),
-              },
-              { value: money(scooter.tariff.minuteRate), label: t('scooter.price') },
-            ]}
+            {away !== null && (
+              <Text style={{ fontSize: 15, color: theme.muted }}>
+                {t('scooter.away', { distance: distance(away), minutes: walkMinutes(away) })}
+              </Text>
+            )}
+          </View>
+          <ScooterRender
+            variant={scooter.variant}
+            style={{ height: large ? 180 : 280, width: '100%', marginTop: 12 }}
+            label={t('variants.render', { variant: t(`variants.${scooter.variant}`) })}
           />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 36, marginTop: 28 }}>
-          <RoundAction
-            icon="bell"
-            label={rung ? t('scooter.rung') : t('scooter.ring')}
-            a11y={t('scooter.ringLabel')}
-            onPress={() => void ring()}
-          />
-          {position && (
-            <RoundAction
-              icon="pin"
-              label={t('scooter.route')}
-              a11y={t('scooter.routeLabel')}
-              onPress={() => {
-                setWalkTo(scooter.id);
-                router.dismissTo('/mapa');
-              }}
+          <View style={{ marginTop: 8 }}>
+            <Stats
+              size={27}
+              items={[
+                {
+                  value:
+                    scooter.batteryPct !== null
+                      ? t('units.percent', { value: scooter.batteryPct })
+                      : t('scooter.noValue'),
+                  label: t('scooter.battery'),
+                },
+                {
+                  value: scooter.rangeKm !== null ? t('units.km', { value: scooter.rangeKm }) : t('scooter.noValue'),
+                  label: t('scooter.range'),
+                },
+                { value: money(scooter.tariff.minuteRate), label: t('scooter.price') },
+              ]}
             />
-          )}
-        </View>
-        {error && <ErrorBox message={error} />}
-        <View style={{ flex: 1 }} />
+          </View>
+          <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 36, marginTop: 28 }}>
+            <RoundAction
+              icon="bell"
+              label={rung ? t('scooter.rung') : t('scooter.ring')}
+              a11y={t('scooter.ringLabel')}
+              onPress={() => void ring()}
+            />
+            {position && (
+              <RoundAction
+                icon="pin"
+                label={t('scooter.route')}
+                a11y={t('scooter.routeLabel')}
+                onPress={() => {
+                  setWalkTo(scooter.id);
+                  router.dismissTo('/mapa');
+                }}
+              />
+            )}
+          </View>
+          {error && <ErrorBox message={error} />}
+        </ScrollView>
         <UnlockSlider label={t('scooter.unlock')} onUnlock={() => void unlock()} disabled={busy} />
         <Button
           kind="plain"

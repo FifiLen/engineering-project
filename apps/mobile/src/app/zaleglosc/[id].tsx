@@ -1,7 +1,8 @@
 import type { PaymentIntentResponse, RentalView } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../../components/text';
 import { PageScreen } from '../../components/list';
 import { AddRow, BigAmount, CardMini, Group, Lines, Note, OptionRow, Radio } from '../../components/payment';
 import { Button, ErrorBox, useTheme } from '../../components/ui';

@@ -1,7 +1,8 @@
 import type { MeResponse } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { Badge, Body, Button, Checkbox, ErrorBox, Group, Lead, Screen, Title, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, errorMessage } from '../lib/api';

@@ -5,12 +5,23 @@
  */
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Modal, Platform, Pressable, StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { useReducedMotion } from '../lib/motion';
 import { radius, type Theme } from '../theme/tokens';
 import { Icon, type IconName } from './icons';
+import { Text } from './text';
 import { useLargeText, useTheme } from './ui';
 
 /** Szkło z makiet: półprzezroczyste tło, rozmycie (tylko web), jasna krawędź i cień. */
@@ -28,22 +39,30 @@ export function glass(theme: Theme): ViewStyle {
   };
 }
 
-/** Karta nad mapą (12 px od krawędzi, promień 32, odstęp 16). */
+/** Najwyższa karta nad mapą (lista „W pobliżu”, karta przy dużym tekście): zostawia u góry wyszukiwanie i pigułki. */
+export const MAP_SHEET_MAX = 0.62;
+
 /**
- * Karta nad mapą. Nad ciemnym podglądem aparatu (`onCamera`) tło jest pełne: szkło przyciemnione aparatem daje
- * opisowi `muted` około 3,4:1 (ICK U9).
+ * Karta nad mapą (12 px od krawędzi, promień 32, odstęp 16). Nad ciemnym podglądem aparatu (`onCamera`) tło jest
+ * pełne: szkło przyciemnione aparatem daje opisowi `muted` około 3,4:1 (ICK U9). Przy dużym tekście karta ma
+ * najwyżej `MAP_SHEET_MAX` wysokości ekranu i przewija treść; karta z własną listą przewijaną (`scroll={false}`)
+ * pilnuje wysokości sama.
  */
 export function FloatingSheet({
   children,
   style,
   onCamera,
+  scroll = true,
 }: {
   children: ReactNode;
   style?: ViewStyle;
   onCamera?: boolean;
+  scroll?: boolean;
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const scrolls = useLargeText() && scroll;
   return (
     <View
       style={[
@@ -52,9 +71,20 @@ export function FloatingSheet({
         onCamera && { backgroundColor: theme.bg },
         { bottom: 12 + insets.bottom },
         style,
+        scrolls && { maxHeight: height * MAP_SHEET_MAX, padding: 0 },
       ]}
     >
-      {children}
+      {scrolls ? (
+        <ScrollView
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ padding: 24, gap: StyleSheet.flatten(style)?.gap ?? styles.sheet.gap }}
+          showsVerticalScrollIndicator
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -245,6 +275,8 @@ export function BottomSheet({
   const insets = useSafeAreaInsets();
   const focused = useScreenFocused();
   const reduced = useReducedMotion();
+  const large = useLargeText();
+  const { height } = useWindowDimensions();
   return (
     <Modal visible={visible && focused} transparent animationType={reduced ? 'none' : 'fade'} onRequestClose={onClose}>
       <Pressable
@@ -253,9 +285,22 @@ export function BottomSheet({
         style={[StyleSheet.absoluteFill, { backgroundColor: theme.scrim }]}
         onPress={onClose}
       />
-      <View style={[styles.bottomSheet, { backgroundColor: theme.bg, paddingBottom: 32 + insets.bottom }]}>
+      <View
+        style={[
+          styles.bottomSheet,
+          { backgroundColor: theme.bg, paddingBottom: 32 + insets.bottom },
+          // Duży tekst: arkusz do 85% wysokości ekranu i przewijana treść (makieta mobile-duzy-tekst).
+          large && { maxHeight: height * 0.85 },
+        ]}
+      >
         <View style={[styles.grabber, { backgroundColor: theme.lineStrong }]} />
-        {children}
+        {large ? (
+          <ScrollView style={{ flexGrow: 0 }} showsVerticalScrollIndicator>
+            {children}
+          </ScrollView>
+        ) : (
+          children
+        )}
       </View>
     </Modal>
   );
@@ -319,28 +364,39 @@ export function Steps({
   );
 }
 
-/** Trzy wartości w wierszu z pionowymi liniami (ekran jazdy, szczegóły hulajnogi, profil). */
+/**
+ * Trzy wartości w wierszu z pionowymi liniami (ekran jazdy, szczegóły hulajnogi, profil). `inCard`: wartości są
+ * w karcie z obramowaniem (profil), więc wiersze dużego tekstu mają margines i linie tylko między sobą.
+ */
 export function Stats({
   items,
   size = 20,
   align = 'center',
+  inCard,
 }: {
   items: { value: string; label: string; color?: string }[];
   size?: number;
   align?: 'center' | 'left';
+  inCard?: boolean;
 }) {
   const theme = useTheme();
   const large = useLargeText();
   if (large) {
     // Duży tekst (makieta mobile-duzy-tekst): wiersze „etykieta — wartość” zamiast trzech kolumn.
     return (
-      <View style={{ borderTopWidth: 1, borderColor: theme.line }}>
-        {items.map((item) => (
+      <View
+        style={inCard ? { marginVertical: -16, paddingHorizontal: 20 } : { borderTopWidth: 1, borderColor: theme.line }}
+      >
+        {items.map((item, i) => (
           <View
             key={item.label}
             accessible
             accessibilityLabel={`${item.value} ${item.label}`}
-            style={[styles.statRow, { borderColor: theme.line }]}
+            style={[
+              styles.statRow,
+              { borderColor: theme.line },
+              inCard && { borderBottomWidth: i < items.length - 1 ? 1 : 0, paddingVertical: 16 },
+            ]}
           >
             <Text style={[styles.statRowLabel, { color: theme.muted }]}>{item.label}</Text>
             <Text style={[styles.statRowValue, { color: item.color ?? theme.ink }]}>{item.value}</Text>

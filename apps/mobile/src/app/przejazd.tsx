@@ -1,7 +1,8 @@
 import type { NearestParkingRoute, RentalView } from '@hulajnogi/shared';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/icons';
 import { boundsOf, type MapFocus, type MapPoint } from '../components/map/map-layers';
@@ -14,6 +15,7 @@ import {
   BottomSheet,
   ButtonRow,
   FloatingSheet,
+  MAP_SHEET_MAX,
   IconBadge,
   Pill,
   RoundButton,
@@ -591,8 +593,9 @@ function Riding({ tracked }: { tracked: TrackedRental }) {
           right: 0,
           bottom: 0,
           minHeight: sheetHeight + insets.bottom,
-          // Duży tekst (ICK U13): treść nad przyciskami przewija się, przyciski zostają na dole.
-          maxHeight: windowHeight - insets.top - 56,
+          // Duży tekst (ICK U13): treść nad przyciskami przewija się, przyciski zostają na dole, a arkusz ma
+          // wysokość kart nad mapą, żeby komunikat strefy u góry nie chował się pod nim.
+          maxHeight: large ? windowHeight * MAP_SHEET_MAX : windowHeight - insets.top - 56,
           backgroundColor: sheetBg,
           borderTopLeftRadius: 32,
           borderTopRightRadius: 32,

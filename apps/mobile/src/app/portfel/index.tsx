@@ -1,7 +1,8 @@
 import type { PaymentIntentResponse, WalletEntry, WalletView } from '@hulajnogi/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../../components/text';
 import { Icon } from '../../components/icons';
 import { PageScreen } from '../../components/list';
 import { AddRow, CardMini, Group, OptionRow, PillSelect, Radio } from '../../components/payment';

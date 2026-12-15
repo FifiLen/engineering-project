@@ -3,21 +3,29 @@ import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Linking from 'expo-linking';
 import { Stack, router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { Text } from '../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/icons';
 import { AlertHeader, FloatingSheet, RoundButton, SheetText } from '../components/sheet';
-import { Button, useTheme } from '../components/ui';
+import { Button, useLargeText, useTheme } from '../components/ui';
 import { t } from '../i18n';
 
 const FRAME = 250;
 const CAMERA_TEXT = '#C9CBD0';
 
-/** Rogi ramki skanera (makieta flow-skan). */
-function Frame({ color }: { color: string }) {
+/** Rogi ramki skanera (makieta flow-skan); `place` zastępuje położenie środkowe przy dużym tekście. */
+function Frame({ color, place }: { color: string; place?: { top: number; size: number } }) {
   const corner = { position: 'absolute' as const, width: 44, height: 44, borderColor: color };
+  const placed = place && {
+    top: place.top,
+    width: place.size,
+    height: place.size,
+    marginLeft: -place.size / 2,
+    marginTop: 0,
+  };
   return (
-    <View style={styles.frame} pointerEvents="none">
+    <View style={[styles.frame, placed]} pointerEvents="none">
       <View style={[corner, { left: 0, top: 0, borderLeftWidth: 4, borderTopWidth: 4, borderTopLeftRadius: 32 }]} />
       <View style={[corner, { right: 0, top: 0, borderRightWidth: 4, borderTopWidth: 4, borderTopRightRadius: 32 }]} />
       <View
@@ -29,7 +37,7 @@ function Frame({ color }: { color: string }) {
           { right: 0, bottom: 0, borderRightWidth: 4, borderBottomWidth: 4, borderBottomRightRadius: 32 },
         ]}
       />
-      <View style={styles.scanLine} />
+      <View style={[styles.scanLine, place && { top: place.size * 0.6 }]} />
     </View>
   );
 }
@@ -45,6 +53,15 @@ export default function ScanScreen() {
   const [torch, setTorch] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const handled = useRef(false);
+  // Duży tekst: nagłówek pod przyciskami u góry, a ramka między nagłówkiem i dolnym panelem (najwyżej 250 pt,
+  // najmniej 140 pt), żeby tekst nie wchodził na ramkę (makieta mobile-duzy-tekst).
+  const large = useLargeText();
+  const [headingEnd, setHeadingEnd] = useState<number | null>(null);
+  const [bottomStart, setBottomStart] = useState<number | null>(null);
+  const place =
+    large && headingEnd !== null && bottomStart !== null
+      ? { top: headingEnd + 16, size: Math.max(140, Math.min(FRAME, bottomStart - headingEnd - 32)) }
+      : undefined;
 
   useEffect(() => {
     if (permission && !permission.granted && permission.canAskAgain) void requestPermission();
@@ -79,14 +96,20 @@ export default function ScanScreen() {
       {permission?.granted ? (
         <>
           <View style={[StyleSheet.absoluteFill, styles.dim]} pointerEvents="none" />
-          <Frame color="#F6F6F3" />
-          <View style={[styles.heading, { top: insets.top + 140 }]}>
+          <Frame color="#F6F6F3" place={place} />
+          <View
+            style={[styles.heading, { top: insets.top + (large ? 76 : 140) }]}
+            onLayout={(e) => setHeadingEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+          >
             <Text accessibilityRole="header" style={styles.title}>
               {t('scan.title')}
             </Text>
             <Text style={styles.lead}>{invalid ? t('scan.notOurs') : t('scan.lead')}</Text>
           </View>
-          <View style={[styles.bottom, { bottom: 12 + insets.bottom }]}>
+          <View
+            style={[styles.bottom, { bottom: 12 + insets.bottom }]}
+            onLayout={(e) => setBottomStart(e.nativeEvent.layout.y)}
+          >
             <Text style={styles.damaged}>{t('scan.damaged')}</Text>
             <Button label={t('scan.enterNumber')} kind="light" onPress={enterNumber} />
           </View>

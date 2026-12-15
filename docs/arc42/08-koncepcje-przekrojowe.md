@@ -207,6 +207,7 @@ Od iteracji 9 ([ADR 0087](../adr/0087-dostepnosc-i-uzytecznosc-interfejsu.md), g
 - **Aplikacja:**
   - Stany ról przez atrybuty `aria-*`, bo react-native-web 0.21 pomija `accessibilityState`. Każdy wskaźnik ładowania ma nazwę, a cele dotykowe mają co najmniej 44 pt.
   - Duży tekst systemowy przełącza układ na kolumny i przewijanie (`useLargeText`), a animacje respektują ograniczenie ruchu (`useReducedMotion`).
+  - Tekst rośnie najwyżej do 200%, a duże liczby nie rosną: `Text` i `TextInput` z `components/text`, import z `react-native` blokuje linter ([ADR 0088](../adr/0088-duzy-tekst-i-liczba-mnoga-w-aplikacji-natywnej.md)). Teksty z liczbą mnogą działają na iOS dzięki polyfillowi `Intl.PluralRules`.
   - Zmiany stanu przejazdu i komunikaty stref idą do czytnika przez `announce`.
   - Ekrany wymagające sesji czekają na jej odtworzenie (`useSessionGate`).
 - **Łączność w aplikacji:** `lib/connection.ts` łączy nieudane żądania i zerwane gniazdo w jeden stan. Pasek „Brak połączenia” wyłącza działania wymagające serwera, a powrót połączenia odświeża dane ekranów.

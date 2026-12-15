@@ -1,7 +1,8 @@
 import type { PaymentMethodView } from '@hulajnogi/shared';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/text';
 import { Icon } from '../../components/icons';
 import { PageScreen } from '../../components/list';
 import { AddRow, CardMini, Chip, Group, Note, OptionRow } from '../../components/payment';

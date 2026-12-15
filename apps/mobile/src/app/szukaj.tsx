@@ -1,7 +1,8 @@
 import type { PlaceResult, PlaceSearchResponse } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '../components/icons';
 import { metersBetween, type MapPoint } from '../components/map/map-layers';

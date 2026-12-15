@@ -26,4 +26,23 @@ module.exports = defineConfig([
   expoConfig,
   { ignores: ['dist/*', '.expo/*'] },
   { files: ['src/**/*.tsx'], rules: { 'no-restricted-syntax': ['error', ...jsxLiteralRules] } },
+  // Tekst z granicą powiększenia (makieta mobile-duzy-tekst, ADR 0087): Text i TextInput z components/text.
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/text.tsx'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-native',
+              importNames: ['Text', 'TextInput'],
+              message: 'Użyj Text i TextInput z components/text (granica powiększenia tekstu).',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);

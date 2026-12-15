@@ -1,7 +1,8 @@
 import { TOPUP_MAX, TOPUP_MIN, TOPUP_PRESETS, type PaymentIntentResponse } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text, TextInput } from '../../components/text';
 import { PageScreen } from '../../components/list';
 import { Group, Note, PillSelect, ValueRow } from '../../components/payment';
 import { Button, CodeInput, ErrorBox, useTheme } from '../../components/ui';

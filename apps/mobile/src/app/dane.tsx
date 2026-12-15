@@ -1,7 +1,8 @@
 import type { MeResponse } from '@hulajnogi/shared';
 import { router, useNavigation, usePreventRemove, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../components/text';
 import { BottomSheet } from '../components/sheet';
 import { Body, Button, Checkbox, ErrorBox, Field, Lead, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';

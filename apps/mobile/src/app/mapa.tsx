@@ -2,7 +2,16 @@ import type { DestinationView, NearbyResponse, NearbyScooter, RouteView } from '
 import * as Linking from 'expo-linking';
 import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  ScrollView,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from 'react-native';
+import { Text } from '../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/icons';
 import {
@@ -23,6 +32,7 @@ import {
   BottomSheet,
   ButtonRow,
   FloatingSheet,
+  MAP_SHEET_MAX,
   IconBadge,
   Pill,
   RoundButton,
@@ -32,7 +42,7 @@ import {
   Toast,
 } from '../components/sheet';
 import { usePaymentGate, type GateTarget } from '../components/start-payment';
-import { Button, useTheme } from '../components/ui';
+import { Button, useLargeText, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { ApiError, api, errorMessage } from '../lib/api';
 import { around, clock, dayTime, distance, hourMinute, money, pln, scooterNo, walkMinutes } from '../lib/format';
@@ -752,7 +762,7 @@ function NearbySheet({
   const { height } = useWindowDimensions();
   const count = nearby.scooters.length;
   return (
-    <FloatingSheet style={{ gap: 12, maxHeight: height * 0.62 }}>
+    <FloatingSheet scroll={false} style={{ gap: 12, maxHeight: height * MAP_SHEET_MAX }}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Text accessibilityRole="header" style={{ fontSize: 20, fontWeight: '600', color: theme.ink }}>
@@ -1063,6 +1073,9 @@ function ScooterCard({
     : user
       ? t('map.card.walk', { distance: distance(scooter.distanceM), minutes: walkMinutes(scooter.distanceM) })
       : '';
+  // Duży tekst: wiersze karty jeden pod drugim, żeby tekst nie łamał się co słowo (makieta mobile-duzy-tekst).
+  const large = useLargeText();
+  const row: ViewStyle = large ? { flexDirection: 'column', alignItems: 'flex-start' } : { flexDirection: 'row' };
   return (
     <FloatingSheet>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
@@ -1077,23 +1090,29 @@ function ScooterCard({
             <Text style={{ fontSize: 14, color: theme.muted }}>{t('map.card.range', { km: scooter.rangeKm })}</Text>
           )}
         </View>
-        <ScooterRender
-          variant={scooter.variant}
-          side
-          style={{ width: 140, height: 112 }}
-          label={t('variants.render', { variant: t(`variants.${scooter.variant}`) })}
-        />
+        {/* Duży tekst: bez renderu (ozdoba; numer i bateria są w tekście), żeby kolumna tekstu miała całą szerokość. */}
+        {!large && (
+          <ScooterRender
+            variant={scooter.variant}
+            side
+            style={{ width: 140, height: 112 }}
+            label={t('variants.render', { variant: t(`variants.${scooter.variant}`) })}
+          />
+        )}
       </View>
       <View
-        style={{
-          flexDirection: 'row',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: 8,
-          paddingTop: 16,
-          borderTopWidth: 1,
-          borderColor: theme.line,
-        }}
+        style={[
+          {
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 8,
+            paddingTop: 16,
+            borderTopWidth: 1,
+            borderColor: theme.line,
+          },
+          row,
+        ]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           {walk && <Icon name="walk" color={theme.accentText} size={18} strokeWidth={2} />}
@@ -1105,8 +1124,8 @@ function ScooterCard({
           {t('map.card.price', { price: money(minuteRate) })}
         </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: -4 }}>
-        <SheetText style={{ fontSize: 14, flex: 1 }}>
+      <View style={[{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: -4 }, row]}>
+        <SheetText style={{ fontSize: 14, flex: large ? undefined : 1 }}>
           {t('map.card.freeReservation', { minutes: freeMinutes })}
         </SheetText>
         {/* Zgłoszenie z karty hulajnogi bez przejazdu (makieta zgloszenie-z-przejazdu, link pod ceną). */}
@@ -1156,6 +1175,7 @@ function ReservationCard({
   const now = useNow();
   const v = tracked.view;
   const left = reservationSecondsLeft(tracked, now);
+  const large = useLargeText();
   const away =
     user && v.scooter.lat !== null && v.scooter.lon !== null
       ? metersBetween(user, { lat: v.scooter.lat, lon: v.scooter.lon })
@@ -1179,12 +1199,15 @@ function ReservationCard({
                 : t('map.reservation.waitingHere', { number: scooterNo(v.scooter.number) })}
           </Text>
         </View>
-        <ScooterRender
-          variant={v.scooter.variant}
-          side
-          style={{ width: 120, height: 100 }}
-          label={t('variants.render', { variant: t(`variants.${v.scooter.variant}`) })}
-        />
+        {/* Duży tekst: bez renderu, jak na karcie hulajnogi. */}
+        {!large && (
+          <ScooterRender
+            variant={v.scooter.variant}
+            side
+            style={{ width: 120, height: 100 }}
+            label={t('variants.render', { variant: t(`variants.${v.scooter.variant}`) })}
+          />
+        )}
       </View>
       {walk ? (
         <View

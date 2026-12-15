@@ -1,7 +1,8 @@
 import type { PaymentMethodView, SetupIntentResponse } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '../../components/text';
 import { PageScreen } from '../../components/list';
 import { Note } from '../../components/payment';
 import { Button, ErrorBox, Field } from '../../components/ui';

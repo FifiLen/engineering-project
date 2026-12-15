@@ -1,5 +1,6 @@
 import { Redirect, router } from 'expo-router';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../components/text';
 import { CONTENT_ICON_NAMES, Icon } from '../components/icons';
 import { InlineMarkdown } from '../components/markdown';
 import { ContentUnavailable } from '../components/offline';

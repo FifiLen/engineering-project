@@ -15,7 +15,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import { Text, TextInput } from '../../components/text';
 import { CardFieldBox } from '../../components/payment';
 import { BottomSheet } from '../../components/sheet';
 import { Button, styles as ui, useTheme } from '../../components/ui';

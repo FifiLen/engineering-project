@@ -4,7 +4,8 @@
  * i ekran stanu (oczekiwanie, sukces, odmowa) z odznaką 72 px.
  */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 import { t } from '../i18n';
@@ -292,6 +293,7 @@ export function Lines({ rows }: { rows: { label: string; value: ReactNode; stron
                 fontWeight: r.strong ? '600' : '500',
                 color: r.color ?? theme.ink,
                 flexShrink: 1,
+                marginLeft: 'auto',
                 textAlign: 'right',
               }}
             >
@@ -396,8 +398,11 @@ const styles = StyleSheet.create({
   optionSubtitle: { fontSize: 13 },
   addIcon: { width: 36, alignItems: 'center' },
   addText: { fontSize: 16, fontWeight: '500' },
+  // Duży tekst: wartość, która nie mieści się obok etykiety, przechodzi w całości pod nią (z prawej), zamiast łamać
+  // kwotę w środku (makieta mobile-duzy-tekst).
   line: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 12,

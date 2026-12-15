@@ -179,6 +179,39 @@ W aplikacji 37 z 38 tras w każdym trybie ma już tylko `region` (dobra praktyka
 
 Przełączniki ustawień (51 × 31) mają `hitSlop` 8, czyli 47 pt w aplikacji natywnej. W wersji web, gdzie `hitSlop` nie działa, też przekraczają 24 px z WCAG 2.5.8.
 
+### Duży tekst i ograniczenie ruchu w symulatorze iOS (15 grudnia 2026)
+
+Development build na symulatorze iPhone 16 Pro (iOS 18.6), konto klienta z danymi startowymi, przejazd na hulajnodze #0021 od odblokowania do paragonu. Rozmiary tekstu ustawione przez `xcrun simctl ui … content_size`: 200% (`accessibility-large`) i największy AX5 (`accessibility-extra-extra-extra-large`, `fontScale` ≈ 3,1). Decyzje w [ADR 0088](../adr/0088-duzy-tekst-i-liczba-mnoga-w-aplikacji-natywnej.md).
+
+**Duży tekst (U13, WCAG 1.4.4).** Przed poprawkami:
+- karta hulajnogi nad mapą zamieniała się w kolumnę po jednej literze i zasłaniała górne przyciski;
+- ekran szczegółów hulajnogi się nie przewijał, więc suwak odblokowania był poza ekranem;
+- na ekranach skanu i zdjęcia parkowania tytuł wchodził na ramkę;
+- teksty jednowierszowe kończyły się wielokropkiem, a kwoty w wierszach płatności łamały się w środku.
+
+Po poprawkach przy AX5 całą treść i wszystkie przyciski widać albo da się do nich przewinąć. Sprawdzone ekrany:
+- mapa: karta hulajnogi, rezerwacja, legenda stref, „W pobliżu”;
+- skan i numer hulajnogi;
+- szczegóły z suwakiem;
+- przejazd z pomocą i prowadzeniem do strefy;
+- „Tu nie zakończysz jazdy” i potwierdzenie zakończenia;
+- zdjęcie parkowania i podsumowanie z paragonem;
+- profil, historia, portfel i doładowanie;
+- zgłoś problem, moje zgłoszenia i pomoc.
+
+Tekst rośnie najwyżej do 200%, duże liczby (licznik, saldo, bateria) nie rosną. Przy domyślnym rozmiarze układ jest jak w makietach.
+
+**Liczba mnoga.** W tym samym sprawdzeniu lista „W pobliżu” kończyła się błędem renderu. Hermes na iOS nie ma `Intl.PluralRules`, więc każdy tekst `{…, plural, …}` (sześć w aplikacji, np. liczba prób kodu SMS) przerywał ekran. Przegląd axe działa na wersji web, która ma `Intl.PluralRules`, więc tego nie wykrył. Poprawka: polyfill formatjs z danymi `pl` przed tłumaczem i test kolejności importów.
+
+**Ograniczenie ruchu (U18).** Przełącznik „Redukuj ruch” w Ustawieniach symulatora (sam zapis `defaults` nie wysyła zdarzenia do aplikacji). Aplikacja dostaje `true` z `AccessibilityInfo`, co sprawdzono tymczasowym logiem, usuniętym po sprawdzeniu. Wyniki:
+- gałka suwaka puszczona w połowie wraca bez sprężyny: ekran stoi po 0,6 s, ze sprężyną po 1,5 s;
+- „moje położenie” po przesunięciu mapy przenosi kamerę skokiem: ekran stoi po 0,7 s, krócej niż sama animacja 600 ms i 0,3 s spokoju;
+- arkusze dolne mają `animationType="none"`.
+
+**Zostaje:**
+- przy dużym tekście przycisk atrybucji MapLibre nachodzi na prawy górny róg karty nad mapą ([arc42 §11](../arc42/11-ryzyka-i-dlug-techniczny.md));
+- Android i prawdziwy telefon niesprawdzone.
+
 ## Heurystyki Nielsena
 
 | Heurystyka | Panel | Aplikacja | Ocena | Ustalenia |

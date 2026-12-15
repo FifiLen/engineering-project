@@ -1,7 +1,8 @@
 import type { OtpRequestResult } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '../components/text';
 import { Body, Button, Checkbox, ErrorBox, Field, Lead, Prefix, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, errorMessage } from '../lib/api';

@@ -89,3 +89,4 @@ Szablon: [0000-szablon.md](0000-szablon.md)
 | 0085 | [Przydział ról w granicach uprawnień zlecającego](0085-przydzial-rol-w-granicach-uprawnien.md) | zaakceptowana |
 | 0086 | [Zdarzenia bezpieczeństwa w dzienniku audytu i redakcja logów](0086-dziennik-zdarzen-bezpieczenstwa-i-logi.md) | zaakceptowana |
 | 0087 | [Dostępność i użyteczność interfejsu po przeglądzie ICK](0087-dostepnosc-i-uzytecznosc-interfejsu.md) | zaakceptowana |
+| 0088 | [Duży tekst i liczba mnoga w aplikacji natywnej](0088-duzy-tekst-i-liczba-mnoga-w-aplikacji-natywnej.md) | zaakceptowana |

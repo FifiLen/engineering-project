@@ -1,7 +1,8 @@
 import { formatPln, type ProfileSummary, type RentalView } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../../components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { IconBadge, RoundButton } from '../../components/sheet';

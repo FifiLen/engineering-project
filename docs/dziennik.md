@@ -3169,3 +3169,84 @@ Koniec kroku 6 planu iteracji 9: pełny przegląd dostępności po grupach 12–
 3. `docs/obrona/ick.md`, sekcja „Ponowny przegląd po poprawkach”: tabela 13 → 15 grudnia.
 
 **Następny krok:** duży tekst i ograniczenie ruchu w symulatorze iOS (development build), potem krok 7 planu iteracji 9 (spis widoków, po decyzji o nazwie marki).
+
+## Iteracja 9: duży tekst i ograniczenie ruchu w symulatorze iOS (15 grudnia 2026)
+
+Ostatnia pozycja kroku 6 planu iteracji 9: sprawdzenie dużego tekstu (U13) i ograniczenia ruchu (U18) w development buildzie. Środowisko:
+- symulator iPhone 16 Pro, iOS 18.6, build z 27 listopada bez zmian natywnych;
+- Metro z konfiguracji `mobile-metro`, `api` i `simulator`;
+- konto klienta z danymi startowymi, przejazd na hulajnodze #0021 od odblokowania do paragonu.
+
+Rozmiary tekstu przez `xcrun simctl ui … content_size`: 200% i AX5 (`fontScale` ≈ 3,1). Decyzje w [ADR 0088](adr/0088-duzy-tekst-i-liczba-mnoga-w-aplikacji-natywnej.md), zestawienie w [ICK](obrona/ick.md#duży-tekst-i-ograniczenie-ruchu-w-symulatorze-ios-15-grudnia-2026). Bez migracji i zmian kontraktów.
+
+**Znalezione i poprawione**
+- **Granica powiększenia:** własne `Text` i `TextInput` w `apps/mobile/src/components/text.tsx`.
+  - `maxFontSizeMultiplier` 2, a tekst od 36 pt nie rośnie (licznik, saldo, bateria).
+  - Przy dużym tekście `numberOfLines={1}` nie ucina, chyba że element ma `adjustsFontSizeToFit`.
+  - Importy w 49 plikach przeniesione z `react-native`. Reguła `no-restricted-imports` w `apps/mobile/eslint.config.js` pilnuje nowych.
+  - `useLargeText` przeniesiony do `text.tsx` (bez cyklu importów); `ui.tsx` dalej go eksportuje.
+- **Karta hulajnogi nad mapą:** przy AX5 była kolumną po jednej literze i zasłaniała górne przyciski. Teraz:
+  - `FloatingSheet` ma przy dużym tekście `maxHeight` 62% ekranu (`MAP_SHEET_MAX`) i przewijanie;
+  - wiersze karty i rezerwacji przechodzą w kolumnę;
+  - render hulajnogi znika z karty;
+  - lista „W pobliżu” przewija się wewnątrz własnego arkusza (`scroll={false}`).
+- **`BottomSheet`** (np. potwierdzenie zakończenia): do 85% ekranu z przewijaniem.
+- **Profil:** `Stats inCard` układa liczby w wiersze z odstępem od krawędzi karty.
+- **Ekrany aparatu:**
+  - skan i zdjęcie parkowania: tytuł wchodził na ramkę. Ramka zaczyna się pod nagłówkiem i kończy nad dolnym panelem (wysokości z `onLayout`);
+  - na skanie nagłówek przy dużym tekście stoi wyżej (76 pt pod paskiem zamiast 140).
+- **Szczegóły hulajnogi:**
+  - treść się przewija, a suwak i „Odblokuj bez przesuwania” zostają przypięte na dole;
+  - render ma 180 pt zamiast 280;
+  - etykieta suwaka ma granicę 1,5 i dopasowanie do szerokości (stały kształt).
+- **Przyciski:** etykieta przycisku na skanie była ucięta. Teraz przyciski mają `paddingHorizontal` i wyśrodkowany tekst, a `plainButton` ma `minHeight`.
+- **Przejazd:**
+  - arkusz ma przy dużym tekście wysokość `MAP_SHEET_MAX`, więc komunikat strefy i prowadzenia u góry jest cały widoczny;
+  - podtytuł wiersza pomocy nie jest ucięty.
+- **Wiersze płatności (`Lines`):** kwota, która nie mieści się obok etykiety, przechodzi w całości pod nią, z prawej (było „30,6 / 0 zł”).
+- **Liczba mnoga (błąd sprzed tej grupy):** lista „W pobliżu” kończyła się błędem renderu `Intl.PluralRules is not available`.
+  - Hermes na iOS nie ma `Intl.PluralRules`, a tłumacz z `shared` używa go przy każdym tekście `plural` (sześć w aplikacji od iteracji 2, np. liczba prób kodu SMS). Testy i wersja web mają `Intl.PluralRules`, więc błąd był widoczny tylko na iOS.
+  - Poprawka: `@formatjs/intl-pluralrules` 7.2.1 (4 grudnia 2026; zależności z 26 listopada i 4 grudnia), `polyfill.js` i `locale-data/pl.js` w `apps/mobile/src/i18n/index.ts` przed tłumaczem.
+  - Test kolejności w `apps/web/test/quality.test.ts`.
+  - „27 wolnych hulajnóg w promieniu 2,0 km” wyświetla się poprawnie.
+
+**Sprawdzone przy AX5 po poprawkach:**
+- mapa: karta hulajnogi, rezerwacja, legenda stref, „W pobliżu”;
+- skan i numer;
+- szczegóły hulajnogi z suwakiem;
+- przejazd: wiersz pomocy, „Tu nie zakończysz jazdy”, prowadzenie do P-05 (`control goto 0021 P-05`), potwierdzenie zakończenia;
+- zdjęcie parkowania i podsumowanie;
+- profil, historia przejazdów, portfel, doładowanie;
+- zgłoś problem, moje zgłoszenia, pomoc.
+
+Przy 200%: karta hulajnogi, rezerwacja i profil. Przy domyślnym rozmiarze karta hulajnogi wygląda jak przed zmianą.
+
+**Ograniczenie ruchu**
+- **Włączenie:** sam `defaults write com.apple.Accessibility ReduceMotionEnabled` zmienia przełącznik w Ustawieniach, ale aplikacja dalej dostaje `false`. Dopiero przełączenie w Ustawieniach → Dostępność → Ruch wysyła zdarzenie, po którym `AccessibilityInfo` daje `true`. Sprawdzone tymczasowym logiem w `useReducedMotion`, usuniętym po sprawdzeniu.
+- **Suwak puszczony w połowie:** wraca bez sprężyny, ekran stoi po 0,6 s (ze sprężyną po 1,5 s).
+- **„Moje położenie” po przesunięciu mapy:** kamera przeskakuje, ekran stoi po 0,7 s.
+- **Ustawienia symulatora** przywrócone: tekst domyślny, „Redukuj ruch” wyłączone.
+
+**Odstępstwa od makiety `35-poprawki-jakosci/mobile-duzy-tekst`**
+- **Arkusz przejazdu:** przy dużym tekście zajmuje do 62% ekranu, nie 85%. Przy 85% zasłaniał komunikat strefy i prowadzenia u góry ekranu, a treść i tak się przewija nad przypiętymi przyciskami.
+- **Karta hulajnogi:** przy dużym tekście bez renderu. Render zabierał połowę szerokości, więc tekst łamał się po jednej literze.
+- **Etykieta suwaka:** granica 1,5 zamiast 2, bo suwak ma stały kształt; tekst zmniejsza się do szerokości zamiast się łamać.
+
+**Zostaje** (arc42 §11):
+- **Atrybucja MapLibre:** przy dużym tekście przycisk „i” nachodzi na prawy górny róg wyższej karty nad mapą, bo odstęp mapy u góry jest stały (116 pt).
+- **Android i prawdziwy telefon:** niesprawdzone.
+- **Komunikat MapLibre w trybie deweloperskim:** w trakcie sprawdzania pojawił się dymek LogBox `[ERROR]` z MapLibre Native. Nie występuje w buildzie bez trybu deweloperskiego i nie wpływał na mapę; nie badałem przyczyny.
+
+**Weryfikacja**
+- `pnpm lint`, `pnpm typecheck`;
+- testy `apps/web` (10, nowy test liczby mnogiej);
+- wersja web aplikacji (`mobile-web`) renderuje ekran startowy bez błędów poza odrzuconymi połączeniami do zatrzymanego API.
+
+Przejazd na #0021 zakończony w aplikacji (paragon 5,40 zł z portfela). `api`, `simulator`, `mobile-metro` i `mobile-web` zatrzymane.
+
+**Scenariusz demo**
+1. Symulator iOS → Ustawienia → Dostępność → Ekran i wielkość tekstu → Większy tekst, suwak do końca. Aplikacja → mapa → karta hulajnogi się przewija, przyciski u góry widać, „W pobliżu” pokazuje liczbę hulajnóg.
+2. Szczegóły hulajnogi → przewinięcie do suwaka → odblokowanie → przejazd → „Zakończ”: potwierdzenie z przewijaniem.
+3. Ustawienia → Dostępność → Ruch → Redukuj ruch. Suwak puszczony w połowie wraca bez sprężyny.
+
+**Następny krok:** krok 7 planu iteracji 9 (spis widoków, po decyzji o nazwie marki).

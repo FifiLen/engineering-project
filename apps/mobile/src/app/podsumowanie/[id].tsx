@@ -2,7 +2,8 @@ import type { PaymentIntentResponse, RentalView, WalletView } from '@hulajnogi/s
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Image } from 'expo-image';
-import { ActivityIndicator, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, View } from 'react-native';
+import { Text } from '../../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { boundsOf, type LngLat, type MapFocus } from '../../components/map/map-layers';

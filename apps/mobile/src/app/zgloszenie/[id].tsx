@@ -2,7 +2,8 @@ import { formatPln, ticketLabel, type CustomerTicketView, type TicketUpdated } f
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../../components/text';
 import { Icon } from '../../components/icons';
 import { ListGroup, PageScreen, SectionLabel } from '../../components/list';
 import { AppIcon } from '../../components/notification-banner';

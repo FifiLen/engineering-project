@@ -1,7 +1,8 @@
 import type { CustomerSession, OtpRequestResult } from '@hulajnogi/shared';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable } from 'react-native';
+import { Text } from '../components/text';
 import { Body, Button, CodeInput, ErrorBox, Lead, Screen, Title, TopBar, useTheme } from '../components/ui';
 import { t } from '../i18n';
 import { api, ApiError, errorMessage, formatPhone } from '../lib/api';

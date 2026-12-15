@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text } from '../components/text';
 import { InlineMarkdown } from '../components/markdown';
 import { ContentUnavailable } from '../components/offline';
 import { Button, Screen, useTheme } from '../components/ui';

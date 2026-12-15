@@ -1,3 +1,7 @@
+// Hermes na iOS nie ma Intl.PluralRules, a teksty z liczbą ({count, plural, …}) bez niego kończą się błędem renderu.
+// Polyfill włącza się tylko bez natywnej implementacji (przeglądarka i Android jej nie podmieniają).
+import '@formatjs/intl-pluralrules/polyfill.js';
+import '@formatjs/intl-pluralrules/locale-data/pl.js';
 import { createTranslator } from '@hulajnogi/shared';
 import messages from './pl.json';
 

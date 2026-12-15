@@ -4,12 +4,13 @@ import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Text } from '../../components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/icons';
 import { AlertHeader, FloatingSheet, RoundButton, SheetText } from '../../components/sheet';
 import { SupportCallNote } from '../../components/support';
-import { Button, useTheme } from '../../components/ui';
+import { Button, useLargeText, useTheme } from '../../components/ui';
 import { t } from '../../i18n';
 import { ApiError, api, errorMessage } from '../../lib/api';
 import { pickPhoto, preparePhoto, uploadPhoto, type LocalPhoto } from '../../lib/files';
@@ -36,6 +37,12 @@ type Stage = 'camera' | 'preview' | 'sending' | 'failed';
 export default function ParkingPhotoScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  // Duży tekst: ramka zdjęcia zaczyna się pod nagłówkiem i kończy nad dolnym paskiem (wysokości z onLayout), żeby
+  // tytuł nie wchodził na ramkę (makieta mobile-duzy-tekst).
+  const large = useLargeText();
+  const { height } = useWindowDimensions();
+  const [headingEnd, setHeadingEnd] = useState<number | null>(null);
+  const [barStart, setBarStart] = useState<number | null>(null);
   const { id, then } = useLocalSearchParams<{ id: string; then?: 'summary' | 'map' | 'offline' }>();
   const { rental, attachParkingPhoto } = useRental();
   const [permission, requestPermission] = useCameraPermissions();
@@ -296,14 +303,28 @@ export default function ParkingPhotoScreen() {
           <Icon name="close" color={ON_CAMERA} size={18} strokeWidth={2.2} />
         </RoundButton>
       </View>
-      <View style={[styles.heading, { top: insets.top + 74 }]}>
+      <View
+        style={[styles.heading, { top: insets.top + 74 }]}
+        onLayout={(e) => setHeadingEnd(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+      >
         <Text accessibilityRole="header" style={styles.title}>
           {t('parkingPhoto.cameraTitle')}
         </Text>
         <Text style={styles.lead}>{failure?.code === 'CAMERA' ? failure.message : t('parkingPhoto.cameraLead')}</Text>
       </View>
-      <View style={[styles.frame, { top: insets.top + 170, bottom: 230 + insets.bottom }]} pointerEvents="none" />
-      <View style={[styles.bottomBar, { paddingBottom: 24 + insets.bottom }]}>
+      <View
+        style={[
+          styles.frame,
+          large && headingEnd !== null && barStart !== null
+            ? { top: headingEnd + 12, bottom: height - barStart + 12 }
+            : { top: insets.top + 170, bottom: 230 + insets.bottom },
+        ]}
+        pointerEvents="none"
+      />
+      <View
+        style={[styles.bottomBar, { paddingBottom: 24 + insets.bottom }]}
+        onLayout={(e) => setBarStart(e.nativeEvent.layout.y)}
+      >
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('parkingPhoto.shutter')}

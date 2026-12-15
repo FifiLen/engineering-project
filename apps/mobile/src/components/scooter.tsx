@@ -5,7 +5,8 @@
 import type { ScooterVariant, SystemMediaKey } from '@hulajnogi/shared';
 import { Image } from 'expo-image';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, PanResponder, Platform, Text, View, type ImageStyle } from 'react-native';
+import { Animated, PanResponder, Platform, View, type ImageStyle } from 'react-native';
+import { Text } from './text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { mediaUrl, useContent } from '../lib/content';
 import { useReducedMotion } from '../lib/motion';
@@ -157,7 +158,12 @@ export function UnlockSlider({
         opacity: disabled ? 0.6 : 1,
       }}
     >
+      {/* Tor ma stałą wysokość (gałka 56 pt): etykieta rośnie najwyżej 1,5 raza i zostaje w jednym wierszu. */}
       <Text
+        maxFontSizeMultiplier={1.5}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.7}
         style={{
           position: 'absolute',
           left: KNOB + 24,

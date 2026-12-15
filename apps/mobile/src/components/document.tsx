@@ -3,7 +3,8 @@
  * przycisk 56 px z ikoną i stanami „w toku” oraz „nieaktywny”, karta stanu z odznaką i lista zawartości pliku.
  */
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { t } from '../i18n';
 import { radius } from '../theme/tokens';
 import { Icon, type IconName } from './icons';

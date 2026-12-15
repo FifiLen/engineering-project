@@ -1,7 +1,8 @@
 import type { RentalHistoryItem } from '@hulajnogi/shared';
 import { router } from 'expo-router';
 import { Fragment, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { Text } from '../../components/text';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { PageScreen } from '../../components/list';
 import { ScooterRender } from '../../components/scooter';

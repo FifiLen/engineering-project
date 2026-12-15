@@ -1,5 +1,6 @@
 import type { TicketStatus } from '@hulajnogi/shared';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './text';
 import { statusName } from '../lib/tickets';
 import { Icon } from './icons';
 import { useTheme } from './ui';

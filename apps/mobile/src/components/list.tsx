@@ -3,7 +3,8 @@
  * wstecz, grupy wierszy z ikoną, wartością i strzałką, przełącznik i wybór motywu.
  */
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { radius } from '../theme/tokens';
