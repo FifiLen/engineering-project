@@ -2191,9 +2191,12 @@ dialog.confirm .dialog-fields {
   gap: 6px;
   color: var(--accent-text);
   font-weight: 500;
+  /* Wąski nagłówek (lista płatności z otwartą szufladą) nie łamie stanu na dwie linie. */
+  white-space: nowrap;
 }
 .live::before {
   content: '';
+  flex: none;
   width: 8px;
   height: 8px;
   border-radius: 4px;

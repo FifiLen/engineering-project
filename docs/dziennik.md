@@ -3074,7 +3074,7 @@ Krok 6 planu, grupa 16: zmiany z pytania 10 planu iteracji 9 (w zakresie te, kt�
 **Odstępstwa**
 - **„Lista” powiadomień** z pytania 10: aplikacja nie ma listy powiadomień (są push i baner), więc stan odczytu trafił na listę „Wysłane” w panelu.
 - **Własne inne sesje** można teraz unieważnić z listy; wcześniej panel blokował wszystkie sesje zalogowanego operatora, bo nie znał bieżącej.
-- **Filtr listy kontrolnej bez stałych wartości** bierze opcje z faset (z już wybranymi). Przy okazji naprawia pusty filtr „Kod błędu” w Historii raportów.
+- **Filtr listy kontrolnej bez stałych wartości** bierze opcje z faset (z już wybranymi). Dzięki temu „Kod błędu” w Historii raportów ma opcje z błędów, które wystąpiły; wcześniej grupa była zawsze pusta.
 
 **Weryfikacja**
 - Testy API:
@@ -3087,7 +3087,20 @@ Krok 6 planu, grupa 16: zmiany z pytania 10 planu iteracji 9 (w zakresie te, kt�
 - `pnpm api:openapi` (nowy punkt). Migracja 0021 wykonana w bazach `hulajnogi`, `hulajnogi_history` i `hulajnogi_load`.
 - Core: ładunek komendy jako JSON w komórce XLSX i CSV (`reports.test.ts`).
 - Pełny przebieg 1075 testów (shared 172, core 346, simulator 54, db 136, api 358, web 9); `pnpm lint` i `pnpm typecheck` przechodzą, aplikacja `tsc` i ESLint przechodzą. Pierwszy przebieg zatrzymał test bazy z listą migracji bez 0021 (trzy kolejne porażki były skutkiem niesprzątniętych danych tego testu); lista uzupełniona.
-- **Niesprawdzone w przeglądarce:** ekrany panelu i aplikacji z tej grupy (wymaga sesji operatora w lokalnej bazie).
+- **Przeglądarka, panel** (`api-history` z nowego buildu i `web-reports`; sesja operatora założona w bazie `hulajnogi_history` i unieważniona po sprawdzeniu; klient testowy z kodem SMS z logu, wylogowany na końcu):
+  - **Płatności:** „Na żywo” nad listą. Doładowanie BLIK 20 zł przez API klienta: bez przeładowania pojawił się wiersz „W toku” (10 515 wyników, „Dziś: … 1 w toku”), a po webhooku szuflada, wiersz, licznik i szybkie filtry pokazały „Udana” ze zdarzeniem `payment_intent.succeeded`. Płatność i saldo 20 zł zostają w bazie historycznej.
+  - **Sesje operatorów:** „Administrator · ta przeglądarka” i „bieżąca sesja” przy bieżącej sesji, przy innych „Unieważniona” albo przycisk.
+  - **Raporty:** katalog „Ostatnio wczoraj, 16:04 · Administrator”; Historia → Filtry → „Zlecił: Administrator” zawęża listę (`requestedByName=Administrator`).
+  - **Komendy:** „Limit prędkości” z drugą linią „10 km/h” albo „zniesiony”.
+  - **Zgłoszenie:** „Serwis: pilne zgłoszenie · offline · 84%”.
+  - **Fokus:** „Eksportuj” na raporcie z klawiatury → okno z fokusem w środku (tryb ścisły Reacta) → Escape → fokus na „Eksportuj”.
+  - **Niesprawdzone:** „przeczytano” na liście „Wysłane”, bo baza historyczna nie ma powiadomień (generator ich nie tworzy); odczyt i filtr `readAt` sprawdza test API.
+- **Poprawione po sprawdzeniu:**
+  - Filtr listy kontrolnej z faset pokazywał opcję „null” (wiersze bez wartości, np. „Kod błędu” bez błędów). Klucz `null` jest pomijany, a grupa bez opcji się nie wyświetla.
+  - „Na żywo” łamało się na dwie linie przy otwartej szufladzie płatności (`white-space: nowrap`).
+  - Ucięte imię w stopce karty raportu ma pełne imię i nazwisko w `title`.
+  - Klucz etykiety aktywnego filtru z indeksem: adres z powtórzonym polem (`?type=A&type=B`) dawał ostrzeżenie Reacta o zdublowanym kluczu.
+- **Uwaga:** przy szerokości okna 1024 lista sesji operatorów ma kolumny „Operator” i „Przeglądarka” o szerokości 0 (stałe szerokości pozostałych kolumn zajmują całe miejsce). Dotyczy wszystkich list z wieloma stałymi kolumnami, nie tej grupy; panel jest projektowany na 1440.
 
 **Scenariusz demo**
 1. Panel → Płatności („Na żywo”) → aplikacja: doładowanie 50 zł → na liście płatność „W toku”, po chwili „Udana”, licznik dnia rośnie.

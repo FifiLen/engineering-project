@@ -371,8 +371,9 @@ export function ResourceList<T extends ListRecord>(props: ResourceListProps<T>) 
 
       {(otherFilters.length > 0 || data) && (
         <div className="tags">
-          {otherFilters.map((filter) => (
-            <span key={`${filter.field}.${filter.op}`} className="tag">
+          {otherFilters.map((filter, i) => (
+            // Indeks w kluczu: adres może powtórzyć pole z tym samym operatorem (`?type=A&type=B`).
+            <span key={`${filter.field}.${filter.op}.${i}`} className="tag">
               <span>
                 {fieldLabel(resource, filter.field)}
                 {': '}

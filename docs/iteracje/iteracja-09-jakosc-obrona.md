@@ -422,7 +422,7 @@ Krok 5. Po przeglądach ([bezpieczeństwo](../obrona/bezpieczenstwo.md), [ICK](.
 
 **Wynik grupy 16** (15 grudnia 2026):
 - **Zrobione (pytanie 10, „w zakresie”):** odczyt powiadomienia (`POST /me/notifications/{id}/read`, zapis z push i baneru, „przeczytano” i filtr w „Wysłane”), `payment.updated` w pokoju `payments` (Socket.IO 1.10.0) z odświeżaniem listy i szczegółów płatności, „bieżąca sesja” na liście sesji operatorów, `statusReason` w szczegółach zgłoszenia, zlecający w katalogu raportów i filtr „Zlecił” w Historii, parametr komendy na liście komend. Migracja 0021.
-- **Przy okazji:** okna eksportu, wydruku i korekty salda oddają fokus po zamknięciu (z grupy 15), filtr „Kod błędu” w Historii raportów ma znowu opcje.
+- **Przy okazji:** okna eksportu, wydruku i korekty salda oddają fokus po zamknięciu (z grupy 15), filtr „Kod błędu” w Historii raportów ma opcje z błędów, które wystąpiły.
 - **Poza projektem:** pozostałe pozycje jako dług świadomy w [arc42 §11](../arc42/11-ryzyka-i-dlug-techniczny.md).
 
 **Usterka w trakcie przejazdu** (decyzja autora z 13 grudnia 2026): zgłoszenie pilnej usterki nie pozwala zakończyć przejazdu poza strefą parkowania. Reguła strefy zostaje bez zmian, a aplikacja radzi doprowadzić hulajnogę do strefy (plansza `mobile-przejazd-zglos`).

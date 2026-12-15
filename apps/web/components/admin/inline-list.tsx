@@ -98,8 +98,8 @@ export function InlineList<T>(props: InlineListProps<T>) {
     <section className="card il-card">
       <div className="il-head">
         <h2>{title}</h2>
-        {query.filters.map((filter) => (
-          <span key={`${filter.field}.${filter.op}`} className="tag">
+        {query.filters.map((filter, i) => (
+          <span key={`${filter.field}.${filter.op}.${i}`} className="tag">
             <span>
               {fieldLabel(resource, filter.field)}
               {': '}

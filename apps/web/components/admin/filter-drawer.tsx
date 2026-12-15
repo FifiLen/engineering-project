@@ -107,7 +107,9 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
     const values = resource.fields[spec.field]?.values;
     if (values) return values.map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }));
     // Pole bez listy wartości: wartości z licznika i wybrane wcześniej (mogą mieć zero wyników przy innych filtrach).
+    // Licznik zlicza też wiersze bez wartości pod kluczem „null”; filtr `eq` takiej wartości nie wybierze.
     const known = new Set([...Object.keys(facets[spec.field] ?? {}), ...(draft[spec.field]?.eq ?? []).map(String)]);
+    known.delete('null');
     return [...known].sort((a, b) => a.localeCompare(b, 'pl')).map((v) => ({ value: v, label: v }));
   };
 
@@ -125,11 +127,14 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
           const entry = draft[spec.field] ?? {};
           const isDate = spec.kind === 'dateRange';
           switch (spec.kind) {
-            case 'checklist':
+            case 'checklist': {
+              const options = optionsOf(spec);
+              // Bez wartości do wyboru (np. „Kod błędu”, gdy nie było błędów) grupa nic nie filtruje.
+              if (options.length === 0) return null;
               return (
                 <fieldset key={spec.field} className="filter">
                   <legend>{label}</legend>
-                  {optionsOf(spec).map(({ value, label: optionLabel }) => (
+                  {options.map(({ value, label: optionLabel }) => (
                     <label key={value} className="check-row">
                       <input
                         type="checkbox"
@@ -143,6 +148,7 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
                   ))}
                 </fieldset>
               );
+            }
             case 'chips':
               return (
                 <fieldset key={spec.field} className="filter">

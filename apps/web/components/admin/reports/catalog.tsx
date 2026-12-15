@@ -168,7 +168,7 @@ function ReportCard({ item }: { item: ReportCatalogItem }) {
           {t('reports.catalog.open')}
           <ArrowRightIcon size={14} />
         </Link>
-        <span className="small">
+        <span className="small" title={item.lastRun?.requestedByName}>
           {item.lastRun
             ? t('reports.catalog.lastRun', {
                 when: formatWhen(item.lastRun.createdAt),
