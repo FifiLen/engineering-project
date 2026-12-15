@@ -77,6 +77,11 @@ describe.skipIf(!process.env.DATABASE_URL)('API: zgłoszenia', () => {
     expect(shared.ticketLabel(ticket.number)).toMatch(/^Z-\d{4,}$/);
 
     expect(await ctx.scooterRow(3)).toMatchObject({ status: 'MAINTENANCE', status_reason: 'URGENT_TICKET' });
+    // Szczegóły w panelu podają przyczynę stanu („Serwis: pilne zgłoszenie”).
+    const details = (
+      await ctx.staff.dispatcher({ method: 'GET', url: `/admin/tickets/${ticket.id}` })
+    ).json<shared.TicketAdminDetails>();
+    expect(details.scooter).toMatchObject({ status: 'MAINTENANCE', statusReason: 'URGENT_TICKET' });
     expect(await ctx.auditOf(scooterId, 'scooter.sent_to_service')).toEqual([
       expect.objectContaining({
         actor: 'SYSTEM',

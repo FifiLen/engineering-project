@@ -322,6 +322,16 @@ export class DrizzleNotificationRepository {
     return { previousUserId: previous && previous !== input.userId ? previous : null };
   }
 
+  /**
+   * Odczyt powiadomienia przez klienta (baner w wersji web, dotknięcie powiadomienia push): pierwsza chwila odczytu
+   * zostaje. `false`, gdy powiadomienie nie istnieje albo należy do innego klienta.
+   */
+  async markRead(userId: string, id: number): Promise<boolean> {
+    const { rowCount } = await this.db.execute(sql`
+      UPDATE notifications SET read_at = COALESCE(read_at, now()) WHERE id = ${id} AND user_id = ${userId}`);
+    return (rowCount ?? 0) > 0;
+  }
+
   async deletePushToken(userId: string, token: string): Promise<boolean> {
     const { rowCount } = await this.db.execute(
       sql`DELETE FROM push_tokens WHERE user_id = ${userId} AND expo_token = ${token}`,

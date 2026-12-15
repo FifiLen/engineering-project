@@ -1,4 +1,4 @@
-import { DomainError, notificationDedupeKey, notificationDelivery } from '@hulajnogi/core';
+import { DomainError, notFound, notificationDedupeKey, notificationDelivery } from '@hulajnogi/core';
 import { type Database, type DbExecutor, DrizzleNotificationRepository, type NotificationRecord } from '@hulajnogi/db';
 import {
   isNotificationTemplateCode,
@@ -338,6 +338,13 @@ export class NotificationsService implements OnModuleInit {
   }
 
   /** `DELETE /me/push-tokens/:token`: tylko własny token; brak tokenu niczego nie zmienia. */
+  /** Odczyt własnego powiadomienia; cudze albo nieistniejące jak nieistniejące (`404`). */
+  async markRead(userId: string, id: number): Promise<void> {
+    if (!(await new DrizzleNotificationRepository(this.db).markRead(userId, id))) {
+      throw notFound('notification', String(id));
+    }
+  }
+
   async removeToken(userId: string, token: string): Promise<void> {
     await new DrizzleNotificationRepository(this.db).deletePushToken(userId, token);
   }

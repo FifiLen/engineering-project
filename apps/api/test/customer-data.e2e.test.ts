@@ -126,6 +126,8 @@ describe.skipIf(!adminUrl)('API: dane klienta i położenie bez users.read (S9, 
       return events;
     };
     const masked = await subscribe(limitedToken);
+    // Pokój `payments` (grupa 16 iteracji 9): `payment.updated` bez danych klienta, więc wystarczy `payments.read`.
+    expect(await sockets.at(-1)!.emitWithAck('payments.subscribe')).toEqual({ ok: true });
     const full = await subscribe(await staffToken(ctx.app, ctx.staffIds.admin));
 
     await ctx.app.get(RentalsService).notify(rentalId);

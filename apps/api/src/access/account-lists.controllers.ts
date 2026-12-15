@@ -12,8 +12,10 @@ import {
   type ConsentRevoke,
   type ListExportRequest,
   type ListQuery,
+  type ListResponse,
   type PermissionUpdate,
   type SessionRevoke,
+  type StaffSessionListItem,
 } from '@hulajnogi/shared';
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -23,6 +25,7 @@ import { CurrentStaff, RequirePermission, type StaffPrincipal } from '../auth/de
 import { ListExport, listExportBody } from '../common/list-export/list-export.decorators.js';
 import { ListExportService } from '../common/list-export/list-export.service.js';
 import { ListQueryPipe } from '../common/list-query.pipe.js';
+import { StaffPermissionsService } from '../auth/staff-permissions.service.js';
 import { ZodPipe } from '../common/zod-query.js';
 import { idParam } from '../fleet/scooters.controller.js';
 import { AccountListsService } from './account-lists.service.js';
@@ -207,13 +210,25 @@ export class StaffSessionsController {
   constructor(
     private readonly lists: AccountListsService,
     private readonly exporter: ListExportService,
+    private readonly permissions: StaffPermissionsService,
   ) {}
 
+  /**
+   * Wiersz sesji tego żądania ma `current: true` (makieta operatorzy-sesje-zaproszenia: „ta przeglądarka”,
+   * „bieżąca sesja” bez akcji). Rodzinę sesji zna tylko API, więc oznaczenie liczy się tutaj, a nie w panelu.
+   */
   @RequirePermission('staff.read')
   @Get()
   @ApiOperation({ summary: 'Sesje operatorów (przeglądarka, zapamiętanie urządzenia, stan) według wzorca listy' })
-  list(@Query(new ListQueryPipe(staffSessionsResource)) query: ListQuery) {
-    return this.lists.staffSessions(query);
+  async list(
+    @CurrentStaff() staff: StaffPrincipal,
+    @Query(new ListQueryPipe(staffSessionsResource)) query: ListQuery,
+  ): Promise<ListResponse<StaffSessionListItem>> {
+    const [page, session] = await Promise.all([
+      this.lists.staffSessions(query),
+      this.permissions.session(staff.staffId, staff.sessionId),
+    ]);
+    return { ...page, items: page.items.map((item) => ({ ...item, current: item.id === session.familyId })) };
   }
 
   @RequirePermission('staff.read')
@@ -232,7 +247,8 @@ export class StaffSessionsController {
   @Post(':id/revoke')
   @HttpCode(200)
   @ApiOperation({
-    summary: 'Unieważnienie rodziny sesji operatora; token dostępu i gniazda sesji przestają działać od razu (ADR 0080); wpis session.revoked',
+    summary:
+      'Unieważnienie rodziny sesji operatora; token dostępu i gniazda sesji przestają działać od razu (ADR 0080); wpis session.revoked',
   })
   revoke(
     @CurrentStaff() staff: StaffPrincipal,

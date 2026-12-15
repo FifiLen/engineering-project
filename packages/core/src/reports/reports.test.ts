@@ -790,6 +790,10 @@ describe('eksport list (ADR 0073)', () => {
     expect(csvLine(['a;b', 'c"d', 'e'])).toBe('"a;b";"c""d";e\r\n');
     expect(listCellValue(money, 1250)).toBe(12.5);
     expect(listCellValue({ field: 'x', label: 'X', type: 'text' }, '=1+1')).toBe('=1+1');
+    // Ładunek komendy (obiekt JSON) jako JSON, nie `[object Object]` (grupa 16 iteracji 9).
+    const payload = { field: 'payload', label: 'Ładunek', type: 'text' } as const;
+    expect(listCellValue(payload, { kmh: 25 })).toBe('{"kmh":25}');
+    expect(csvCellText(payload, { on: true })).toBe('{"on":true}');
     expect(listExportFileName('rentals', 'csv', NOW)).toBe('rentals-2026-11-19-1432.csv');
   });
 });

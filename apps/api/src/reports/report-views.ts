@@ -77,12 +77,13 @@ export function catalogItem(def: ReportDefinitionRecord): ReportCatalogItem {
     params: { granularity: spec.params.granularity, compare: spec.params.compare, filters: [...spec.params.filters] },
     sections: reportSections(def.code),
     lastRun:
-      def.lastRunId && def.lastRunAt && def.lastRunFormat && def.lastRunState
+      def.lastRunId && def.lastRunAt && def.lastRunFormat && def.lastRunState && def.lastRunByName
         ? {
             id: def.lastRunId,
             createdAt: def.lastRunAt.toISOString(),
             format: def.lastRunFormat,
             state: def.lastRunState as ReportRunState,
+            requestedByName: def.lastRunByName,
           }
         : null,
   };

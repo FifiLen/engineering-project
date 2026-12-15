@@ -37,7 +37,7 @@ export function AppIcon({ size = 38 }: { size?: number }) {
 export function NotificationBanner() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { banner, dismissBanner } = useNotifications();
+  const { banner, dismissBanner, readBanner } = useNotifications();
 
   useEffect(() => {
     if (!banner) return;
@@ -68,7 +68,7 @@ export function NotificationBanner() {
         accessibilityHint={path ? t('notifications.banner.openHint') : undefined}
         disabled={!path}
         onPress={() => {
-          dismissBanner();
+          readBanner();
           if (path) router.push(path as never);
         }}
         style={{ flex: 1, flexDirection: 'row', gap: 12, paddingVertical: 14, paddingLeft: 14 }}
@@ -91,7 +91,7 @@ export function NotificationBanner() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t('notifications.banner.close')}
-        onPress={dismissBanner}
+        onPress={readBanner}
         style={{ width: 44, height: 44, margin: 4, marginLeft: 2, alignItems: 'center', justifyContent: 'center' }}
       >
         <Icon name="close" color={theme.muted} size={16} strokeWidth={2.2} />

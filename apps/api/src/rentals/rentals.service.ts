@@ -1101,6 +1101,7 @@ export class RentalsService implements OnModuleInit {
       }
     }
     for (const id of effects.rentals) await this.notify(id);
+    this.payments.notifyPayments(effects);
     for (const userId of effects.wallets) await this.payments.notifyWallet(userId);
     await this.operations.afterCommit(effects);
   }

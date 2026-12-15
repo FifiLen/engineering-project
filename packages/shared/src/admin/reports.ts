@@ -30,7 +30,8 @@ export const reportRunsResource = {
     status: { type: 'enum', values: JOB_STATUSES, filters: ['eq'] },
     state: { type: 'enum', values: REPORT_RUN_STATES, filters: ['eq'], facet: true, sortable: true },
     requestedBy: { type: 'uuid', filters: ['eq'] },
-    requestedByName: { type: 'text', sortable: true },
+    // Filtr „Zlecił” w Historii (makieta raporty-historia): wartości z licznika, bo lista operatorów wymaga `staff.read`.
+    requestedByName: { type: 'text', filters: ['eq'], facet: true, sortable: true },
     requestedByRoles: { type: 'text', array: true },
     fileId: { type: 'uuid' },
     fileSizeBytes: { type: 'integer', sortable: true },

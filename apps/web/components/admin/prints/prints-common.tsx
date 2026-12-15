@@ -15,7 +15,7 @@ import type {
 } from '@hulajnogi/shared';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { api, fileUrl } from '../../../lib/api';
 import { formatClock, formatDate, isToday, t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
@@ -216,11 +216,4 @@ export function PrintsHead({ actions }: { actions?: ReactNode }) {
   );
 }
 
-/** Natywny `<dialog>` otwierany przy montowaniu (fokus i Escape z przeglądarki). */
-export function useModal() {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    if (!ref.current?.open) ref.current?.showModal();
-  }, []);
-  return ref;
-}
+export { useModal } from '../use-modal';

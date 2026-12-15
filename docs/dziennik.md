@@ -3045,3 +3045,54 @@ Krok 6 planu, grupa 15: ustalenia ICK U10–U15 i U18 (średnie), decyzja w [ADR
 5. Panel → raport → „Eksportuj” → zamknięcie okna → komunikat „Raport gotowy” z „Pobierz” w rogu.
 
 **Następny krok:** grupa 16 według planu iteracji 9.
+
+## Iteracja 9: grupa 16 poprawek, odłożone zmiany z iteracji 5–8 (15 grudnia 2026)
+
+Krok 6 planu, grupa 16: zmiany z pytania 10 planu iteracji 9 (w zakresie te, które widać w scenariuszu demo albo w spisie widoków), migracja 0021, kontrakt Socket.IO 1.10.0. Bez nowego ADR; pozostałe odłożone pozycje są w [arc42 §11](arc42/11-ryzyka-i-dlug-techniczny.md) jako dług świadomy.
+
+**Migracja 0021** (`0021_deferred_changes.sql`)
+- `v_report_definitions` dopisuje na końcu `last_run_by` i `last_run_by_name` (zlecający ostatnie uruchomienie); dotychczasowe kolumny i uprawnienia bez zmian.
+- `notifications_read_at`: `read_at` nie wcześniej niż `created_at`. Odczyt nie zależy od stanu wysyłki, bo baner w wersji web może być przeczytany przed `FAILED` z potwierdzenia Expo.
+
+**Odczyt powiadomienia**
+- `POST /me/notifications/{id}/read` (204, pierwsza chwila odczytu zostaje; cudze i nieistniejące `404 NOT_FOUND`, identyfikator spoza liczb `400`).
+- Aplikacja zapisuje odczyt po dotknięciu powiadomienia push (`notificationId` z danych powiadomienia, także przy zimnym starcie, gdy sesja jest gotowa) i po dotknięciu albo zamknięciu krzyżykiem baneru w wersji web. Baner znikający sam po 6 s nie jest odczytem.
+- Panel, „Wysłane”: pod stanem „przeczytano 14:32” i filtr zakresu „Przeczytano”.
+
+**`payment.updated`** (kontrakt Socket.IO 1.10.0)
+- Pokój panelu `payments` (`payments.subscribe`, `payments.read`). Zdarzenie po zatwierdzeniu nowej płatności (doładowanie, spłata kartą, rozliczenie przejazdu kartą, ponowienie obciążenia) i zmiany statusu (webhook, sprawdzenie statusu, zwrot). Transakcje zbierają zmiany w `PaymentEffects.payments`, także rozliczenie w transakcji `ENDED` modułu Wypożyczenia.
+- Ładunek: `id`, `purpose`, `status`, `rentalId`, `userId`, `updatedAt`, bez kwoty i danych klienta, więc jeden dla całego pokoju (inaczej niż `rentals.changed`).
+- Panel: lista płatności, licznik dnia i szuflada szczegółów pobierają dane od nowa (seria zdarzeń daje jedno pobranie po 400 ms), strona płatności tylko przy swojej płatności. Nad listą „Na żywo”.
+
+**Pozostałe zmiany**
+- **Bieżąca sesja:** `GET /admin/staff-sessions` ma `current` dla rodziny sesji z tokenu. Wiersz ma „ta przeglądarka” zamiast adresu e-mail, a w kolumnie działań „bieżąca sesja” zamiast „Unieważnij”.
+- **Zgłoszenie:** `statusReason` hulajnogi w szczegółach („Serwis: pilne zgłoszenie”).
+- **Raporty:** katalog „Ostatnio {kiedy} · P. Mazur” (inicjał imienia i nazwisko); Historia ma filtr „Zlecił” (lista nazwisk z faset listy, bo lista operatorów wymaga `staff.read`).
+- **Komendy:** druga linia z parametrem („25 km/h”, „zniesiony”, „włącz”, „wyłącz”) według makiety `flota-komendy`; w eksporcie kolumna ładunku jako JSON.
+- **Fokus po oknach** (z grupy 15, ICK U11): okna eksportu, wydruku, naklejki, szablonu i korekty salda (wspólny `useModal` w `components/admin/use-modal.ts`) oddają fokus elementowi, który go miał przed otwarciem.
+
+**Odstępstwa**
+- **„Lista” powiadomień** z pytania 10: aplikacja nie ma listy powiadomień (są push i baner), więc stan odczytu trafił na listę „Wysłane” w panelu.
+- **Własne inne sesje** można teraz unieważnić z listy; wcześniej panel blokował wszystkie sesje zalogowanego operatora, bo nie znał bieżącej.
+- **Filtr listy kontrolnej bez stałych wartości** bierze opcje z faset (z już wybranymi). Przy okazji naprawia pusty filtr „Kod błędu” w Historii raportów.
+
+**Weryfikacja**
+- Testy API:
+  - `notifications.e2e.test.ts`: odczyt, powtórzenie, cudze, brak, zły identyfikator, filtr `readAt`;
+  - `payments.e2e.test.ts`: `payment.updated` przy doładowaniu `PENDING` → `SUCCEEDED` i kształt ładunku;
+  - `customer-data.e2e.test.ts`: `payments.subscribe` z `payments.read`;
+  - `lists.e2e.test.ts`: `current`;
+  - `tickets.e2e.test.ts`: `statusReason`;
+  - `reports.e2e.test.ts`: `requestedByName`.
+- `pnpm api:openapi` (nowy punkt). Migracja 0021 wykonana w bazach `hulajnogi`, `hulajnogi_history` i `hulajnogi_load`.
+- Core: ładunek komendy jako JSON w komórce XLSX i CSV (`reports.test.ts`).
+- Pełny przebieg 1075 testów (shared 172, core 346, simulator 54, db 136, api 358, web 9); `pnpm lint` i `pnpm typecheck` przechodzą, aplikacja `tsc` i ESLint przechodzą. Pierwszy przebieg zatrzymał test bazy z listą migracji bez 0021 (trzy kolejne porażki były skutkiem niesprzątniętych danych tego testu); lista uzupełniona.
+- **Niesprawdzone w przeglądarce:** ekrany panelu i aplikacji z tej grupy (wymaga sesji operatora w lokalnej bazie).
+
+**Scenariusz demo**
+1. Panel → Płatności („Na żywo”) → aplikacja: doładowanie 50 zł → na liście płatność „W toku”, po chwili „Udana”, licznik dnia rośnie.
+2. Aplikacja w przeglądarce → zgłoszenie → baner „Zgłoszenie przyjęte” → dotknięcie → panel → Powiadomienia → Wysłane: „przeczytano 14:32”.
+3. Panel → Dostęp → Sesje operatorów: „bieżąca sesja” przy własnym wierszu.
+4. Panel → Raporty: „Ostatnio … · P. Mazur” → Historia → „Filtry” → „Zlecił”.
+
+**Następny krok:** pełny `pnpm a11y:scan` i porównanie z przeglądem z 13 grudnia, duży tekst i ograniczenie ruchu w symulatorze iOS; potem krok 7 planu iteracji 9.

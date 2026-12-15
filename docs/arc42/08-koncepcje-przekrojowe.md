@@ -93,6 +93,7 @@ Od iteracji 9 ([kontrakt Socket.IO 1.8.0](../kontrakty/asyncapi-realtime.yaml), 
 - **Pokój sesji:** gniazdo dołącza do `session:{familyId}`, więc unieważnienie jednej sesji rozłącza tylko jej gniazda;
 - **Rozłączanie:** serwer rozłącza gniazdo po `exp` tokenu (`token_expired`), po końcu sesji (`session_revoked`), dezaktywacji (`account_inactive`), zmianie ról albo odebraniu uprawnienia roli (`permissions_changed`), blokadzie klienta (`account_blocked`) i przedłużeniu sesji panelu nową rodziną (`session_extended`, kontrakt 1.9.0). Powód przychodzi w `session.ended` tuż przed rozłączeniem;
 - **Klienci:** panel obsługuje rozłączenie w jednym miejscu dla każdego gniazda (`followServerDisconnects` w `apps/web/lib/realtime.ts`, także mapa floty). Aplikacja po rozłączeniu odświeża token jak dotąd, a po końcu sesji odświeżenie się nie udaje.
+- **Płatności** (kontrakt 1.10.0, grupa 16): pokój panelu `payments` (`payments.read`) z `payment.updated` po zatwierdzeniu nowej płatności albo zmiany jej statusu. Ładunek nie ma kwoty ani danych klienta, więc jest jeden dla całego pokoju, a lista płatności, licznik dnia i szczegóły pobierają wiersz przez REST z maskowaniem (seria zdarzeń daje jedno pobranie po 400 ms).
 
 ## 8.8. Obsługa błędów
 API zwraca błędy w jednym formacie: kod maszynowy (np. `OUTSIDE_PARKING`), komunikat i szczegóły. Klienci reagują na kod, nie na treść komunikatu.

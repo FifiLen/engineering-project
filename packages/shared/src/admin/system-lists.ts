@@ -87,6 +87,8 @@ export const scooterCommandsResource = {
     ackedAt: { type: 'datetime', filters: ['gte', 'lte'], sortable: true },
     expiresAt: { type: 'datetime', filters: ['gte', 'lte'] },
     responseMs: { type: 'integer', filters: ['gte', 'lte'], sortable: true },
+    // Ładunek komendy MQTT jako obiekt JSON (np. `{ "kmh": 15 }`): druga linia w kolumnie komendy, bez filtrów.
+    payload: { type: 'text' },
   },
   search: ['scooterNumber', 'rentalNumber', 'staffName', 'zoneCode'],
   defaultSort: ['-sentAt'],
@@ -114,6 +116,8 @@ export interface ScooterCommandListItem {
   ackedAt: string | null;
   expiresAt: string | null;
   responseMs: number | null;
+  /** Ładunek komendy z kontraktu MQTT (`CommandPayload`), `null` dla komend bez parametrów. */
+  payload: Record<string, unknown> | null;
 }
 
 // --- Historia stanów hulajnogi ------------------------------------------------------------------------------

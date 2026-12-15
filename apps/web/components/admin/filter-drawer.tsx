@@ -20,7 +20,10 @@ export interface FilterSpec {
   field: string;
   /** Lista wartości z licznikami, wybór wielu jako przyciski, zakres liczb lub dat, tak/nie, lista z opcjami. */
   kind: 'checklist' | 'chips' | 'range' | 'dateRange' | 'boolean' | 'select';
-  /** Wartości do wyboru; domyślnie z definicji pola (`enum`). */
+  /**
+   * Wartości do wyboru; domyślnie z definicji pola (`enum`), a dla pola tekstowego z licznikami (`facets`) listy,
+   * np. kod błędu albo zlecający.
+   */
   options?: ReadonlyArray<{ value: string; label: string }>;
 }
 
@@ -99,9 +102,14 @@ export function FilterDrawer({ resource, specs, query, facets, onApply, onClose 
     const has = current.some((v) => String(v) === String(value));
     update(field, { eq: has ? current.filter((v) => String(v) !== String(value)) : [...current, value] });
   };
-  const optionsOf = (spec: FilterSpec) =>
-    spec.options ??
-    (resource.fields[spec.field]?.values ?? []).map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }));
+  const optionsOf = (spec: FilterSpec) => {
+    if (spec.options) return spec.options;
+    const values = resource.fields[spec.field]?.values;
+    if (values) return values.map((v) => ({ value: v, label: valueLabel(resource, spec.field, v) }));
+    // Pole bez listy wartości: wartości z licznika i wybrane wcześniej (mogą mieć zero wyników przy innych filtrach).
+    const known = new Set([...Object.keys(facets[spec.field] ?? {}), ...(draft[spec.field]?.eq ?? []).map(String)]);
+    return [...known].sort((a, b) => a.localeCompare(b, 'pl')).map((v) => ({ value: v, label: v }));
+  };
 
   return (
     <Drawer labelledBy="filters-title" onClose={onClose}>

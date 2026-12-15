@@ -103,24 +103,34 @@ export function configureForeground(hide: () => boolean): void {
   });
 }
 
-const pathOf = (response: Notifications.NotificationResponse | null): string | null => {
-  const path = response?.notification.request.content.data?.path;
-  return typeof path === 'string' && path.startsWith('/') ? path : null;
+/** Dotknięte powiadomienie: ekran z `data.path` i identyfikator do odczytu (`data.notificationId`). */
+export interface OpenedNotification {
+  path: string | null;
+  notificationId: number | null;
+}
+
+const openedOf = (response: Notifications.NotificationResponse | null): OpenedNotification | null => {
+  const data = response?.notification.request.content.data;
+  if (!data) return null;
+  const path = typeof data.path === 'string' && data.path.startsWith('/') ? data.path : null;
+  const id =
+    typeof data.notificationId === 'number' && Number.isSafeInteger(data.notificationId) ? data.notificationId : null;
+  return path || id ? { path, notificationId: id } : null;
 };
 
 /**
  * Dotknięcie powiadomienia otwiera ekran z `data.path` (Expo Router); po zimnym starcie ostatnia
  * odpowiedź jest obsłużona raz i czyszczona.
  */
-export function onNotificationOpened(open: (path: string) => void): () => void {
-  const last = pathOf(Notifications.getLastNotificationResponse());
+export function onNotificationOpened(open: (opened: OpenedNotification) => void): () => void {
+  const last = openedOf(Notifications.getLastNotificationResponse());
   if (last) {
     Notifications.clearLastNotificationResponse();
     open(last);
   }
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-    const path = pathOf(response);
-    if (path) open(path);
+    const opened = openedOf(response);
+    if (opened) open(opened);
   });
   return () => subscription.remove();
 }

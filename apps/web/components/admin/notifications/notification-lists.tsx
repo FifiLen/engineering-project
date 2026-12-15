@@ -145,6 +145,11 @@ const sentColumns: Column<NotificationListItem>[] = [
           <span className={`${STATUS_PILL[n.status]} sm`}>{valueLabel(notificationsResource, 'status', n.status)}</span>
         </span>
         {n.error && <span className="small">{errorLabel(n.error)}</span>}
+        {n.readAt && (
+          <span className="small" title={formatDateTime(n.readAt)}>
+            {t('notifications.readAt', { when: isToday(n.readAt) ? formatClock(n.readAt) : formatDate(n.readAt) })}
+          </span>
+        )}
       </span>
     ),
   },
@@ -155,6 +160,7 @@ const sentFilters: FilterSpec[] = [
   { field: 'templateCode', kind: 'checklist' },
   { field: 'channel', kind: 'chips' },
   { field: 'createdAt', kind: 'dateRange' },
+  { field: 'readAt', kind: 'dateRange' },
 ];
 
 export function SentNotificationList() {

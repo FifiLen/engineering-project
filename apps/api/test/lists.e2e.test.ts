@@ -316,6 +316,10 @@ describe.skipIf(!adminUrl)('API: nowe listy i polecenia z domknięcia macierzy o
       `/admin/staff-sessions?staffId=${ctx.staffIds.dispatcher}`,
     );
     expect(row).toMatchObject({ id: family, remembered: true, state: 'ACTIVE', staffName: 'Dyspozytor Testowy' });
+    expect(row!.current).toBe(false);
+    // Bieżąca sesja to rodzina tokenu żądania: dokładnie jedna sesja administratora, nie dyspozytora.
+    const all = await items<shared.StaffSessionListItem>(ctx.staff.admin, '/admin/staff-sessions?pageSize=100');
+    expect(all.filter((s) => s.current).map((s) => s.staffId)).toEqual([ctx.staffIds.admin]);
     const revoked = await ctx.staff.admin({
       method: 'POST',
       url: `/admin/staff-sessions/${family}/revoke`,

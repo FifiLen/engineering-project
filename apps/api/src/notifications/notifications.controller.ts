@@ -66,6 +66,27 @@ export class CustomerPushTokensController {
 }
 
 /**
+ * Aplikacja: odczyt powiadomienia (grupa 16 iteracji 9). Wersja web po dotknięciu albo zamknięciu banera, aplikacja
+ * natywna po dotknięciu powiadomienia push (`data.notificationId`). Chwila odczytu widać w panelu (Wysłane).
+ */
+@ApiTags('aplikacja: powiadomienia')
+@CustomerAuth()
+@Controller('me/notifications')
+export class CustomerNotificationsController {
+  constructor(private readonly notifications: NotificationsService) {}
+
+  @Post(':id/read')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Odczyt własnego powiadomienia (pierwsza chwila zostaje); cudze albo brak to 404' })
+  async read(
+    @CurrentCustomer() customer: CustomerPrincipal,
+    @Param('id', new ZodPipe(z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER))) id: number,
+  ): Promise<void> {
+    await this.notifications.markRead(customer.userId, id);
+  }
+}
+
+/**
  * Zasób panelu `notification-templates` (ADR 0058, wymaganie 17): podgląd `content.read`, zapis nowej wersji
  * i przywrócenie `content.write` z wpisem w dzienniku audytu.
  */

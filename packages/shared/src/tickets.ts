@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import type { FileView } from './files.js';
-import type { ServiceTaskSummary, ServiceTaskType } from './service.js';
+import type { ScooterStatusReason, ServiceTaskSummary, ServiceTaskType } from './service.js';
 
 export const TICKET_SOURCES = ['USER', 'AUTO', 'STAFF'] as const;
 export type TicketSource = (typeof TICKET_SOURCES)[number];
@@ -176,7 +176,15 @@ export interface TicketAdminDetails {
   urgent: boolean;
   categories: TicketCategory[];
   description: string | null;
-  scooter: { id: string; number: number; status: string; online: boolean; batteryPct: number | null };
+  scooter: {
+    id: string;
+    number: number;
+    status: string;
+    /** Przyczyna `MAINTENANCE` albo `RETIRED` (`scooters.status_reason`), np. pilne zgłoszenie; inaczej `null`. */
+    statusReason: ScooterStatusReason | null;
+    online: boolean;
+    batteryPct: number | null;
+  };
   rental: { id: string; number: number } | null;
   reporter: { id: string; name: string | null } | null;
   assignee: { id: string; name: string } | null;

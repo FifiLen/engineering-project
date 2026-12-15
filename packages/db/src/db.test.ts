@@ -117,6 +117,7 @@ describe.skipIf(!adminUrl)('baza danych', () => {
       '0018_security_events.sql',
       '0019_report_performance.sql',
       '0020_rest_performance.sql',
+      '0021_deferred_changes.sql',
     ]);
     const second = await runMigrations(pool);
     expect(second.applied).toEqual([]);

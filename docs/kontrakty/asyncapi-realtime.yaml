@@ -1,7 +1,7 @@
 asyncapi: 3.0.0
 info:
   title: Zdarzenia na żywo (Socket.IO)
-  version: 1.9.0
+  version: 1.10.0
   description: |
     Kontrakt zdarzeń Socket.IO między backendem a panelem operatora i aplikacją (ADR 0012).
     Operacje opisane z perspektywy backendu. Typy w kodzie: packages/shared/src/realtime.ts.
@@ -65,6 +65,10 @@ info:
     * 1.9.0 (iteracja 9, ICK U16): powód session_extended w session.ended. Operator przedłużył sesję hasłem
       i kodem TOTP (POST /admin/auth/reauth); stara rodzina sesji jest zamknięta, a nowy token odświeżający jest
       już w ciasteczku, więc panel odświeża token i łączy się ponownie zamiast wracać do logowania.
+    * 1.10.0 (iteracja 9, grupa 16): pokój panelu payments (payments.read) z subskrypcją payments.subscribe
+      i zdarzeniem payment.updated po zatwierdzeniu nowej płatności albo zmiany jej statusu (webhook, sprawdzenie
+      statusu, zwrot, rozliczenie przejazdu kartą). Ładunek bez kwoty i danych klienta, więc jeden dla całego
+      pokoju; lista i szczegóły płatności pobierają wiersz przez REST z maskowaniem według uprawnień.
 
 servers:
   lokalny:
@@ -162,6 +166,15 @@ channels:
         $ref: '#/components/messages/ServiceSubscribe'
       taskUpdated:
         $ref: '#/components/messages/ServiceTaskUpdated'
+
+  payments:
+    address: payments
+    description: Pokój panelu ze zmianami płatności (lista, licznik dnia, szczegóły); od 1.10.0
+    messages:
+      subscribe:
+        $ref: '#/components/messages/PaymentsSubscribe'
+      updated:
+        $ref: '#/components/messages/PaymentUpdated'
 
   simulator:
     address: simulator
@@ -309,6 +322,20 @@ operations:
     summary: 'service-task.updated: utworzenie zadania i każda zmiana statusu, przypisania albo części'
     messages:
       - $ref: '#/channels/service/messages/taskUpdated'
+  receivePaymentsSubscribe:
+    action: receive
+    channel:
+      $ref: '#/channels/payments'
+    summary: 'payments.subscribe: operator dołącza do pokoju payments (payments.read); odpowiedź (ack) SubscribeAck'
+    messages:
+      - $ref: '#/channels/payments/messages/subscribe'
+  sendPaymentUpdated:
+    action: send
+    channel:
+      $ref: '#/channels/payments'
+    summary: 'payment.updated: nowa płatność albo zmiana jej statusu po zatwierdzeniu transakcji'
+    messages:
+      - $ref: '#/channels/payments/messages/updated'
   receiveSimulatorSubscribe:
     action: receive
     channel:
@@ -546,6 +573,10 @@ components:
       name: service.subscribe
       payload:
         type: 'null'
+    PaymentsSubscribe:
+      name: payments.subscribe
+      payload:
+        type: 'null'
     SimulatorSubscribe:
       name: simulator.subscribe
       payload:
@@ -611,6 +642,19 @@ components:
           status: { type: string, enum: [OPEN, IN_PROGRESS, DONE, CANCELLED] }
           priority: { type: string, enum: [LOW, NORMAL, HIGH] }
           assigneeId: { type: [string, 'null'], format: uuid }
+          updatedAt: { type: string, format: date-time }
+    PaymentUpdated:
+      name: payment.updated
+      payload:
+        description: PaymentUpdated z packages/shared/src/realtime.ts (bez kwoty i danych klienta)
+        type: object
+        required: [id, purpose, status, rentalId, userId, updatedAt]
+        properties:
+          id: { type: string, format: uuid }
+          purpose: { type: string, enum: [TOPUP, RIDE] }
+          status: { type: string, enum: [PENDING, SUCCEEDED, FAILED, REFUNDED] }
+          rentalId: { type: [string, 'null'], format: uuid }
+          userId: { type: string, format: uuid, description: Klient płatności (karta portfela w panelu) }
           updatedAt: { type: string, format: date-time }
     NotificationCreated:
       name: notification.created

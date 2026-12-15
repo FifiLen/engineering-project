@@ -18,7 +18,7 @@ import {
   type WalletPayoutResult,
 } from '@hulajnogi/shared';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { api, errorMessage } from '../../../lib/api';
 import { formatDateTime, formatRelative, t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
@@ -27,6 +27,7 @@ import { rentalNumber } from '../fleet/fleet-format';
 import { AlertIcon, CardIcon, CheckIcon, DocumentIcon, MinusIcon, PhoneIcon, PlusIcon, WarningIcon } from '../icons';
 import { PrintButton } from '../prints/print-dialog';
 import { valueLabel } from '../labels';
+import { useModal } from '../use-modal';
 import { CardStatePill, expiry, LedgerDetails, LedgerType } from './payment-lists';
 import { cardLabel, CardMark, parseZloty, PAYMENTS_BASE, signedPln, useApiRecord } from './payment-format';
 
@@ -300,14 +301,6 @@ function OverdueCard({ wallet }: { wallet: CustomerWalletAdmin }) {
 // ---------------------------------------------------------------------------------------------
 // Korekta salda
 // ---------------------------------------------------------------------------------------------
-
-function useModal() {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return ref;
-}
 
 export function AdjustmentDialog({
   userId,

@@ -57,6 +57,7 @@ function createdSub(item: Item, now: number): string {
 
 const filters: FilterSpec[] = [
   { field: 'reportCode', kind: 'checklist' },
+  { field: 'requestedByName', kind: 'checklist' },
   { field: 'format', kind: 'chips' },
   { field: 'errorCode', kind: 'checklist' },
   { field: 'createdAt', kind: 'dateRange' },

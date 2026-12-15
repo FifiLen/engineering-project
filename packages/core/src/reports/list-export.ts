@@ -60,6 +60,11 @@ export function protectFormula(text: string): string {
   return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
 }
 
+/** Tekst pola: obiekt JSON (ładunek komendy, parametry raportu) jako JSON zamiast `[object Object]`. */
+function plainText(value: unknown): string {
+  return typeof value === 'object' ? JSON.stringify(value) : String(value);
+}
+
 function enumText(column: ListExportColumn, value: unknown): string {
   return column.values?.[String(value)] ?? String(value);
 }
@@ -83,7 +88,7 @@ export function listCellValue(column: ListExportColumn, value: unknown): Spreads
   if (column.array && Array.isArray(value)) return value.map((v) => enumText(column, v)).join(', ');
   const type = listSpreadsheetColumn(column).type;
   if (column.type === 'enum') return enumText(column, value);
-  if (type === 'text') return String(value);
+  if (type === 'text') return plainText(value);
   if (type === 'datetime') return spreadsheetValue('datetime', value instanceof Date ? value : String(value));
   if (type === 'boolean') return Boolean(value);
   const n = typeof value === 'number' ? value : Number(value);
@@ -121,7 +126,7 @@ export function csvCellText(
       return String(Number(value)).replace('.', ',');
     case 'text':
     case 'uuid':
-      return protectFormula(String(value));
+      return protectFormula(plainText(value));
   }
 }
 

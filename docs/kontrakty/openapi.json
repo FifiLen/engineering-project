@@ -8804,6 +8804,30 @@
         ]
       }
     },
+    "/me/notifications/{id}/read": {
+      "post": {
+        "operationId": "CustomerNotificationsController_read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "summary": "Odczyt własnego powiadomienia (pierwsza chwila zostaje); cudze albo brak to 404",
+        "tags": [
+          "aplikacja: powiadomienia"
+        ]
+      }
+    },
     "/me/payment-methods": {
       "get": {
         "operationId": "PaymentsController_cards",

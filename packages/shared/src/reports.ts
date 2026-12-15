@@ -255,6 +255,8 @@ export interface ReportLastRun {
   createdAt: string;
   format: ReportFormat;
   state: ReportRunState;
+  /** Imię i nazwisko zlecającego (operatora, także innego niż oglądający, pytanie 7 planu iteracji 8). */
+  requestedByName: string;
 }
 
 /** `GET /admin/reports`: aktywne raporty z uprawnieniem operatora w kolejności `sort_order`. */

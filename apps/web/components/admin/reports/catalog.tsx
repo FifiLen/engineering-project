@@ -121,6 +121,12 @@ export function ReportsCatalogPage() {
   );
 }
 
+/** „Piotr Mazur” → „P. Mazur” (makieta raporty-katalog); jedno słowo bez zmian. */
+function shortName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length < 2 ? name : `${parts[0]![0]}. ${parts.slice(1).join(' ')}`;
+}
+
 function ReportCard({ item }: { item: ReportCatalogItem }) {
   const Icon = ICONS[item.code];
   const sections = [
@@ -164,7 +170,10 @@ function ReportCard({ item }: { item: ReportCatalogItem }) {
         </Link>
         <span className="small">
           {item.lastRun
-            ? t('reports.catalog.lastRun', { when: formatWhen(item.lastRun.createdAt), format: item.lastRun.format })
+            ? t('reports.catalog.lastRun', {
+                when: formatWhen(item.lastRun.createdAt),
+                name: shortName(item.lastRun.requestedByName),
+              })
             : t('reports.catalog.neverRun')}
         </span>
       </div>

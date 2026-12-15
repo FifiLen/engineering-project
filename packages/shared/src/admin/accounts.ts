@@ -175,6 +175,8 @@ export interface StaffSessionListItem {
   revokedAt: string | null;
   rotations: number;
   state: SessionState;
+  /** Tylko w `GET /admin/staff-sessions`: sesja, z której przyszło żądanie (panel: „ta przeglądarka”). */
+  current?: boolean;
 }
 
 // --- Zaproszenia operatorów --------------------------------------------------------------------------------

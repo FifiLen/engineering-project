@@ -271,7 +271,12 @@ describe.skipIf(!hasDb)('raporty (ADR 0071)', () => {
       }),
     );
     const catalog = (await ctx.staff.admin({ method: 'GET', url: '/admin/reports' })).json<ReportCatalog>();
-    expect(catalog.items[0]!.lastRun).toMatchObject({ id: queued.id, state: 'SUCCEEDED', format: 'PDF' });
+    expect(catalog.items[0]!.lastRun).toMatchObject({
+      id: queued.id,
+      state: 'SUCCEEDED',
+      format: 'PDF',
+      requestedByName: queued.requestedByName,
+    });
     expect(catalog.recentRuns[0]).toMatchObject({ id: queued.id });
   });
 

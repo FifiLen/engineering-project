@@ -5,11 +5,7 @@
  * przejazd, strefa, system), czasem potwierdzenia i stanem; lista tylko do odczytu z `scooters.read` (wysyłka zostaje
  * na karcie hulajnogi z `scooters.command`). Te same kolumny pokazuje zakładka „Komendy” na karcie hulajnogi.
  */
-import {
-  COMMAND_STATUSES,
-  scooterCommandsResource,
-  type ScooterCommandListItem,
-} from '@hulajnogi/shared';
+import { COMMAND_STATUSES, scooterCommandsResource, type ScooterCommandListItem } from '@hulajnogi/shared';
 import Link from 'next/link';
 import { t } from '../../../lib/i18n';
 import { FleetTabs, useFleetSubtitle } from '../areas';
@@ -49,8 +45,7 @@ function Source({ c }: { c: ScooterCommandListItem }) {
 }
 
 function Status({ c }: { c: ScooterCommandListItem }) {
-  if (c.status === 'SENT')
-    return <span className="live">{t('fleetLists.commands.sent')}</span>;
+  if (c.status === 'SENT') return <span className="live">{t('fleetLists.commands.sent')}</span>;
   return (
     <span className="stack">
       <span className={STATUS_PILL[c.status]}>{label('status', c.status)}</span>
@@ -59,7 +54,28 @@ function Status({ c }: { c: ScooterCommandListItem }) {
   );
 }
 
-const typeCell = (c: ScooterCommandListItem) => <span className="strong">{label('type', c.type)}</span>;
+/** Parametr komendy z ładunku MQTT (`params` z kontraktu 1.2.0): limit prędkości i światła; reszta bez parametru. */
+export function commandParameter(c: Pick<ScooterCommandListItem, 'type' | 'payload'>): string | null {
+  const payload = c.payload ?? {};
+  if (c.type === 'SPEED_LIMIT')
+    return typeof payload.kmh === 'number'
+      ? t('fleetLists.commands.payload.kmh', { kmh: payload.kmh })
+      : t('fleetLists.commands.payload.noLimit');
+  if (c.type === 'LIGHTS' && typeof payload.on === 'boolean')
+    return t(payload.on ? 'fleetLists.commands.payload.lightsOn' : 'fleetLists.commands.payload.lightsOff');
+  return null;
+}
+
+/** Komenda z drugą linią: parametr z ładunku (makieta flota-komendy: „Limit prędkości · 15 km/h”). */
+function typeCell(c: ScooterCommandListItem) {
+  const parameter = commandParameter(c);
+  return (
+    <span className="stack">
+      <span className="strong">{label('type', c.type)}</span>
+      {parameter && <small>{parameter}</small>}
+    </span>
+  );
+}
 const sentCell = (c: ScooterCommandListItem) => <When at={c.sentAt} seconds />;
 const ackCell = (c: ScooterCommandListItem) =>
   c.ackedAt ? (
@@ -77,7 +93,11 @@ const rentalCell = (c: ScooterCommandListItem) =>
   );
 
 const columns: Column<ScooterCommandListItem>[] = [
-  { field: 'scooterNumber', width: '84px', render: (c) => <span className="link num">{scooterNumber(c.scooterNumber)}</span> },
+  {
+    field: 'scooterNumber',
+    width: '84px',
+    render: (c) => <span className="link num">{scooterNumber(c.scooterNumber)}</span>,
+  },
   { field: 'type', width: 'minmax(0,1.1fr)', render: typeCell },
   { field: 'source', width: 'minmax(0,1.4fr)', render: (c) => <Source c={c} /> },
   { field: 'sentAt', width: '110px', render: sentCell },

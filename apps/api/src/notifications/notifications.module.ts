@@ -6,6 +6,7 @@ import { NotificationTemplatesService } from './notification-templates.service.j
 import {
   AdminNotificationsController,
   AdminNotificationTemplatesController,
+  CustomerNotificationsController,
   CustomerPushTokensController,
 } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
@@ -26,7 +27,12 @@ export function createPushGateway(config: AppConfig): PushGateway {
  */
 @Global()
 @Module({
-  controllers: [CustomerPushTokensController, AdminNotificationTemplatesController, AdminNotificationsController],
+  controllers: [
+    CustomerNotificationsController,
+    CustomerPushTokensController,
+    AdminNotificationTemplatesController,
+    AdminNotificationsController,
+  ],
   providers: [
     { provide: PUSH_GATEWAY, inject: [CONFIG], useFactory: createPushGateway },
     NotificationTemplatesService,

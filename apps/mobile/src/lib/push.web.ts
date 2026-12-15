@@ -16,6 +16,11 @@ export const obtainPushToken = async (): Promise<{ token: string; platform: Push
 
 export function configureForeground(_hide: () => boolean): void {}
 
-export function onNotificationOpened(_open: (path: string) => void): () => void {
+export interface OpenedNotification {
+  path: string | null;
+  notificationId: number | null;
+}
+
+export function onNotificationOpened(_open: (opened: OpenedNotification) => void): () => void {
   return () => undefined;
 }

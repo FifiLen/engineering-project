@@ -14,8 +14,9 @@ import {
   type PaymentListItem,
 } from '@hulajnogi/shared';
 import Link from 'next/link';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../../../lib/api';
+import { useStaffFeed } from '../../../lib/realtime';
 import { formatClock, formatDate, formatDateTime, formatTime, isToday, startOfToday, t } from '../../../lib/i18n';
 import { useSession } from '../../../lib/session';
 import { Banner } from '../access/common';
@@ -35,6 +36,7 @@ import {
   useApiRecord,
 } from './payment-format';
 import { useCustomerLabel } from '../list-format';
+import { LiveStatus } from '../live-status';
 
 const customer = (p: Pick<PaymentListItem, 'userName'>) => p.userName ?? t('access.users.noName');
 
@@ -95,7 +97,7 @@ const filters: FilterSpec[] = [
 ];
 
 /** Podtytuł z makiety: dzisiejsze płatności według stanu (bez filtrów listy). */
-function useTodayCounts(): Record<string, number> | null {
+function useTodayCounts(revision: number): Record<string, number> | null {
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
   useEffect(() => {
     api<ListResponse<PaymentListItem>>(
@@ -103,17 +105,44 @@ function useTodayCounts(): Record<string, number> | null {
     )
       .then((data) => setCounts(data.facets.status ?? {}))
       .catch(() => setCounts(null));
-  }, []);
+  }, [revision]);
   return counts;
+}
+
+/**
+ * Odświeżenie po `payment.updated` (grupa 16 iteracji 9): seria zdarzeń (webhook, zwrot, kilka płatności naraz) daje
+ * jedno pobranie po 400 ms. `only` ogranicza odświeżenie do jednej płatności (strona szczegółów).
+ */
+function usePaymentRevision(only?: string): { revision: number; live: boolean } {
+  const [revision, setRevision] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => void (timer.current && clearTimeout(timer.current)), []);
+  const bump = () => {
+    if (timer.current) return;
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setRevision((n) => n + 1);
+    }, 400);
+  };
+  const live = useStaffFeed({
+    payments: (payment) => {
+      if (!only || payment.id === only) bump();
+    },
+    reconnected: bump,
+  });
+  return { revision, live };
 }
 
 export function PaymentList() {
   const [openId, setOpenId] = useState<string | null>(null);
-  const today = useTodayCounts();
+  const { revision, live } = usePaymentRevision();
+  const today = useTodayCounts(revision);
   return (
     <>
       <ResourceList<PaymentListItem>
         resource={paymentsResource}
+        revision={revision}
+        headActions={<LiveStatus live={live} label={t('payments.live')} />}
         basePath={PAYMENTS_BASE}
         columns={columns}
         quick={{ field: 'status', values: QUICK_STATUSES, pluralKey: 'resource.payments.quick' }}
@@ -135,14 +164,14 @@ export function PaymentList() {
         onOpen={(p) => setOpenId(p.id)}
         activeId={openId}
       />
-      {openId && <PaymentDrawer key={openId} id={openId} onClose={() => setOpenId(null)} />}
+      {openId && <PaymentDrawer key={openId} id={openId} revision={revision} onClose={() => setOpenId(null)} />}
     </>
   );
 }
 
 /** Panel boczny płatności (makieta platnosci-lista). */
-function PaymentDrawer({ id, onClose }: { id: string; onClose: () => void }) {
-  const { data: payment, error } = useApiRecord<PaymentAdminDetails>(`/admin/payments/${id}`);
+function PaymentDrawer({ id, revision, onClose }: { id: string; revision: number; onClose: () => void }) {
+  const { data: payment, error } = useApiRecord<PaymentAdminDetails>(`/admin/payments/${id}`, revision);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -168,7 +197,8 @@ function PaymentDrawer({ id, onClose }: { id: string; onClose: () => void }) {
 
 /** Strona płatności (`/admin/platnosci/{id}`): odnośnik z przejazdu, webhooka albo księgi. */
 export function PaymentPage({ id }: { id: string }) {
-  const { data: payment, error } = useApiRecord<PaymentAdminDetails>(`/admin/payments/${id}`);
+  const { revision } = usePaymentRevision(id);
+  const { data: payment, error } = useApiRecord<PaymentAdminDetails>(`/admin/payments/${id}`, revision);
   const customerLabel = useCustomerLabel();
   if (!payment) return error ? <Banner kind="danger">{error}</Banner> : <div className="card" aria-busy="true" />;
   return (

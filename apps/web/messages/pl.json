@@ -3748,6 +3748,7 @@
     }
   },
   "payments": {
+    "live": "Na żywo",
     "tabs": {
       "payments": "Płatności",
       "ledger": "Księga",
@@ -4294,6 +4295,7 @@
       "tokens": "Tokeny push",
       "count": "{count, number}"
     },
+    "readAt": "przeczytano {when}",
     "versionShort": "v{version}",
     "noTitle": "bez tytułu (SMS)",
     "registryNote": "Kody szablonów wyznacza system (zdarzenia w API); szablonu nie da się dodać ani usunąć w panelu.",
@@ -4583,6 +4585,7 @@
     "people": {
       "title": "Klient i hulajnoga",
       "scooterOnly": "Hulajnoga",
+      "statusWithReason": "{status}: {reason}",
       "reporter": "zgłaszający",
       "online": "online",
       "offline": "offline"
@@ -5086,7 +5089,7 @@
       "noDescription": "Bez opisu",
       "open": "Otwórz raport",
       "openNamed": "Otwórz raport {name}",
-      "lastRun": "Ostatnio {when} · {format}",
+      "lastRun": "Ostatnio {when} · {name}",
       "neverRun": "Jeszcze nieuruchamiany",
       "noMatch": "Żaden raport nie pasuje do „{query}”.",
       "recent": "Twoje ostatnie eksporty",
@@ -6614,6 +6617,12 @@
       "sent": "Wysłana",
       "byRental": "przejazd klienta",
       "bySystem": "komenda systemu",
+      "payload": {
+        "kmh": "{kmh} km/h",
+        "noLimit": "zniesiony",
+        "lightsOn": "włącz",
+        "lightsOff": "wyłącz"
+      },
       "note": "Lista tylko do odczytu. Komendę wysyłasz z karty hulajnogi (Komendy zdalne) albo z karty przejazdu; strefy i system wysyłają je same. Brak odpowiedzi liczy się od czasu „Wygasa”.",
       "cardTitle": "Komendy hulajnogi",
       "cardEmpty": "Ta hulajnoga nie dostała jeszcze komend."
@@ -6802,7 +6811,8 @@
     "byTotp": "hasło i TOTP",
     "remembered": "zapamiętane, 7 dni",
     "shortSession": "sesja 12 h",
-    "yours": "Twoje konto",
+    "current": "bieżąca sesja",
+    "thisBrowser": "ta przeglądarka",
     "revokeTitle": "Unieważnić sesję operatora {name}?",
     "revokeSub": "{browser} · sesja {id} · ostatnio {last}",
     "effectToken": "Panel w tej przeglądarce wyloguje się od razu i pokaże logowanie z komunikatem o zakończonej sesji.",

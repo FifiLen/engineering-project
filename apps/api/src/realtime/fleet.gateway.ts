@@ -1,5 +1,6 @@
 import {
   FLEET_ROOM,
+  PAYMENTS_ROOM,
   RENTALS_CUSTOMER_DATA_ROOM,
   RENTALS_ROOM,
   SERVICE_ROOM,
@@ -15,6 +16,7 @@ import {
   type DocumentReady,
   type FleetMapScooter,
   type NotificationView,
+  type PaymentUpdated,
   personalFields,
   rentalsResource,
   type RentalListItem,
@@ -188,6 +190,11 @@ export class FleetGateway implements OnGatewayConnection {
     return this.joinStaffRoom(socket, SERVICE_ROOM, 'service.read');
   }
 
+  @SubscribeMessage('payments.subscribe')
+  subscribePayments(@ConnectedSocket() socket: ClientSocket): Promise<SubscribeAck> {
+    return this.joinStaffRoom(socket, PAYMENTS_ROOM, 'payments.read');
+  }
+
   /** Symulator wyłączony w konfiguracji (ADR 0059) wygląda jak brak uprawnienia. */
   @SubscribeMessage('simulator.subscribe')
   subscribeSimulator(@ConnectedSocket() socket: ClientSocket): Promise<SubscribeAck> {
@@ -261,6 +268,11 @@ export class FleetGateway implements OnGatewayConnection {
 
   serviceTaskUpdated(task: ServiceTaskUpdated): void {
     this.server?.to(SERVICE_ROOM).emit('service-task.updated', task);
+  }
+
+  /** Bez danych klienta i kwot, więc jedna treść dla całego pokoju `payments` (inaczej niż `rentals.changed`). */
+  paymentUpdated(payment: PaymentUpdated): void {
+    this.server?.to(PAYMENTS_ROOM).emit('payment.updated', payment);
   }
 
   /** Powiadomienie klienta po wysyłce (ADR 0058): baner w wersji web, aplikacja natywna je pomija. */

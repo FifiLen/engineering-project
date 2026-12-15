@@ -61,7 +61,11 @@ const invitationFilters: FilterSpec[] = [
   { field: 'expiresAt', kind: 'dateRange' },
 ];
 
-const invitationPresets: { items: QuickPreset[]; facets: string[]; total: (f: Record<string, Record<string, number>>) => number } = {
+const invitationPresets: {
+  items: QuickPreset[];
+  facets: string[];
+  total: (f: Record<string, Record<string, number>>) => number;
+} = {
   facets: ['state'],
   total: (f) => Object.values(f.state ?? {}).reduce((a, b) => a + b, 0),
   items: [
@@ -102,7 +106,11 @@ export function InvitationList() {
   };
 
   const columns: Column<StaffInvitationListItem>[] = [
-    { field: 'staffName', width: 'minmax(0,1.6fr)', render: (i) => <Person name={i.staffName} detail={i.staffEmail} /> },
+    {
+      field: 'staffName',
+      width: 'minmax(0,1.6fr)',
+      render: (i) => <Person name={i.staffName} detail={i.staffEmail} />,
+    },
     {
       field: 'staffRoles',
       width: 'minmax(0,0.9fr)',
@@ -286,7 +294,7 @@ const sessionFilters: FilterSpec[] = [
 ];
 
 export function StaffSessionList() {
-  const { can, staff } = useSession();
+  const { can } = useSession();
   const canManage = can('staff.manage');
   const [revoking, setRevoking] = useState<StaffSessionListItem | null>(null);
   const [revision, setRevision] = useState(0);
@@ -296,7 +304,7 @@ export function StaffSessionList() {
     {
       field: 'staffName',
       width: 'minmax(0,1.5fr)',
-      render: (s) => <Person name={s.staffName} detail={s.staffEmail} />,
+      render: (s) => <Person name={s.staffName} detail={s.current ? t('staffSessions.thisBrowser') : s.staffEmail} />,
     },
     {
       field: 'userAgent',
@@ -341,8 +349,8 @@ export function StaffSessionList() {
       header: null,
       width: '120px',
       render: (s) =>
-        s.staffId === staff.id && s.state === 'ACTIVE' ? (
-          <span className="muted small">{t('staffSessions.yours')}</span>
+        s.current && s.state === 'ACTIVE' ? (
+          <span className="muted small">{t('staffSessions.current')}</span>
         ) : canManage && s.state === 'ACTIVE' ? (
           <button type="button" className="link danger-link" onClick={() => setRevoking(s)}>
             {t('sessionsList.revoke')}

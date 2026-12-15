@@ -227,6 +227,7 @@ export class TicketsService implements OnModuleInit {
         id: ticket.scooterId,
         number: item.scooterNumber,
         status: item.scooterStatus,
+        statusReason: scooter?.statusReason ?? null,
         online: scooter?.online ?? false,
         batteryPct: scooter?.batteryPct ?? null,
       },

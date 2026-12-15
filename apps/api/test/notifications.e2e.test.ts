@@ -156,6 +156,7 @@ interface NotificationRow {
   template_version: number | null;
   provider_ref: string | null;
   sent_at: Date | null;
+  read_at: Date | null;
   rental_id: string | null;
   ticket_id: string | null;
 }
@@ -417,8 +418,26 @@ describe.skipIf(!process.env.DATABASE_URL)('API: powiadomienia', () => {
       status: 'SENT',
       userName: 'Anna Powiadomienia',
       ticketNumber: ticket.number,
+      readAt: null,
     });
     expect((await ctx.staff.technician({ method: 'GET', url: '/admin/notifications' })).statusCode).toBe(403);
+
+    // Odczyt przez klienta (grupa 16 iteracji 9): pierwsza chwila zostaje, cudze i nieistniejące jak brak.
+    const id = Number(sent!.id);
+    expect((await as('bartek')({ method: 'POST', url: `/me/notifications/${id}/read` })).statusCode).toBe(404);
+    expect((await as('anna')({ method: 'POST', url: '/me/notifications/999999999/read' })).statusCode).toBe(404);
+    expect((await as('anna')({ method: 'POST', url: '/me/notifications/abc/read' })).statusCode).toBe(400);
+    expect((await as('anna')({ method: 'POST', url: `/me/notifications/${id}/read` })).statusCode).toBe(204);
+    const firstRead = (await byKey(`ticket_received:${ticket.id}`))!.read_at!;
+    expect(firstRead).toBeInstanceOf(Date);
+    expect((await as('anna')({ method: 'POST', url: `/me/notifications/${id}/read` })).statusCode).toBe(204);
+    expect((await byKey(`ticket_received:${ticket.id}`))!.read_at).toEqual(firstRead);
+    const read = await ctx.staff.dispatcher({
+      method: 'GET',
+      url: '/admin/notifications',
+      query: { 'readAt.gte': firstRead.toISOString() },
+    });
+    expect(read.json<shared.ListResponse<shared.NotificationListItem>>().items.map((n) => n.id)).toEqual([id]);
   });
 
   it('idempotencja: to samo zdarzenie dwa razy daje jedno powiadomienie i jedno zadanie', async () => {

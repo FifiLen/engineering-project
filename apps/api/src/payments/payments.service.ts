@@ -35,6 +35,7 @@ import type {
   PaymentIntentResponse,
   PaymentMethodView,
   PaymentsConfig,
+  PaymentUpdated,
   PaymentView,
   ReceiptParty,
   ReceiptSummary,
@@ -78,10 +79,34 @@ export interface RentalPaymentHandler {
   notify(rentalId: string): Promise<void>;
 }
 
-/** Skutki po zatwierdzeniu transakcji: zdarzenia `wallet.updated` i `rental.updated`. */
+/** Skutki po zatwierdzeniu transakcji: zdarzenia `wallet.updated`, `rental.updated` i `payment.updated`. */
 export class PaymentEffects {
   readonly wallets = new Set<string>();
   readonly rentals = new Set<string>();
+  /** Nowe płatności i zmiany statusu (ostatni stan płatności w transakcji). */
+  readonly payments = new Map<string, PaymentUpdated>();
+
+  payment(
+    record: Pick<PaymentRecord, 'id' | 'purpose' | 'rentalId' | 'userId'>,
+    status: PaymentRecord['status'],
+  ): void {
+    this.payments.set(record.id, paymentUpdated(record, status));
+  }
+}
+
+/** Treść `payment.updated` bez kwot i danych klienta (panel pobiera wiersz przez REST). */
+function paymentUpdated(
+  record: Pick<PaymentRecord, 'id' | 'purpose' | 'rentalId' | 'userId'>,
+  status: PaymentRecord['status'],
+): PaymentUpdated {
+  return {
+    id: record.id,
+    purpose: record.purpose,
+    status,
+    rentalId: record.rentalId,
+    userId: record.userId,
+    updatedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -262,6 +287,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
     } catch (error) {
       rethrowDatabaseRule(error);
     }
+    this.gateway.paymentUpdated(paymentUpdated(payment, payment.status));
     return this.openIntent(payment, customerId, input.card);
   }
 
@@ -371,6 +397,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
       provider: this.provider.name,
     });
     await this.jobs.sendInTransaction(tx, JOBS.chargeRide, { paymentId: payment.id }, new Date());
+    effects.payment(payment, payment.status);
     return 'CARD';
   }
 
@@ -441,26 +468,26 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
 
   /** Zadanie `payment.retry-ride` po 24 h (pytanie 6): spłata przed ponowieniem kończy sprawę. */
   async retryRideCharge(rentalId: string): Promise<void> {
-    const paymentId = await this.db.transaction(async (tx) => {
+    const payment = await this.db.transaction(async (tx) => {
       const repo = new DrizzlePaymentRepository(tx);
       const rental = await repo.settlementRental(rentalId, true);
       if (rental?.state !== 'UNPAID' || (await repo.pendingRidePayment(rentalId))) return null;
       const card = await this.chooseCard(repo, rental.userId, rental.paymentMethodId);
       const usable = isCardUsable(card, new Date()) ? card : await this.chooseCard(repo, rental.userId, null);
       if (!isCardUsable(usable, new Date())) return null;
-      return (
-        await repo.insertPayment({
-          userId: rental.userId,
-          purpose: 'RIDE',
-          rentalId,
-          method: 'CARD',
-          paymentMethodId: usable.id,
-          amount: rental.totalAmount ?? 0,
-          provider: this.provider.name,
-        })
-      ).id;
+      return repo.insertPayment({
+        userId: rental.userId,
+        purpose: 'RIDE',
+        rentalId,
+        method: 'CARD',
+        paymentMethodId: usable.id,
+        amount: rental.totalAmount ?? 0,
+        provider: this.provider.name,
+      });
     });
-    if (paymentId) await this.chargeRide(paymentId);
+    if (!payment) return;
+    this.gateway.paymentUpdated(paymentUpdated(payment, payment.status));
+    await this.chargeRide(payment.id);
   }
 
   /** Spłata zaległości (ADR 0049): z portfela całą kwotą od razu albo kartą z udziałem klienta. */
@@ -491,6 +518,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
           amount: rental.totalAmount ?? 0,
           card,
         });
+        effects.payment(payment, payment.status);
         return { payment, card: card! };
       }
       await this.postRideCharges(repo, rental);
@@ -523,6 +551,7 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
       const next = nextPaymentStatus(payment.status, status);
       if (!next) return false;
       await repo.setPaymentStatus(paymentId, next, next === 'FAILED' ? failure : { code: null, reason: null });
+      effects.payment(payment, next);
       effects.wallets.add(payment.userId);
       if (payment.purpose === 'TOPUP') {
         if (next === 'SUCCEEDED') {
@@ -674,7 +703,10 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
         const payment = refund.paymentId ? await repo.lockPayment(refund.paymentId) : null;
         if (payment && (await repo.refundedTotal(payment.id)) >= payment.amount) {
           const next = nextPaymentStatus(payment.status, 'REFUNDED');
-          if (next) await repo.setPaymentStatus(payment.id, next);
+          if (next) {
+            await repo.setPaymentStatus(payment.id, next);
+            effects.payment(payment, next);
+          }
         }
       } else if (refund.reason === 'BALANCE_PAYOUT') {
         await repo.post({
@@ -927,8 +959,14 @@ export class PaymentsService implements OnModuleInit, OnApplicationShutdown {
   }
 
   async afterCommit(effects: PaymentEffects): Promise<void> {
+    this.notifyPayments(effects);
     for (const userId of effects.wallets) await this.notifyWallet(userId);
     for (const rentalId of effects.rentals) await this.rentalHandler?.notify(rentalId);
+  }
+
+  /** `payment.updated` po zatwierdzeniu transakcji (także transakcji modułu Wypożyczenia z rozliczeniem). */
+  notifyPayments(effects: PaymentEffects): void {
+    for (const payment of effects.payments.values()) this.gateway.paymentUpdated(payment);
   }
 
   private requireHandler(): RentalPaymentHandler {

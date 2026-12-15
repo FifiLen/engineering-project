@@ -283,7 +283,16 @@ export function TicketDetailsPage({ id }: { id: string }) {
                 <span className="name">{scooterNumber(ticket.scooter.number)}</span>
                 <small>
                   {[
-                    valueLabel(scootersResource, 'status', ticket.scooter.status),
+                    ticket.scooter.statusReason
+                      ? t('tickets.people.statusWithReason', {
+                          status: valueLabel(scootersResource, 'status', ticket.scooter.status),
+                          reason: valueLabel(
+                            scootersResource,
+                            'statusReason',
+                            ticket.scooter.statusReason,
+                          ).toLowerCase(),
+                        })
+                      : valueLabel(scootersResource, 'status', ticket.scooter.status),
                     t(ticket.scooter.online ? 'tickets.people.online' : 'tickets.people.offline'),
                     ticket.scooter.batteryPct !== null && t('common.percent', { value: ticket.scooter.batteryPct }),
                   ]

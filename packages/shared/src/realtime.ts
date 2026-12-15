@@ -9,7 +9,7 @@ import type { DataExportState } from './data-export.js';
 import type { DocumentFileLink, DocumentFormat, DocumentType, JobStatus } from './documents.js';
 import type { NotificationView } from './notifications.js';
 import type { ReportRunView } from './reports.js';
-import type { WalletSummary } from './payments.js';
+import type { PaymentPurpose, PaymentStatus, WalletSummary } from './payments.js';
 import type { RentalView } from './rentals.js';
 import type { ServiceTaskStatus, ServiceTaskType, TaskPriority } from './service.js';
 import type { SimulatorResult, SimulatorStatusView } from './simulator.js';
@@ -28,6 +28,8 @@ export const RENTALS_CUSTOMER_DATA_ROOM = 'rentals:customer-data';
 export const TICKETS_ROOM = 'tickets';
 /** Pokój panelu ze zmianami zadań serwisowych; wymaga `service.read`. */
 export const SERVICE_ROOM = 'service';
+/** Pokój panelu ze zmianami płatności (lista, szczegóły); wymaga `payments.read` (grupa 16 iteracji 9). */
+export const PAYMENTS_ROOM = 'payments';
 /** Pokój panelu ze stanem i wynikami poleceń symulatora; wymaga `simulator.manage` (ADR 0059). */
 export const SIMULATOR_ROOM = 'simulator';
 /** Pokój klienta: jego przejazdy na wszystkich urządzeniach (ADR 0012). */
@@ -103,6 +105,11 @@ export interface ServerToClientEvents {
   'ticket.updated': (ticket: TicketUpdated) => void;
   /** Klient: powiadomienie po wysyłce; wersja web pokazuje baner, aplikacja natywna pomija (ADR 0058). */
   'notification.created': (notification: NotificationView) => void;
+  /**
+   * Panel (pokój `payments`): nowa płatność albo zmiana jej statusu po zatwierdzeniu transakcji. Treść bez danych
+   * klienta i kwot; lista i szczegóły pobierają wiersz przez REST z maskowaniem według uprawnień.
+   */
+  'payment.updated': (payment: PaymentUpdated) => void;
   /** Panel (pokój `service`): utworzenie zadania i każda zmiana statusu, przypisania albo części. */
   'service-task.updated': (task: ServiceTaskUpdated) => void;
   /** Panel (pokój `simulator`): stan z `simulator/status` przekazany przez API. */
@@ -173,6 +180,16 @@ export interface TicketUpdated {
   updatedAt: string;
 }
 
+export interface PaymentUpdated {
+  id: string;
+  purpose: PaymentPurpose;
+  status: PaymentStatus;
+  rentalId: string | null;
+  /** Klient płatności: karta portfela klienta w panelu odświeża się tylko przy jego płatności. */
+  userId: string;
+  updatedAt: string;
+}
+
 export interface ServiceTaskUpdated {
   id: string;
   number: number;
@@ -206,6 +223,8 @@ export interface ClientToServerEvents {
   'tickets.subscribe': (ack: (result: SubscribeAck) => void) => void;
   /** Dołączenie do pokoju `service`; wymaga uprawnienia `service.read`. */
   'service.subscribe': (ack: (result: SubscribeAck) => void) => void;
+  /** Dołączenie do pokoju `payments`; wymaga uprawnienia `payments.read`. */
+  'payments.subscribe': (ack: (result: SubscribeAck) => void) => void;
   /** Dołączenie do pokoju `simulator`; wymaga uprawnienia `simulator.manage`. */
   'simulator.subscribe': (ack: (result: SubscribeAck) => void) => void;
 }

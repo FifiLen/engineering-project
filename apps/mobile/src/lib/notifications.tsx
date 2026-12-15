@@ -5,6 +5,8 @@
  *   „Nie teraz” jej nie ponawia;
  * - rejestracja tokenu Expo przy każdym starcie aplikacji, gdy system pozwala na powiadomienia;
  * - dotknięcie powiadomienia (także po zimnym starcie) otwiera ekran z `data.path`, gdy sesja jest gotowa;
+ * - dotknięcie powiadomienia albo baneru oraz zamknięcie baneru krzyżykiem zapisuje odczyt (`POST /me/notifications/{id}/read`,
+ *   grupa 16 iteracji 9); chwila odczytu jest w panelu (Powiadomienia → Wysłane);
  * - na ekranie jazdy powiadomienie na pierwszym planie jest ukryte;
  * - wersja web pokazuje baner z `notification.created` (Socket.IO w `rental.tsx`), aplikacja natywna to
  *   zdarzenie pomija, żeby nie dublować powiadomienia systemowego.
@@ -21,6 +23,7 @@ import {
   requestPushPermission,
   type PushPermission,
 } from './push';
+import { api } from './api';
 import { registerPushToken } from './push-token';
 import { useSession } from './session';
 import { readSetting, saveSetting } from './storage';
@@ -57,7 +60,10 @@ interface NotificationsValue {
   releaseAsk(): void;
   /** Baner w wersji web (ostatnie powiadomienie, nowe zastępuje poprzednie). */
   banner: NotificationView | null;
+  /** Baner znika sam po czasie: bez odczytu, bo klient mógł go nie zobaczyć. */
   dismissBanner(): void;
+  /** Dotknięcie albo ✕: baner znika, a powiadomienie jest odczytane. */
+  readBanner(): void;
 }
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
@@ -66,6 +72,14 @@ export function useNotifications(): NotificationsValue {
   const value = useContext(NotificationsContext);
   if (!value) throw new Error('useNotifications poza NotificationsProvider');
   return value;
+}
+
+/**
+ * Odczyt bez czekania i bez komunikatu: brak sieci albo wygasła sesja nie może przeszkodzić w otwarciu ekranu,
+ * a nieudany odczyt zostaje tylko nieoznaczony w panelu.
+ */
+function markRead(notificationId: number): void {
+  void api(`/me/notifications/${notificationId}/read`, { method: 'POST' }).catch(() => undefined);
 }
 
 /** Niska bateria w jeździe nie ma banera, bo ekran jazdy ma własny komunikat (makieta baner-powiadomienia). */
@@ -78,6 +92,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [banner, setBanner] = useState<NotificationView | null>(null);
   // Ścieżka z dotkniętego powiadomienia; zmiana `opened` uruchamia nawigację.
   const pendingPath = useRef<string | null>(null);
+  const pendingRead = useRef<number | null>(null);
   const [opened, setOpened] = useState(0);
   const resolveAsk = useRef<(() => void) | null>(null);
   const ready = status === 'signedIn' && !!me && me.nextStep === 'READY';
@@ -105,13 +120,20 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // Dotknięcie powiadomienia: ścieżka czeka, aż bramka przekieruje z ekranu startowego po odtworzeniu sesji.
   useEffect(
     () =>
-      onNotificationOpened((path) => {
+      onNotificationOpened(({ path, notificationId }) => {
+        if (notificationId !== null) pendingRead.current = notificationId;
         pendingPath.current = path;
         setOpened((n) => n + 1);
       }),
     [],
   );
   useEffect(() => {
+    // Odczyt po odtworzeniu sesji (po zimnym starcie tokenu jeszcze nie ma), niezależnie od ścieżki.
+    const read = pendingRead.current;
+    if (read !== null && ready) {
+      pendingRead.current = null;
+      markRead(read);
+    }
     const path = pendingPath.current;
     if (!path || !ready || pathname === '/') return;
     pendingPath.current = null;
@@ -167,6 +189,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       releaseAsk,
       banner,
       dismissBanner: () => setBanner(null),
+      readBanner: () => {
+        if (banner) markRead(banner.id);
+        setBanner(null);
+      },
     }),
     [permission, refreshPermission, releaseAsk, banner],
   );

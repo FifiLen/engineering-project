@@ -5,13 +5,14 @@ import { runMigrations, seedDatabase, type PlacesFile } from '@hulajnogi/db';
 import * as shared from '@hulajnogi/shared';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { Pool } from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { LoggingSmsGateway } from '../src/auth/sms.gateway.js';
 import { createApp } from '../src/bootstrap.js';
 import { loadConfig } from '../src/config.js';
 import { JOBS, JobsService, type JobName } from '../src/jobs/jobs.service.js';
 import { MqttService } from '../src/mqtt/mqtt.service.js';
 import { PaymentsService } from '../src/payments/payments.service.js';
+import { FleetGateway } from '../src/realtime/fleet.gateway.js';
 import { FakePaymentProvider } from '../src/payments/provider/fake-payment-provider.js';
 import { PAYMENT_PROVIDER } from '../src/payments/provider/payment-provider.js';
 import { ackCommand, appDatabaseUrl, asStaff, staffToken } from './helpers.js';
@@ -313,6 +314,8 @@ describe.skipIf(!adminUrl)('API: płatności (atrapa operatora)', () => {
       (await me()({ method: 'POST', url: '/me/wallet/topups', payload: { amount: 3550, method: 'CARD' } })).json(),
     ).toMatchObject({ code: 'TOPUP_AMOUNT_INVALID', details: { min: 1000, max: 50000 } });
 
+    // `payment.updated` do pokoju `payments`: nowa płatność, potem wynik z webhooka (grupa 16 iteracji 9).
+    const updated = vi.spyOn(app.get(FleetGateway), 'paymentUpdated');
     const { intent, confirm } = await topup(5000, 'CARD');
     expect(confirm).toEqual({ status: 'succeeded', failureCode: null });
     expect(await balance()).toBe(0);
@@ -322,6 +325,19 @@ describe.skipIf(!adminUrl)('API: płatności (atrapa operatora)', () => {
     await deliver(fake().resign(hooks[0]!.body));
     await flush();
     expect(await balance()).toBe(5000);
+    expect(updated.mock.calls.map(([p]) => [p.id, p.purpose, p.status])).toEqual([
+      [intent.paymentId, 'TOPUP', 'PENDING'],
+      [intent.paymentId, 'TOPUP', 'SUCCEEDED'],
+    ]);
+    expect(Object.keys(updated.mock.calls[0]![0]).sort()).toEqual([
+      'id',
+      'purpose',
+      'rentalId',
+      'status',
+      'updatedAt',
+      'userId',
+    ]);
+    updated.mockRestore();
     const event = await pool.query(
       `SELECT deliveries, result, payment_id FROM payment_webhook_events WHERE payment_id = $1`,
       [intent.paymentId],

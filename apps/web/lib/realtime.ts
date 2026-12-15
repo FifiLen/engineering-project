@@ -12,6 +12,7 @@ import type {
   ClientToServerEvents,
   DocumentReady,
   FleetMapScooter,
+  PaymentUpdated,
   RentalListItem,
   ReportReady,
   ServerToClientEvents,
@@ -35,6 +36,8 @@ interface StaffFeed {
   zones?: (event: ZonesChanged) => void;
   /** Zmiana zgłoszenia (pokój `tickets`, uprawnienie `tickets.read`). */
   tickets?: (ticket: TicketUpdated) => void;
+  /** Nowa płatność albo zmiana jej statusu (pokój `payments`, uprawnienie `payments.read`). */
+  payments?: (payment: PaymentUpdated) => void;
   /** Zmiana zadania serwisowego (pokój `service`, uprawnienie `service.read`). */
   service?: (task: ServiceTaskUpdated) => void;
   /** Stan symulatora (pokój `simulator`, uprawnienie `simulator.manage`). */
@@ -52,7 +55,7 @@ interface StaffFeed {
   reconnected?: () => void;
 }
 
-type Room = 'rentals' | 'fleet' | 'tickets' | 'service' | 'simulator';
+type Room = 'rentals' | 'fleet' | 'tickets' | 'service' | 'payments' | 'simulator';
 type Handlers = { current: StaffFeed };
 type AppSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
@@ -61,6 +64,7 @@ const SUBSCRIBE = {
   fleet: 'fleet.subscribe',
   tickets: 'tickets.subscribe',
   service: 'service.subscribe',
+  payments: 'payments.subscribe',
   simulator: 'simulator.subscribe',
 } as const satisfies Record<Room, keyof ClientToServerEvents>;
 
@@ -133,6 +137,7 @@ function connect(): AppSocket {
   s.on('zones.changed', (event) => each((f) => f.zones?.(event)));
   s.on('ticket.updated', (ticket) => each((f) => f.tickets?.(ticket)));
   s.on('service-task.updated', (task) => each((f) => f.service?.(task)));
+  s.on('payment.updated', (payment) => each((f) => f.payments?.(payment)));
   s.on('simulator.status', (status) => each((f) => f.simulatorStatus?.(status)));
   s.on('simulator.result', (result) => each((f) => f.simulatorResult?.(result)));
   s.on('document.ready', (document) => each((f) => f.documentReady?.(document)));
@@ -163,6 +168,7 @@ export function useStaffFeed(feed: StaffFeed): boolean {
   if (feed.fleet) rooms.push('fleet');
   if (feed.tickets) rooms.push('tickets');
   if (feed.service) rooms.push('service');
+  if (feed.payments) rooms.push('payments');
   if (feed.simulatorStatus || feed.simulatorResult) rooms.push('simulator');
   const key = rooms.join(',');
   const wanted =

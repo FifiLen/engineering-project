@@ -723,6 +723,9 @@ export interface ReportDefinitionRecord {
   lastRunAt: Date | null;
   lastRunFormat: 'PDF' | 'XLSX' | null;
   lastRunState: string | null;
+  /** Zlecający ostatnie uruchomienie (katalog: „Ostatnio dziś, 14:32 · P. Mazur”). */
+  lastRunBy: string | null;
+  lastRunByName: string | null;
 }
 
 const toDefinition = (r: Row): ReportDefinitionRecord => ({
@@ -744,12 +747,14 @@ const toDefinition = (r: Row): ReportDefinitionRecord => ({
   lastRunAt: date(r.last_run_at),
   lastRunFormat: (r.last_run_format as 'PDF' | 'XLSX' | null) ?? null,
   lastRunState: (r.last_run_state as string | null) ?? null,
+  lastRunBy: (r.last_run_by as string | null) ?? null,
+  lastRunByName: (r.last_run_by_name as string | null) ?? null,
 });
 
 const definitionSql = sql`
   SELECT code, name, description, permission_code, parameters, formats::text[] AS formats, active, sort_order,
          updated_by, updated_by_name, updated_at, version, permission_roles, runs, last_run_id, last_run_at,
-         last_run_format::text AS last_run_format, last_run_state
+         last_run_format::text AS last_run_format, last_run_state, last_run_by, last_run_by_name
   FROM v_report_definitions`;
 
 /**

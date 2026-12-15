@@ -2329,6 +2329,7 @@ export const notifications = pgTable(
     }),
     unique('notifications_dedupe_key_key').on(table.dedupeKey),
     check('notifications_failed_error', sql`(status <> 'FAILED'::notification_status) OR (error IS NOT NULL)`),
+    check('notifications_read_at', sql`(read_at IS NULL) OR (read_at >= created_at)`),
     check('notifications_sent_at', sql`(status = 'SENT'::notification_status) = (sent_at IS NOT NULL)`),
     check('notifications_template_code', sql`template_code ~ '^[a-z_]+$'::text`),
     check('notifications_template_version_check', sql`template_version > 0`),
@@ -3889,8 +3890,10 @@ export const vReportDefinitions = pgView('v_report_definitions', {
   lastRunAt: timestamp('last_run_at', { withTimezone: true, mode: 'date' }),
   lastRunFormat: reportFormat('last_run_format'),
   lastRunState: text('last_run_state'),
+  lastRunBy: uuid('last_run_by'),
+  lastRunByName: text('last_run_by_name'),
 }).as(
-  sql`SELECT d.code, d.name, d.description, d.permission_code, d.parameters, d.formats, d.active, d.sort_order, ( SELECT COALESCE(array_agg(r.name ORDER BY r.name), '{}'::text[]) AS "coalesce" FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE rp.permission_code = d.permission_code) AS permission_roles, d.updated_by, s.name AS updated_by_name, d.updated_at, d.version, ( SELECT count(*)::integer AS count FROM report_runs rr WHERE rr.report_code = d.code) AS runs, lr.id AS last_run_id, lr.created_at AS last_run_at, lr.format AS last_run_format, CASE WHEN lr.file_deleted_at IS NOT NULL THEN 'FILE_DELETED'::text ELSE lr.status::text END AS last_run_state FROM report_definitions d LEFT JOIN staff s ON s.id = d.updated_by LEFT JOIN LATERAL ( SELECT rr.id, rr.created_at, rr.format, rr.status, rr.file_deleted_at FROM report_runs rr WHERE rr.report_code = d.code ORDER BY rr.created_at DESC LIMIT 1) lr ON true`,
+  sql`SELECT d.code, d.name, d.description, d.permission_code, d.parameters, d.formats, d.active, d.sort_order, ( SELECT COALESCE(array_agg(r.name ORDER BY r.name), '{}'::text[]) AS "coalesce" FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE rp.permission_code = d.permission_code) AS permission_roles, d.updated_by, s.name AS updated_by_name, d.updated_at, d.version, ( SELECT count(*)::integer AS count FROM report_runs rr WHERE rr.report_code = d.code) AS runs, lr.id AS last_run_id, lr.created_at AS last_run_at, lr.format AS last_run_format, CASE WHEN lr.file_deleted_at IS NOT NULL THEN 'FILE_DELETED'::text ELSE lr.status::text END AS last_run_state, lr.requested_by AS last_run_by, lrs.name AS last_run_by_name FROM report_definitions d LEFT JOIN staff s ON s.id = d.updated_by LEFT JOIN LATERAL ( SELECT rr.id, rr.created_at, rr.format, rr.status, rr.file_deleted_at, rr.requested_by FROM report_runs rr WHERE rr.report_code = d.code ORDER BY rr.created_at DESC LIMIT 1) lr ON true LEFT JOIN staff lrs ON lrs.id = lr.requested_by`,
 );
 
 export const vConsentList = pgView('v_consent_list', {
