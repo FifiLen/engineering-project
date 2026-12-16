@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { join } from 'node:path';
 import { loadConfig } from './config.js';
 
 describe('konfiguracja symulatora', () => {
@@ -13,6 +14,16 @@ describe('konfiguracja symulatora', () => {
     });
     expect(loadConfig({}).SIM_PLACES_FILE).toMatch(/packages\/db\/seed\/rybnik-places\.json$/);
     expect(loadConfig({}).SIM_CONTROL_FILE).toMatch(/apps\/simulator\/\.state\/control\.json$/);
+  });
+
+  it('ścieżki względne liczy od katalogu głównego repozytorium, niezależnie od katalogu procesu', () => {
+    const repoRoot = join(import.meta.dirname, '..', '..', '..');
+    const config = loadConfig({
+      SIM_STATE_FILE: 'apps/simulator/.state/fleet-demo.json',
+      SIM_CONTROL_FILE: '/tmp/control-demo.json',
+    });
+    expect(config.SIM_STATE_FILE).toBe(join(repoRoot, 'apps', 'simulator', '.state', 'fleet-demo.json'));
+    expect(config.SIM_CONTROL_FILE).toBe('/tmp/control-demo.json');
   });
 
   it('przejazdy pokazowe można włączyć zmienną (ADR 0039)', () => {

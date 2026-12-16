@@ -3308,3 +3308,34 @@ Linki aktywacji z uruchomienia sprawdzającego nie trafiły do repozytorium ani 
 3. Aplikacja z `+48 199 000 001` (kod w logu `demo-api`) → portfel 50 zł → rezerwacja.
 
 **Następny krok:** aktywacja kont i próba generalna według scenariusza (autor); krok 7 po nazwie marki.
+
+## Iteracja 9: hulajnogi startują w strefach parkowania (16 grudnia 2026)
+
+Uwaga autora: na mapie wolne hulajnogi stały w różnych miejscach poza strefami, choć klient może zakończyć przejazd tylko w strefie parkowania (`canPark`, `OUTSIDE_PARKING`).
+
+**Przyczyna:**
+- seed (`packages/db/src/seed.ts`) i symulator (`initialState` w `apps/simulator/src/area.ts`) stawiały hulajnogę 20–200 m od środka strefy parkowania, a strefy mają promień 45–50 m. W bazie roboczej w strefie stało 14 z 37 dostępnych hulajnóg;
+- generator historii śledził pozycje w pamięci (koniec przejazdu w strefie, przewiezienie po odholowaniu), ale do `scooters` zapisywał na końcu tylko przebieg. W `hulajnogi_demo` po 90 dobach w strefie stały 4 z 37 dostępnych.
+
+**Poprawka:**
+- seed i symulator losują punkt równomiernie w kole o promieniu 75% strefy (`INITIAL_PARKING_FRACTION`; zapas na wielokąt z `ST_Buffer` i histerezę granicy). Liczba losowań się nie zmienia, więc bateria startowa zostaje taka sama. Pojemność wystarcza: 40 hulajnóg na 5 stref to po 8 przy pojemności 25;
+- generator zapisuje razem z przebiegiem pozycję hulajnogi po ostatnim przejeździe;
+- ADR bez zmian: ADR 0034 wymaga tylko wspólnego algorytmu seeda i symulatora, a nie odległości.
+
+**Baza robocza:** symulator zatrzymany, `apps/simulator/.state/fleet.json` usunięty (bez otwartych przejazdów), po ponownym starcie telemetria przestawiła flotę: 40 z 40 hulajnóg w strefach parkowania. Bateria i przebieg w symulatorze wróciły do wartości startowych.
+
+**Testy:**
+- symulator: pozycja startowa w 75% promienia strefy;
+- `db.test.ts`: hulajnogi z seeda w strefach parkowania;
+- `history.test.ts`: dostępne hulajnogi po generatorze w strefach parkowania;
+- `pnpm --filter @hulajnogi/db test` (141), testy symulatora (54), API (358), `pnpm lint`, `pnpm typecheck` zielone.
+
+**Przy okazji:** `mobile-web-local` w `.claude/launch.json` ma `NODE_OPTIONS=--max-old-space-size=8192`. Metro z `web.output: static` po około 4 minutach przechodzenia między ekranami przekroczyło domyślną stertę Node (ok. 4 GB) i padło, a aplikacja pokazała „Failed to fetch” przy wczytaniu ekranu `skan`. Wyższy limit tylko odsuwa problem: pamięć dalej rośnie z każdym nowym ekranem.
+
+**Baza demonstracyjna:** `pnpm demo:prepare --force` (24 s, 17 530 przejazdów, 17 z 17 kontroli spójności): 40 z 40 hulajnóg w strefach parkowania, P-01: 2, P-02: 14, P-03: 14, P-04: 3, P-05: 7 (rozkład z końców przejazdów generatora, poniżej pojemności). Konta operatorów dostały nowe linki aktywacji; poprzednie aktywacje przepadły razem z bazą.
+
+**Pliki stanu symulatora w złym katalogu:** po uruchomieniu `demo-simulator` w strefach znów stały tylko 4 z 37 dostępnych hulajnóg. `demo-simulator` i `simulator-load` podają ścieżki względne (`SIM_STATE_FILE=apps/simulator/.state/fleet-demo.json`), a `pnpm --filter` uruchamia symulator w `apps/simulator`. Pliki trafiały więc do `apps/simulator/apps/simulator/.state/`, a `fleet-demo.json` z 15 grudnia trzymał pozycje sprzed poprawki. Poprawka w `apps/simulator/src/config.ts`: ścieżki względne `SIM_STATE_FILE`, `SIM_CONTROL_FILE` i `SIM_PLACES_FILE` liczą się od katalogu głównego repozytorium (test w `config.test.ts`). `fleet-load.json` przeniesiony do `apps/simulator/.state/`, stary `fleet-demo.json` odłożony poza repozytorium, zagnieżdżony katalog usunięty. Po ponownym starcie: 40 z 40 hulajnóg online w strefach parkowania, stan w `apps/simulator/.state/fleet-demo.json`.
+
+Symulator nie zna bazy, więc bez pliku stanu stawia hulajnogi według `initialState` (po 8 w strefie), a nie tam, gdzie skończyły się przejazdy z generatora. Pozycje z generatora widać na mapie tylko bez działającego symulatora.
+
+**Scenariusz demo:** mapa w aplikacji albo mapa floty w panelu → wolne hulajnogi tylko w strefach P-01…P-05.

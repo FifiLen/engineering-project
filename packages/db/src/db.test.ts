@@ -192,6 +192,15 @@ describe.skipIf(!adminUrl)('baza danych', () => {
     expect(Number(rows[0]!.outside)).toBe(0);
   });
 
+  it('hulajnogi z danych startowych stoją w strefach parkowania', async () => {
+    const { rows } = await pool.query<{ outside: string }>(
+      `SELECT count(*) AS outside FROM scooters s
+       WHERE s.number BETWEEN 1 AND 12
+         AND NOT EXISTS (SELECT 1 FROM zones z WHERE z.type = 'PARKING' AND z.active AND ST_Contains(z.geom, s.position))`,
+    );
+    expect(Number(rows[0]!.outside)).toBe(0);
+  });
+
   it('nie pozwala na dwa otwarte przejazdy tej samej hulajnogi', async () => {
     const user = await pool.query<{ id: string }>(`INSERT INTO users (phone) VALUES ('+48500000001') RETURNING id`);
     const other = await pool.query<{ id: string }>(`INSERT INTO users (phone) VALUES ('+48500000002') RETURNING id`);

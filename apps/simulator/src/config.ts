@@ -1,7 +1,18 @@
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 
 const repoRoot = join(import.meta.dirname, '..', '..', '..');
+
+/**
+ * Ścieżka pliku: względna liczy się od katalogu głównego repozytorium, nie od katalogu procesu. `pnpm --filter`
+ * uruchamia symulator w `apps/simulator`, więc `apps/simulator/.state/fleet-demo.json` z `.claude/launch.json`
+ * trafiała wcześniej do `apps/simulator/apps/simulator/.state/`.
+ */
+const repoPath = (fallback: string) =>
+  z
+    .string()
+    .default(fallback)
+    .transform((path) => (isAbsolute(path) ? path : resolve(repoRoot, path)));
 
 const envSchema = z.object({
   MQTT_URL: z.string().default('mqtt://localhost:1883'),
@@ -23,11 +34,11 @@ const envSchema = z.object({
    */
   SIM_RIDES_PER_HOUR: z.coerce.number().min(0).max(10_000).default(0),
   /** Miejsca z danych startowych (sprawdzone współrzędne Rybnika): pozycje startowe floty i strefy zapasowe bez API. */
-  SIM_PLACES_FILE: z.string().default(join(repoRoot, 'packages', 'db', 'seed', 'rybnik-places.json')),
+  SIM_PLACES_FILE: repoPath(join('packages', 'db', 'seed', 'rybnik-places.json')),
   /** Stan hulajnóg (pozycja, bateria) zapisywany między uruchomieniami. */
-  SIM_STATE_FILE: z.string().default(join(repoRoot, 'apps', 'simulator', '.state', 'fleet.json')),
+  SIM_STATE_FILE: repoPath(join('apps', 'simulator', '.state', 'fleet.json')),
   /** Plik sterujący do demo: hulajnogi offline i bez potwierdzeń (ADR 0039), cele `goto` (ADR 0046). */
-  SIM_CONTROL_FILE: z.string().default(join(repoRoot, 'apps', 'simulator', '.state', 'control.json')),
+  SIM_CONTROL_FILE: repoPath(join('apps', 'simulator', '.state', 'control.json')),
   SIM_FIRMWARE: z.string().default('v2.4.1'),
 });
 

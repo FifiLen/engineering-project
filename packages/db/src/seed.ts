@@ -297,7 +297,9 @@ export async function seedDatabase(pool: Pool, options: SeedOptions): Promise<Se
       const rand = mulberry32(n * 7919);
       const hub = parking[n % parking.length]!;
       const { lat, lon } = requireCoords(hub);
-      const distance = 20 + rand() * 180;
+      // Wewnątrz strefy parkowania, równomiernie w kole o promieniu 75% strefy (zapas na wielokąt z
+      // `ST_Buffer` i histerezę granicy). Ten sam algorytm ma `initialState` w symulatorze.
+      const distance = Math.sqrt(rand()) * hub.radiusM * 0.75;
       const azimuth = rand() * 2 * Math.PI;
       const battery = n % 9 === 0 ? 8 + Math.floor(rand() * 10) : 35 + Math.floor(rand() * 65);
       await client.query(

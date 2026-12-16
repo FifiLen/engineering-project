@@ -9,7 +9,7 @@ import {
   type Command,
 } from '@hulajnogi/shared';
 import { describe, expect, it } from 'vitest';
-import { initialState, loadArea, randomDestination } from './area.js';
+import { INITIAL_PARKING_FRACTION, initialState, loadArea, randomDestination } from './area.js';
 import { loadConfig } from './config.js';
 import {
   applyControl,
@@ -87,12 +87,11 @@ describe('obszar i pozycje startowe', () => {
     expect(area.center).toEqual(rynek);
   });
 
-  it('pozycja startowa jak w danych startowych: 20–200 m od strefy parkowania', () => {
+  it('pozycja startowa jak w danych startowych: wewnątrz strefy parkowania', () => {
     for (let n = 1; n <= 40; n++) {
       const { position, batteryPct } = initialState(area, n);
       const hub = area.hubs[n % area.hubs.length]!;
-      expect(distanceM(hub, position)).toBeGreaterThanOrEqual(19.9);
-      expect(distanceM(hub, position)).toBeLessThanOrEqual(200.1);
+      expect(distanceM(hub, position)).toBeLessThanOrEqual(hub.radiusM * INITIAL_PARKING_FRACTION + 0.1);
       expect(batteryPct).toBeGreaterThanOrEqual(8);
     }
     // Co dziewiąta hulajnoga startuje z niską baterią, jak w seedzie.

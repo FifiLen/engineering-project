@@ -77,6 +77,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "EXPO_PUBLIC_API_URL=http://localhost:3001",
+        "NODE_OPTIONS=--max-old-space-size=8192",
         "pnpm",
         "--filter",
         "@hulajnogi/mobile",
@@ -252,6 +253,7 @@
       "runtimeExecutable": "env",
       "runtimeArgs": [
         "EXPO_PUBLIC_API_URL=http://localhost:3001",
+        "NODE_OPTIONS=--max-old-space-size=8192",
         "pnpm",
         "--filter",
         "@hulajnogi/mobile",

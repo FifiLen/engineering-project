@@ -877,12 +877,19 @@ class HistoryGenerator {
     this.count('discardedEvents', this.queue.size);
     await this.client.query('BEGIN');
     try {
-      // Pamięć podręczna sald z księgi i przebieg hulajnóg (stan bieżący poza historią).
+      // Pamięć podręczna sald z księgi, przebieg hulajnóg i pozycja po ostatnim przejeździe (w strefie parkowania
+      // albo po odholowaniu), żeby mapa zgadzała się z historią (stan bieżący poza historią).
       await this.client.query('CALL sp_rebuild_wallet_balances(NULL)');
       await this.client.query(
-        `UPDATE scooters s SET odometer_m = s.odometer_m + u.add
-         FROM unnest($1::uuid[], $2::int8[]) AS u(id, add) WHERE s.id = u.id`,
-        [this.scooters.map((s) => s.id), this.scooters.map((s) => Math.round(s.odometer))],
+        `UPDATE scooters s SET odometer_m = s.odometer_m + u.add,
+                               position = ST_SetSRID(ST_MakePoint(u.lon, u.lat), 4326)
+         FROM unnest($1::uuid[], $2::int8[], $3::float8[], $4::float8[]) AS u(id, add, lon, lat) WHERE s.id = u.id`,
+        [
+          this.scooters.map((s) => s.id),
+          this.scooters.map((s) => Math.round(s.odometer)),
+          this.scooters.map((s) => s.pos.lon),
+          this.scooters.map((s) => s.pos.lat),
+        ],
       );
       await this.client.query('COMMIT');
     } catch (error) {

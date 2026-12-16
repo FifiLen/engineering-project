@@ -133,6 +133,17 @@ describe.skipIf(!adminUrl)('generator danych historycznych (ADR 0075)', () => {
     expect(r.closed_intervals).toBeGreaterThan(0);
     expect(r.current_tariff).toBe(1);
 
+    // Dostępna hulajnoga stoi tam, gdzie skończył się jej ostatni przejazd albo przewiózł ją serwis, czyli w strefie
+    // parkowania (wcześniej zostawała na pozycji z seeda).
+    const parked = await pool.query<{ available: number; outside: number }>(
+      `SELECT count(*)::int AS available,
+              count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM zones z WHERE z.type = 'PARKING' AND z.active
+                                                   AND ST_Covers(z.geom, s.position)))::int AS outside
+       FROM scooters s WHERE s.status = 'AVAILABLE'`,
+    );
+    expect(parked.rows[0]!.available).toBeGreaterThan(0);
+    expect(parked.rows[0]!.outside).toBe(0);
+
     // Hulajnogi w serwisie albo wycofane w danych startowych kończą historię generatora w tym stanie, a wyłączone
     // od początku okna (otwarte zadanie, wycofana) nie mają w oknie przedziałów „dostępna” (wcześniej 3 doby AVAILABLE).
     const seeded = await pool.query<{

@@ -32,6 +32,9 @@ export function loadArea(path: string): Area {
   return { center: { lat: center.lat, lon: center.lon }, radiusM: file.serviceArea.radiusM, hubs };
 }
 
+/** Część promienia strefy parkowania, w której stoją hulajnogi przy pierwszym uruchomieniu (jak w seedzie). */
+export const INITIAL_PARKING_FRACTION = 0.75;
+
 /**
  * Pozycja i bateria hulajnogi przy pierwszym uruchomieniu: ten sam algorytm co w `seedDatabase`
  * (packages/db), więc pierwsza telemetria zgadza się z danymi startowymi.
@@ -39,7 +42,8 @@ export function loadArea(path: string): Area {
 export function initialState(area: Area, number: number): { position: Point; batteryPct: number } {
   const rand = mulberry32(number * 7919);
   const hub = area.hubs[number % area.hubs.length]!;
-  const distance = 20 + rand() * 180;
+  // Wewnątrz strefy parkowania (75% promienia), bo klient kończy przejazd tylko w strefie.
+  const distance = Math.sqrt(rand()) * hub.radiusM * INITIAL_PARKING_FRACTION;
   const azimuth = rand() * 2 * Math.PI;
   const batteryPct = number % 9 === 0 ? 8 + Math.floor(rand() * 10) : 35 + Math.floor(rand() * 65);
   return { position: project(hub, distance, azimuth), batteryPct };
